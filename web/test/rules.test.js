@@ -214,7 +214,7 @@ test("nav: pivot is offered only when rocks block every course", () => {
   L.apply(G, "PIVOT:R"); assert.strictEqual(s.o, (o + 1) % 6); assert.strictEqual(G.st, "done");
 });
 test("nav: a wreck gives +1 spare part, only once", () => {
-  const G = face(drafted({ c1: "DREAD" })); plan(G, "NAV", "ATK", "ENG");
+  const G = face(drafted({ c1: "DREAD", f1: "HEART" })); plan(G, "NAV", "ATK", "ENG");
   L.setTerrainSeed(G.seed);
   const s = sh(G, 0); let spot = null;
   for (let q = -9; q <= 9 && !spot; q++) for (let r = -9; r <= 9 && !spot; r++) if (L.terrain(q, r) === 4) spot = [q, r];
@@ -393,9 +393,9 @@ test("faction: Nomads get +1 to all rolls after a stable drift", () => {
   stableDrift(G); L.apply(G, "END"); L.apply(G, "TGT"); forceVal(G, 20, 10); L.apply(G, "FIRE");
   assert.ok(G.roll.mods.some(m => m[1] === "Nomads" && m[0] === 1));
 });
-test("faction: Scrappers won't sail the Construct, Drifters won't sail the Hauler", () => {
+test("faction: Scrappers won't sail the Construct, Drifters won't sail the Dreadnought", () => {
   const G = fresh(3);
-  assert.ok(!L.legal(G).includes("C:RELIC:MACHINE")); assert.ok(!L.legal(G).includes("C:HAULER:WIND"));
+  assert.ok(!L.legal(G).includes("C:RELIC:MACHINE")); assert.ok(!L.legal(G).includes("C:DREAD:WIND")); assert.ok(L.legal(G).includes("C:HAULER:WIND"));
   assert.ok(L.legal(G).includes("C:RELIC:HEART")); assert.ok(L.legal(G).includes("C:HAULER:HEART"));
   assert.throws(() => L.apply(G, "C:RELIC:MACHINE"), /Illegal/);
 });
@@ -472,7 +472,7 @@ test("crew: SELA Song of the Wind (passive epic) below half hull: engine adds no
   assert.ok(G.roll.mods.some(m => m[1] === "Song of the Wind" && m[0] === 2));
 });
 test("dreadnought: one shot rolls to hit twice, each hit half damage (+1 before halving)", () => {
-  const G = toAttack({ c1: "DREAD", crew1: ["SPOTTER", "ACE", "TECH"] }), t = sh(G, 1), s = sh(G, 0);
+  const G = toAttack({ c1: "DREAD", f1: "HEART", crew1: ["SPOTTER", "ACE", "TECH"] }), t = sh(G, 1), s = sh(G, 0);
   assert.strictEqual(s.ammo, 1);
   L.apply(G, "TGT"); const hp = t.hp;
   force(G, 20, v => v >= 19); L.apply(G, "FIRE");
@@ -485,7 +485,7 @@ test("dreadnought: two attack rolls make a clean miss rarer", () => {
   let missOne = 0, missTwin = 0;
   for (let seed = 1; seed <= 300; seed++) {
     for (const c of ["SKIFF", "DREAD"]) {
-      const G = toAttack({ c1: c, seed }); G.rng = (seed * 2654435761) >>> 0;   // fresh dice per game
+      const G = toAttack({ c1: c, f1: "HEART", seed }); G.rng = (seed * 2654435761) >>> 0;   // fresh dice per game
       L.apply(G, "TGT"); L.apply(G, "FIRE");
       if (G.st !== "atk_dmg") { if (c === "DREAD") missTwin++; else missOne++; }
     }
@@ -579,11 +579,39 @@ test("skiff: an old-world wreck gives the Skiff 2 parts", () => {
 });
 
 // ---------- fight length ----------
-test("fight length: every ship goes down to 2-3 average hits", () => {
+// ---------- ship handling ----------
+test("ships: the Hauler flies 2 hexes further on straights, turns at most 2 steps (+1 DC each), −1 AC", () => {
+  const G = face(drafted({ c1: "HAULER", f1: "HEART" })); const s = sh(G, 0), k = { ...s, cls: "SKIFF" };
+  const h1 = L.navOption(s, 1, 0), k1 = L.navOption({ ...s, cls: "DREAD" }, 1, 0);
+  assert.strictEqual(L.hexDist(h1.q - s.q, h1.r - s.r), 3); assert.strictEqual(L.hexDist(k1.q - s.q, k1.r - s.r), 1);
+  assert.strictEqual(h1.dc, k1.dc);                                                  // the extra 2 hexes are free
+  assert.ok(!L.allNavOptions(s).some(o => Math.abs(o.side) > 2));
+  const h2 = L.navOption(s, 3, 2), d2 = L.navOption({ ...s, cls: "DREAD" }, 3, 2);
+  assert.ok(h2 && d2); assert.strictEqual(h2.dc, d2.dc + 2);
+  assert.strictEqual(L.CLASSES.HAULER.ac, -1); assert.strictEqual(L.CLASSES.HAULER.hull, 22);
+});
+test("ships: the Construct hovers: wide turns cost no DC, it may slide sideways and turn up to 4 steps", () => {
+  const G = face(drafted({ c1: "RELIC", f1: "HEART" })); const s = sh(G, 0), d = { ...s, cls: "DREAD" };
+  const c = L.navOption(s, 1, 1), n = L.navOption(d, 1, 1);
+  assert.ok(c && n); assert.strictEqual(c.dc, n.dc - 1);                              // 60° turn over 1 hex: no extra DC
+  assert.ok(L.navOption(s, 1, 2) && !L.navOption(d, 1, 2));                           // 120° slide over 1 hex
+  assert.ok(L.allNavOptions(s).some(o => Math.abs(o.side) === 4) && !L.allNavOptions(d).some(o => Math.abs(o.side) === 4));
+});
+test("ships: firing arcs: Construct all round at range 1-2, Dreadnought broadsides, others front ±3", () => {
+  const G = face(drafted()); const s = sh(G, 0);                                     // facing N
+  const behind2 = [0, 2], side3 = [3, -1];                                             // straight behind at range 2; abeam at range 3
+  for (const [cls, b2, s3] of [["SKIFF", false, false], ["RELIC", true, false], ["DREAD", false, true], ["HAULER", false, false]]) {
+    const x = { ...s, cls };
+    assert.strictEqual(L.inArc(x, ...behind2), b2, `${cls} behind at range 2`);
+    assert.strictEqual(L.inArc(x, ...side3), s3, `${cls} abeam at range 3`);
+  }
+  assert.ok(L.arcHexes({ ...s, cls: "DREAD" }).length > L.arcHexes(s).length);
+});
+test("fight length: every ship goes down to 2-3 average hits (the Hauler, a tank, to 4)", () => {
   const avgHit = 3.5 + L.R.DMG_BONUS, maxHit = 6 + L.R.DMG_BONUS + 1;   // d6 + 4 (+1 Dreadnought)
   for (const [k, c] of Object.entries(L.CLASSES)) {
-    const toughest = c.hull + 3;                                          // three kindred crew
-    assert.ok(toughest / avgHit <= 3, `${k}: ${toughest} hull needs ${(toughest / avgHit).toFixed(1)} average hits`);
+    const toughest = c.hull + (c.crew || 3), most = k === "HAULER" ? 4 : 3;   // all crew kindred
+    assert.ok(toughest / avgHit <= most, `${k}: ${toughest} hull needs ${(toughest / avgHit).toFixed(1)} average hits`);
     assert.ok(c.hull > maxHit, `${k}: one max hit (${maxHit}) must not kill a fresh ship`);
   }
 });
@@ -769,7 +797,7 @@ test("storm: shots without a lock get −2", () => {
 // ---------- skiff ----------
 test("skiff: small target (+1 AC), easy to fly (+2 drift), easy to patch (3 parts)", () => {
   const c = L.CLASSES.SKIFF; assert.strictEqual(c.ac, 1); assert.strictEqual(c.dft, 2); assert.strictEqual(c.parts, 3);
-  const G = face(drafted({ c1: "DREAD", c2: "SKIFF", crew1: ["SPOTTER", "ACE", "TECH"] })); plan(G, "NAV", "ATK", "ENG");
+  const G = face(drafted({ c1: "DREAD", f1: "HEART", c2: "SKIFF", crew1: ["SPOTTER", "ACE", "TECH"] })); plan(G, "NAV", "ATK", "ENG");
   stableDrift(G); L.apply(G, "END"); L.apply(G, "TGT"); forceVal(G, 20, 10); L.apply(G, "FIRE");
   assert.ok(/AC 11/.test(G.roll.vs), G.roll.vs);                             // AC 10 + range 1 (+0) + small (+1)
 });
