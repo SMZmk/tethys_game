@@ -156,6 +156,11 @@ Computer against computer, the factions win 44–56% against each other (before 
   course costs DC 8 + hexes + turn, with or without engine. Song of the Wind: turns add no DC (and +2 boost).
 - **Double Tap** can only be given after the shot (before it, it did nothing without ammo).
 
+- **Easier flying, slower alpha strikes** (agreed): boost and drift DC = 5 + hexes + turn (was 8), so a speed-3 course
+  with full boost power succeeds about 80% (crew can lift it to the natural-1 ceiling of 95%). Against one-turn kills:
+  power ramps (each system ±1 per ENG phase, visible on the ship card); a lock gives +4 to hit OR cripples, once per
+  turn (a second shot can't reuse it); a stable drift makes you −2 to hit until your next turn.
+
 Balance after this round (bot games, random builds, 1,500 per setting): ships 44–55%, factions 47–54%.
 Captains: KALI is the strongest (about 55–63%); KABBA and TALO are slightly below average (about 44–50%).
 Simple buffs for KABBA and TALO were tested and made no measurable difference, so the agreed designs were kept.
