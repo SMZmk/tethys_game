@@ -7,7 +7,7 @@
 const R = {
   START_ENERGY:3, START_PARTS:2, START_AMMO:1,
   DC_BASE:5, DC_MOD_EASY:1, DC_MOD_HARD:2, ENG_DIST_BONUS:2,
-  BASE_AC:10, AC_DIST:[0,2,4], DMG_BONUS:4, CRIPPLE:2, LOCK_DC:8, LOCK_BONUS:4,
+  BASE_AC:10, AC_DIST:[0,2,4], DMG_BONUS:4, CRIPPLE:2, MAX_PARTS:5, LOCK_DC:8, LOCK_BONUS:4,
   HP_CRIT:0.40, HP_FAIL:0.20, CRASH_DMG:3, SCREE_DMG:2, DUNE_DMG:1, REST:2,   // REST = own turns a crew member sits out after an order
 };
 const DIRS = [[0,-1],[1,-1],[1,0],[0,1],[-1,1],[-1,0]];
@@ -278,8 +278,10 @@ function energyCap(s){ const p=s.hp/s.maxHp; if(p<R.HP_FAIL) return 0; if(p<R.HP
 const energyUsed=s=>Math.max(0,s.sys.eng)+s.sys.bst+s.sys.dft+s.sys.wpn;
 const shutDown=s=>s.sys.eng<0;   // engine at −1: every system off; glide moves only, no attacks, no orders
 const hullPen=s=>(s.hp/s.maxHp<R.HP_FAIL?-1:0);
-// Crippled systems can't be repaired; PEYO's Jury-Rig makes them work normally until the end of the turn.
+// Crippled systems: a spare part fixes one crippling hit (in ENG); PEYO's Jury-Rig makes them work normally until the end of the turn.
 const crip=(s,k)=>s.jury?0:s.dmg[k];
+// spare parts: never more than 5 aboard
+const addParts=(s,n)=>{ const before=s.parts; s.parts=Math.min(R.MAX_PARTS,s.parts+n); return s.parts-before; };
 const effEngine=s=>Math.max(0,s.sys.eng-crip(s,"SPEED")-(s.relic?1:0));      // the relic is heavy: −1 engine
 function integrity(G,s){
   const cap=energyCap(s);
@@ -605,7 +607,7 @@ function orderBlock(G,s,c){
     case "JAMMER": return !t?"Target an enemy first":t.jamW?"Enemy already jammed":null;
     case "MECHANIC": return !Object.values(s.dmg).some(v=>v>0)?"No crippled system":s.jury?"Already jury-rigged":null;
     case "TECH": return s.surge?"Already active":null;
-    case "QM": return null;
+    case "QM": return s.parts>=R.MAX_PARTS?`Hold full (${R.MAX_PARTS} parts)`:null;
     case "IRONCAPT": { const o=other(G,s); return o.hp<=0?"No target":o.crew.every(c=>c.stun)?"Enemy crew already down":null; }
     case "HARPOON": return other(G,s).hp<=0?"No target":null;
     case "BULWARK": return s.brace?"Already active":null;
@@ -664,6 +666,7 @@ function legal(G){
         if(used<cap&&!(k==="eng"&&s.sys.eng>=2)&&s.sys[k]<b0+1) L.push("+"+K);
         if((s.sys[k]>0||(k==="eng"&&s.sys.eng===0))&&s.sys[k]>b0-1) L.push("-"+K); }     // engine 0 → −1 shuts the ship down                  // engine 0 → −1 shuts the ship down
       if(s.parts>0&&s.hp<s.maxHp) L.push("REP");
+      if(s.parts>0) for(const k in s.dmg) if(s.dmg[k]>0) L.push("FIX:"+k);          // repair one crippling hit
       L.push("END"); break; }
   }
   return L;
@@ -728,6 +731,7 @@ function apply(G,a){
       const s=S(G);
       if(a==="END"){ endPhase(G); break; }
       if(a==="REP"){ doRepair(G); break; }
+      if(head==="FIX"){ s.parts--; s.dmg[arg]=Math.max(0,s.dmg[arg]-R.CRIPPLE); log(G,`${shipName(s)} spends a spare part on its ${arg.toLowerCase()}: ${s.dmg[arg]?"−"+s.dmg[arg]+" left":"working again"}.`,"ok"); break; }
       const k=SYS_KEYS[a.slice(1)]; s.sys[k]+=a[0]==="+"?1:-1;
       if(k==="eng"&&s.sys.eng<0){ s.sys.bst=s.sys.dft=s.sys.wpn=0; log(G,`${shipName(s)} shuts down every system: glide only, no attacks, no orders.`,"bad"); }
       if(k==="eng"&&s.sys.eng===0&&a[0]==="+") log(G,`${shipName(s)} restarts its systems.`,"ok");
@@ -738,10 +742,10 @@ function apply(G,a){
 function draftMove(G,head,key,fac){
   const s=G.ships[actor(G)];
   if(head==="C"){
-    const c=CLASSES[key]; s.cls=key; s.fac=fac; s.maxHp=s.hp=c.hull; s.baseEnergy=c.energy; s.parts=c.parts; s.ammo=c.ammo||R.START_AMMO;
+    const c=CLASSES[key]; s.cls=key; s.fac=fac; s.maxHp=s.hp=c.hull; s.baseEnergy=c.energy; s.parts=Math.min(R.MAX_PARTS,c.parts); s.ammo=c.ammo||R.START_AMMO;
     log(G,`P${s.pid} takes a ${c.name} under the ${FACTIONS[fac].name}.`,"p"+s.pid); return;
   }
-  for(const k of key.split(",")){ s.crew.push({key:k,rest:0,stun:false}); if(k==="QM") s.parts+=2; if(k==="FORGE") s.parts++; }
+  for(const k of key.split(",")){ s.crew.push({key:k,rest:0,stun:false}); if(k==="QM") addParts(s,2); if(k==="FORGE") addParts(s,1); }
   log(G,`P${s.pid} crew: ${s.crew.map(c=>CREW_BY[c.key].name).join(", ")}.`,"p"+s.pid);
   G.draft.idx++;
   if(G.draft.idx>=G.draft.order.length){
@@ -782,7 +786,7 @@ function landAt(G,s,dest,crashed){
   if(crashed){ log(G,`${shipName(s)} crashed into ${TERRAIN_NAMES[crashed].toLowerCase()} and bounced back!`,"bad"); tell(G,"crash",{p:cname(s)},s.fac); damage(G,s,has(s,"ECO")?1:R.CRASH_DMG); }
   if(landDmg(s,tt)&&moved&&s.hp>0){ log(G,tt===2?`${shipName(s)} grinds down on scree.`:`${shipName(s)} ploughs into a dune.`,"bad"); tell(G,tt===2?"scree":"dune",{p:cname(s)},s.fac); damage(G,s,landDmg(s,tt)); }
   const k=s.q+","+s.r;
-  if(tt===4&&!G.looted.includes(k)){ const n=cls(s).salvage||1; G.looted.push(k); s.parts+=n; log(G,`${shipName(s)} salvages a wreck: +${n} spare part${n>1?"s":""}.`,"ok"); tell(G,"wreck",{p:cname(s)},s.fac); }
+  if(tt===4&&!G.looted.includes(k)){ const n=addParts(s,cls(s).salvage||1); G.looted.push(k); log(G,n?`${shipName(s)} salvages a wreck: +${n} spare part${n>1?"s":""}.`:`${shipName(s)} strips a wreck, but the hold is full (${R.MAX_PARTS} parts).`,"ok"); tell(G,"wreck",{p:cname(s)},s.fac); }
   const o=other(G,s);
   if(o.hp>0&&o.q===s.q&&o.r===s.r){
     if(s.ram){ log(G,"Ram! THESSA drives the bow straight into the enemy.","bad"); tell(G,"ramKestrel",{p:cname(s)}); damage(G,o,6); damage(G,s,1); }
@@ -849,7 +853,7 @@ function doDamage(G){
   G.hits=0;
   if(t.hp>0&&s.f.debuff){
     if(s.f.debuff==="CREW") stunCrew(G,t,s);
-    else { t.dmg[s.f.debuff]+=R.CRIPPLE; log(G,`Critical: ${shipName(t)} ${s.f.debuff.toLowerCase()} −${R.CRIPPLE} for good.`,"bad"); tell(G,"crit",{t:cname(t),s:s.f.debuff.toLowerCase()},t.fac); }
+    else { t.dmg[s.f.debuff]+=R.CRIPPLE; log(G,`Critical: ${shipName(t)} ${s.f.debuff.toLowerCase()} −${R.CRIPPLE}.`,"bad"); tell(G,"crit",{t:cname(t),s:s.f.debuff.toLowerCase()},t.fac); }
   }
   s.f.debuff=null; s.f.locked=false; s.f.aimHit=false;
   if(checkWin(G)) return;
@@ -875,10 +879,10 @@ function useOrder(G,i,arg){
     case "JAMMER": tgt(G).jamW=true; break;
     case "MECHANIC": s.jury=true; log(G,"PEYO jury-rigs the crippled systems: they work normally until the end of this turn.","ok"); break;
     case "TECH": s.surge=5; break;
-    case "QM": s.parts+=2; break;
+    case "QM": addParts(s,2); break;
     case "IRONCAPT": stunCrew(G,other(G,s),s); break;
     case "HARPOON": { const t=other(G,s), r=rnd(G,6);
-      if(r<=4){ const k=["SPEED","BOOST","DRIFT","WEAPONS"][r-1]; t.dmg[k]+=R.CRIPPLE; log(G,`Chain shot d6 ${r}: ${shipName(t)} ${k.toLowerCase()} −${R.CRIPPLE} for good.`,"bad"); tell(G,"crit",{t:cname(t),s:k.toLowerCase()},t.fac); }
+      if(r<=4){ const k=["SPEED","BOOST","DRIFT","WEAPONS"][r-1]; t.dmg[k]+=R.CRIPPLE; log(G,`Chain shot d6 ${r}: ${shipName(t)} ${k.toLowerCase()} −${R.CRIPPLE}.`,"bad"); tell(G,"crit",{t:cname(t),s:k.toLowerCase()},t.fac); }
       else if(!t.lostPhase){ const r2=rnd(G,6); t.lostPhase=r2<=3?"NAV":"ENG"; log(G,`Chain shot d6 ${r}: fire in the engines! d6 ${r2}: ${shipName(t)} loses ${t.lostPhase} next turn.`,"bad"); tell(G,"fire",{p:cname(s),t:cname(t),s:t.lostPhase==="NAV"?"drive":"power plant"},s.fac); }
       else { t.dmg.SPEED++; log(G,`Chain shot d6 ${r}: the engines already burn; ${shipName(t)} speed −1.`,"bad"); }
       break; }
@@ -927,6 +931,8 @@ function useOrder(G,i,arg){
 //          After a stable drift, face the enemy (Escape: face away), unless rock lies right ahead:
 //          then take the nearest direction with two open hexes in front.
 //  SIGHT:  when engaging, prefers spots with no rock between it and you (rock blocks shots).
+//  ENG     Below half hull: repair the hull. Then fix crippled systems with spare parts (engaging: weapons first;
+//          escaping: speed first).
 //  BOXED IN, ENGINE 0: plan ENG first and shut down (engine −1) to glide out; restart once a course is open.
 //  GROUND: lands where it hurts least: sand before dunes, dunes before scree.
 //  BOXED IN (rock blocks every course): pivot toward the side with fewer rocks ahead (tie: right),
@@ -1034,6 +1040,7 @@ function aiMove(G){
     case "atk_dmg": return "DMG";
     case "eng":
       if(L.includes("REP")&&s.hp*2<s.maxHp) return "REP";
+      { const fx=(P.engage?["WEAPONS","SPEED","BOOST","DRIFT"]:["SPEED","BOOST","DRIFT","WEAPONS"]).find(k=>L.includes("FIX:"+k)); if(fx) return "FIX:"+fx; }   // fix crippled systems
       if(shutDown(s)) return allNavOptions({...s,sys:{...s.sys,eng:0}}).length?"+ENG":"END";   // restart once a course is open
       if(s.sys.eng===0&&!allNavOptions(s).length&&G.queue.slice(G.qi+1).includes("NAV")&&L.includes("-ENG")) return "-ENG";   // boxed in: shut down and glide
       for(const k of P.engage?["WPN","BST","DFT"]:["ENG","BST","DFT"]) if(L.includes("+"+k)) return "+"+k;

@@ -626,7 +626,7 @@ function shipCard(s){
     <h3><span class="shiphead">${shipCanvas(s.cls,s.pid,s.fac)}P${s.pid} · ${c?c.name.toUpperCase():""}${MODE.mode!=="local"&&MODE.seat===s.pid-1?" (YOU)":""}${MODE.mode==="ai"&&s.pid-1===AI_SEAT?" (COMPUTER)":""}</span><span>${s.hp}/${s.maxHp}</span></h3>
     <div class="flags">${facChip(s.fac)}<span class="flag" style="background:transparent;color:var(--dim)">${s.fac?esc(FACTIONS[s.fac].perk):""}${kindred(s)?` · KINDRED ${kindred(s)}`:""}</span></div>
     <div class="bar"><i class="${pct<HP_LOW?"lo":""}" style="width:${pct*100}%"></i></div>
-    <div class="stats"><div class="stat"><span>ENERGY</span>${used}/${cap}</div><div class="stat"><span>AC</span>${R.BASE_AC+(c.ac||0)}</div><div class="stat"><span>PARTS</span>${s.parts}</div><div class="stat"><span>HEAD</span>${DIR_NAMES[s.o]}</div>
+    <div class="stats"><div class="stat"><span>ENERGY</span>${used}/${cap}</div><div class="stat"><span>AC</span>${R.BASE_AC+(c.ac||0)}</div><div class="stat"><span>PARTS</span>${s.parts}/${R.MAX_PARTS}</div><div class="stat"><span>HEAD</span>${DIR_NAMES[s.o]}</div>
     ${SYS.map(sysCell).join("")}</div>
     ${flags.length?`<div class="flags">${flags.map(f=>`<span class="flag ${f[1]}">${f[0]}</span>`).join("")}</div>`:""}
     <div class="crew">${crew}</div></section>`;
@@ -694,14 +694,16 @@ function actionsHTML(){
       p=`COMBAT · P${t.pid} AT RANGE ${ai?ai.range:"—"}`;
       sub=`Lock on (needs a stable drift, no roll; once per turn): +${R.LOCK_BONUS} to hit OR cripple a system or crew. Fire: d20 vs AC ${ai?R.BASE_AC+R.AC_DIST[ai.range-1]:"—"}.`;
       rows.push(`<div class="btnrow">${btn("LOCK",s.f.drift?"Lock on":"Lock on (no drift)","",L)}${btn("FIRE","Fire","atk",L)}${end()}</div>`); break; }
-    case "atk_debuff": p="COMBAT · LOCK: +4 TO HIT, OR CRIPPLE"; sub="Take +4 to hit, or cripple a system (−2 to its rolls, for good) if the shot hits. CREW stuns a random enemy crew member.";
+    case "atk_debuff": p="COMBAT · LOCK: +4 TO HIT, OR CRIPPLE"; sub="Take +4 to hit, or cripple a system (−2 to its rolls until they spend a spare part on it) if the shot hits. CREW stuns a random enemy crew member.";
       rows.push(`<div class="btnrow">${DEBUFFS.map(([k,l])=>btn("AIM:"+k,l,"atk",L)).join("")}</div>`); break;
     case "atk_dmg": p="COMBAT · HIT!"; rows.push(`<div class="btnrow">${btn("DMG","Roll damage · d6","atk",L)}</div>`); break;
     case "eng": { const cap=energyCap(s), used=energyUsed(s);
       p=`ENGINEERING · ENERGY ${used}/${cap}`; sub=shutDown(s)?"Systems shut down: glide only, no attacks, no orders, no bonuses. + on ENGINE restarts the ship.":"Power stays allocated between turns; each system moves by at most 1 per ENG phase. Heavy hull damage lowers the cap. − on an engine at 0 shuts every system down (glide only).";
       rows.push(`<div class="eng-grid">${SYS.map(([k,lab])=>{ const K={eng:"ENG",bst:"BST",dft:"DFT",wpn:"WPN"}[k];
         return `<span class="sys">${lab}</span>${btn("-"+K,"−","",L)}<span>${s.sys[k]<0?"OFF":"+"+s.sys[k]}${k==="eng"?' <span class="dim">(max 2)</span>':""}</span>${btn("+"+K,"+","eng",L)}`; }).join("")}</div>`);
-      rows.push(`<div class="btnrow">${btn("REP",`Repair · ${s.parts} parts`,"eng",L)}${end()}</div>`); break; }
+      const fixes=L.filter(m=>m.startsWith("FIX:")).map(m=>btn(m,`Fix ${m.slice(4).toLowerCase()} (−${s.dmg[m.slice(4)]}) · 1 part`,"eng",L)).join("");
+      if(fixes) rows.push(`<div class="btnrow"><span class="lab">CRIPPLED</span>${fixes}</div>`);
+      rows.push(`<div class="btnrow">${btn("REP",`Repair hull · ${s.parts}/${R.MAX_PARTS} parts`,"eng",L)}${end()}</div>`); break; }
   }
   if(UI.busy) sub="…";
   const orders=L.filter(m=>m.startsWith("O:")).map(m=>{ const p=m.split(":"), c=s.crew[+p[1]-1], d=CREW_BY[c.key];
@@ -756,7 +758,7 @@ function renderGame(){
       <li>Rock crashes and rams deal 3 damage, landing on scree 2, on dunes 1. Old-world wrecks give +1 spare part the first time a ship lands on them.</li>
       <li>The open flats are in the middle. Rock gets denser further out, and canyons lead back in.</li>
       <li>Under 40% hull your energy cap drops to 1; under 20% it drops to 0 and all rolls get −1.</li>
-      <li>Hit damage: d6 + 4, plus half of all damage bonuses (rounded up); penalties count in full. A lock (once per turn) gives +4 to hit or cripples a system (−2 to its rolls; it can't be repaired) or stuns a crew member. A ship that held a stable drift is −2 to hit until its next turn. Energy moves by at most 1 per system per ENG phase. One shot per ATK phase; no ammo. Lock-on needs a stable drift but no roll.</li>
+      <li>Hit damage: d6 + 4, plus half of all damage bonuses (rounded up); penalties count in full. A lock (once per turn) gives +4 to hit or cripples a system (−2 to its rolls; a spare part fixes one crippling hit, in ENG) or stuns a crew member. A ship that held a stable drift is −2 to hit until its next turn. Energy moves by at most 1 per system per ENG phase. One shot per ATK phase; no ammo. Lock-on needs a stable drift but no roll.</li>
       <li>After an order, a crew member sits out your next 2 turns (Yol: 1). Stunned crew lose their passive until the end of their next turn.</li>
       <li>Factions: Mirdun +1 damage, epic orders after a hit. Vesti +1 to all rolls after a stable drift, epic orders after a stable drift. Yol +1 boost and drift, every order rests only 1 turn. Each crew member of your faction adds +1 hull.</li></ul></details>
       </div><div class="col" id="side"></div></div>`;

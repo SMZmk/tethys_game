@@ -356,8 +356,17 @@ test("crew: Surge adds +5 to the next roll only", () => {
   force(G, 20, v => v >= 19); L.apply(G, "B:1:0");
   assert.ok(G.roll.mods.some(m => m[0] === 5)); assert.strictEqual(sh(G, 0).surge, 0);
 });
+test("parts: never more than 5 aboard; a part repairs one crippling hit on the system you choose", () => {
+  const G = face(drafted({ f1: "MACHINE", crew1: ["QM", "FORGE", "MECHANIC"] })); const s = sh(G, 0);
+  assert.strictEqual(L.R.MAX_PARTS, 5); assert.strictEqual(s.parts, 5);           // Lembo 3 + TERSY 2 + TALO 1, capped
+  s.dmg = { SPEED: 0, BOOST: 4, DRIFT: 0, WEAPONS: 2 }; plan(G, "ENG", "NAV", "ATK");
+  assert.deepStrictEqual(L.legal(G).filter(m => m.startsWith("FIX:")).sort(), ["FIX:BOOST", "FIX:WEAPONS"]);
+  L.apply(G, "FIX:BOOST"); assert.strictEqual(s.dmg.BOOST, 2); assert.strictEqual(s.dmg.WEAPONS, 2); assert.strictEqual(s.parts, 4);
+  L.apply(G, "FIX:WEAPONS"); assert.strictEqual(s.dmg.WEAPONS, 0); assert.ok(!L.legal(G).includes("FIX:WEAPONS"));
+  s.parts = 0; assert.ok(!L.legal(G).some(m => m.startsWith("FIX:")));
+});
 test("crew: Salvage adds 2 spare parts; orders sit out 2 turns", () => {
-  const G = face(drafted({ f1: "MACHINE", crew1: ["QM", "GUNNER", "MECHANIC"] })); const s = sh(G, 0), p = s.parts;
+  const G = face(drafted({ f1: "MACHINE", crew1: ["QM", "GUNNER", "MECHANIC"] })); const s = sh(G, 0); s.parts = 1; const p = s.parts;
   plan(G, "ENG", "NAV", "ATK"); L.apply(G, "O:1"); assert.strictEqual(s.parts, p + 2);
   ["END", "END", "END"].forEach(m => L.apply(G, m));             // end P1 turn
   plan(G, "NAV", "ATK", "ENG"); ["END", "END", "END"].forEach(m => L.apply(G, m));
@@ -418,7 +427,7 @@ test("faction: Mirdun deal +1 damage", () => {
   assert.strictEqual(t.hp, hp - (2 + 4 + 1));
 });
 test("faction: Yol orders rest only 1 turn", () => {
-  const G = face(drafted({ f1: "WIND", crew1: ["QM", "GUNNER", "TECH"] })); plan(G, "ENG", "NAV", "ATK");
+  const G = face(drafted({ f1: "WIND", crew1: ["QM", "GUNNER", "TECH"] })); sh(G, 0).parts = 1; plan(G, "ENG", "NAV", "ATK");
   L.apply(G, "O:1"); assert.strictEqual(sh(G, 0).crew[0].rest, 2);
   ["END", "END", "END"].forEach(m => L.apply(G, m)); plan(G, "NAV", "ATK", "ENG"); ["END", "END", "END"].forEach(m => L.apply(G, m));
   assert.strictEqual(sh(G, 0).crew[0].rest, 1);

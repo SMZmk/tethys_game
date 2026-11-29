@@ -47,7 +47,7 @@ before you move). Then you play them in that order.
   normally all round at range 1 and narrowing ahead at range 2–3; the Trem's reaches along both sides,
   the Toma's goes all round at range 1–2.
 - **Lock on** (needs a stable drift this turn, no roll; once per turn): either **+4 to hit**, or **cripple** a system
-  of your choice (−2 to its rolls; it can't be repaired) or stun a crew member if the shot hits. A second shot can't reuse the lock.
+  of your choice (−2 to its rolls) or stun a crew member if the shot hits. A second shot can't reuse the lock.
 - **Drifting is defence:** after a stable drift, enemy shots at you get −2 until your next turn.
 - **Fire:** d20 vs armour class 10 (range 2: 12, range 3: 14). Damage is d6 + 4, plus **half** of all damage
   bonuses (weapon power, crew, faction, ship; rounded up). Penalties such as brace count in full.
@@ -58,7 +58,8 @@ before you move). Then you play them in that order.
   shows on your ship card.
 - Spend your energy (3; Hulk 2, Toma 5) on ENGINE (max 2; each level lets you fly 2 hexes further,
   at the normal DC), BOOST, DRIFT or WEAPONS.
-- Spend a spare part to repair d4 hull.
+- Spend a spare part to repair d4 hull, or to fix one crippling hit (−2) on a system of your choice.
+- You can carry at most **5 spare parts**.
 - Below 40% hull your energy drops to 1; below 20% it drops to 0 and all your rolls get −1.
 - **Shut down:** lower the engine below 0 (to −1) and every system goes off: no bonuses, no attacks, no orders
   (passives still work). Your NAV becomes a **glide**: 1 or 2 hexes in any direction but straight back, no roll,
@@ -206,7 +207,7 @@ See `ROADMAP.md` for the design notes behind each change and what is planned nex
 - `web/page.html` (styles), `web/logic.js` (rules; no DOM, runs in Node too), `web/ui.js` (screen and online codes).
 - `web/build.sh` builds `web/index.html` (the standalone page) and `web/tethys.body.html`.
 - The root `index.html` redirects to `web/`, so the GitHub Pages address opens the game.
-- `node web/test/rules.test.js`: 103 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
+- `node web/test/rules.test.js`: 104 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
   natural 20s and 1s, every crew order, factions, ship classes, the computer's rule card, replay). No dependencies.
 - `node web/test/browser.e2e.js`: browser tests with Playwright: heading preview, a full online game between two
   browser profiles, bad codes, a full game against the computer, the map staying visible while you wait online,
