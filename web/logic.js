@@ -218,14 +218,14 @@ const CREW = [
   {key:"ELDER",capt:true,f:"HEART",name:"KABBA",role:"Caravan Mother",st:"ANY",epic:"DRIFT",passive:"While your drift holds, your crew can't be stunned",order:"All Hands",text:"Your next order this turn ignores rest",pal:["#c89a78","#d8c8a0","#6a3a24","#e85a30"]},
   {key:"GUNNER",f:"HEART",name:"PARRI",role:"Soldier",st:"ATK",epic:"DRIFT",passive:"+1 attack rolls",order:"Double Tap",text:"+1 ammo, fire again",pal:["#d09870","#5a3a24","#6a4024","#d8402c"]},
   {key:"BULWARK",f:"HEART",name:"NYAS",role:"Bulwark",st:"ATK",passive:"Enemy attacks on you −1",order:"Brace",text:"Damage you take −3 until your next turn",pal:["#8a5a40","#b08048","#4a3020","#e8b830"]},
-  {key:"ECO",f:"HEART",name:"KASSA",role:"Ecologist",st:"NAV",epic:"DRIFT",passive:"Rock crashes and scree deal only 1 damage",order:"Sandstorm",text:"Enemy −2 to all rolls on their next turn",pal:["#c8a078","#7a8a3a","#6a4a30","#3ab89a"]},
+  {key:"ECO",f:"HEART",name:"KASSA",role:"Ecologist",st:"NAV",epic:"DRIFT",passive:"Rock crashes and scree deal only 1 damage",order:"Sandstorm",text:"Enemy −2 to all rolls on their next turn",pal:["#c8a078","#6a3020","#6a4a30","#3ab89a"]},
   {key:"MEDIC",f:"HEART",name:"MAKAO",role:"Medic",st:"ENG",epic:"DRIFT",passive:"Your stunned crew recover at the start of your turn",order:"Patch Up",text:"Heal 3 hull, no parts needed",pal:["#f0c8a8","#a04a2a","#7a3a28","#c84a9a"]},
   // Followers of the Wind — Yol
   {key:"WINDCAPT",capt:true,f:"WIND",name:"KALI",role:"Wind Captain",st:"NAV",passive:"A failed drift still lets you set your heading. Epic, Song of the Wind: below half hull, engine power adds no DC and +2 to boost rolls",order:"Tailwind",text:"Next boost this turn: DC −4",pal:["#d8b090","#f0e6cc","#d8c08a","#5ad8e8"]},
   {key:"STORMCAPT",capt:true,f:"WIND",name:"THESSA",role:"Storm Rider",st:"NAV",passive:"Ignores natural 1s (one reroll) and storm drag",order:"Ram!",text:"End this move on the enemy's hex: they take 6, you take 1",pal:["#c89070","#e0c890","#b89058","#f0d040"]},
   {key:"ACE",f:"WIND",name:"IKKAR",role:"Ace Pilot",st:"NAV",passive:"+2 boost rolls",order:"Afterburn",text:"Next boost auto-succeeds",pal:["#f0c098","#e0b860","#c8a060","#f0a040"]},
   {key:"DRIFTER",f:"WIND",name:"TIFS",role:"Wayfinder",st:"NAV",passive:"+2 drift rolls",order:"Evasive",text:"Enemy attacks −3 until your next turn",pal:["#b07850","#c8a878","#e0cc9a","#6ae0c8"]},
-  {key:"SPOTTER",f:"WIND",name:"ARGI",role:"Spotter",st:"ATK",passive:"+3 lock rolls",order:"Auto-Lock",text:"Instant lock, no roll",pal:["#f0d0b0","#e8d8a8","#b89058","#e86a8a"]},
+  {key:"SPOTTER",f:"WIND",name:"ARGI",role:"Spotter",st:"ATK",passive:"+3 lock rolls",order:"Auto-Lock",text:"Instant lock, no roll",pal:["#f0d0b0","#e8d8a8","#b89058","#3a6a7a"]},
   {key:"JAMMER",f:"WIND",name:"LIJA",role:"Jammer",st:"ATK",passive:"Enemy locks on you −2",order:"Jam Weapons",text:"Enemy −2 to lock and attack rolls on their next turn",pal:["#986848","#a08858","#d4b878","#a0e860"]},
 ];
 const CREW_BY = Object.fromEntries(CREW.map(c=>[c.key,c]));

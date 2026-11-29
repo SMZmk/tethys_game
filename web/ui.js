@@ -13,7 +13,11 @@ const ST_COLOR={NAV:"var(--nav)",ATK:"var(--atk)",ENG:"var(--eng)",ANY:"var(--an
 // Vesti: wastelanders with cowboy hats, sunglasses, bandanas, leather jackets.
 // Mirdun: helmets, smoke, painted faces, piercings.  Yol: bedouin wraps, face scarves and
 // mouth amplifiers that send a deep bass against the wind.
-const PORTRAITS={"HEART": ["....hhhhhhhh....","...hhhhhhhhhh...","...hhHHHHHHhh...","hhhhhhhhhhhhhhhh",".hhhhhhhhhhhhhh.","....ssssssss....","...sggggggggs...","...sgGgssgGgs...","....ssssnsss....","....sssssss.....",".....snnnns.....","....bbbbbbbb....","..uubbbbbbbbuu..",".uuuUUbbbbUUuuu.","uuuuuuUbbUuuuuuu","uuuuuuuUUuuuuuuu"],"MACHINE": [".....mmmmmm...k.","....mhhhhhhm.k..","...mhhhhhhhhm.k.","...mHhhhhhhHm..k","...mmmmmmmmmm.k.","...ssssssssss...","...sppppppppsk..","...speppppeps...","...sppppppppsi..","....ssssnssss...","....sspsspssk...",".....siaaaiswk..","......ssssss....","..uuuuuUUuuuuu..",".uuuummuummuuuu.","uuuuuuuuuuuuuuuu"],"WIND": ["....hhhhhhhh....","...hhhhhhhhhh...","..hhhHHHHHHhhh..","..hhHssssssHhh..","..hhseesseeshh..","..hhssssssssh...","..huuuuuuuuuuha.","..huuUmaamUuuh.a","..huuumGGmuuuh.a","..huuuuaauuuuh.a","...uuuuuuuuuu.a.","..huuuuuuuuuuh..",".hhuuuUUUUuuuhh.","hhhuuuuuuuuuuhhh","hhuuuuuuuuuuuuhh","huuuuuuuuuuuuuuh"]};
+// Portraits (16x16). Each faction keeps one original look (MACHINE goggles, HEART hat, WIND wrap); the others
+// were added for variety: crested helm, forge mask, mohawk raider; headband, headscarf, mouth cloth, braid;
+// hood, flight goggles, lens, plumed helm.
+const PORTRAITS={"MACHINE":[".....mmmmmm...k.","....mhhhhhhm.k..","...mhhhhhhhhm.k.","...mHhhhhhhHm..k","...mmmmmmmmmm.k.","...ssssssssss...","...sppppppppsk..","...speppppeps...","...sppppppppsi..","....ssssnssss...","....sspsspssk...",".....siaaaiswk..","......ssssss....","..uuuuuUUuuuuu..",".uuuummuummuuuu.","uuuuuuuuuuuuuuuu"],"HEART":["....hhhhhhhh....","...hhhhhhhhhh...","...hhHHHHHHhh...","hhhhhhhhhhhhhhhh",".hhhhhhhhhhhhhh.","....ssssssss....","...sggggggggs...","...sgGgssgGgs...","....ssssnsss....","....sssssss.....",".....snnnns.....","....bbbbbbbb....","..uubbbbbbbbuu..",".uuuUUbbbbUUuuu.","uuuuuuUbbUuuuuuu","uuuuuuuUUuuuuuuu"],"WIND":["....hhhhhhhh....","...hhhhhhhhhh...","..hhhHHHHHHhhh..","..hhHssssssHhh..","..hhseesseeshh..","..hhssssssssh...","..huuuuuuuuuuha.","..huuUmaamUuuh.a","..huuumGGmuuuh.a","..huuuuaauuuuh.a","...uuuuuuuuuu.a.","..huuuuuuuuuuh..",".hhuuuUUUUuuuhh.","hhhuuuuuuuuuuhhh","hhuuuuuuuuuuuuhh","huuuuuuuuuuuuuuh"],"CREST":[".......aa.......","......aaaa......",".....aaaaaa.....","....hhhaahhh....","...hhhhhhhhhh...","..hhhhhhhhhhhh..","..hhHeehheeHhh..","..hhHsshhssHhh..","..hhhsshhsshhh..","..hhhssnnsshhh..","...hhsssssshh...","...hhssggsshh...","....h.ssss.h....","..uuuuussuuuuu..",".uuumUuuuuUmuuu.","uuuuuuuuuuuuuuuu"],"FORGE":["....mmmmmmmm....","...mmGGGGGGmm...","...mmmmmmmmmm...","....ssssssss....","...ssssssssss...","...sseesseess...","...ssssnnssss...","...ssssssssss...","...shhhhhhhhs...","...hhhggggggh...","....hhhhhhhh....",".....hhhhhh.....","..UUUUUssUUUUU..",".UUUUaUUUUaUUUU.","UUUUUUUUUUUUUUUU","UUUUUUUUUUUUUUUU"],"MOHAWK":[".......hh.......","......hhhh......","......hhhh......","....sshhhhss....","...ssssHHssss...","...ssssssssss...","...aaeeaaeeaa...","...aaaaaaaaaa...","...ssssnnssss...","...ssssisssss...","....ssggggss....",".....ssssss.....","...k..ssss..k...","..uuuuuuuuuuuu..",".umuuuuuuuuuumu.","uuuuuuuuuuuuuuuu"],"BAND":["....hhhhhhhh....","...hhhhhhhhhh...","..hhaaaaaaaaahh.","..hhssssssssshh.","..hhseesseesshh.","..hhssssnsssshh.","..hhsssnnssssh..","..hhshhhhhhshh..","..hhhhggggghhh..","..hhhhhhhhhhhh..","...hh.hhhhh.hh..","...h..hhhh..h...","..uuuuuaauuuuu..",".uuuUUuaauUUuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"SCARF":[".....hhhhhh.....","...hhhhhhhhhh...","..hhHHHHHHHHhh..","..hhHssssssHhh..","..hhsseesseshh..","..hhsssssssshhh.",".ahhssssnsssshha",".ahhssssssssshha","..hhhsssggsshhh.","..hhhhssssshhh..","...hhhhhhhhhh...","....hhhhhhhh....","..uuuuuuuuuuuu..",".uuuuaauuaauuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"MASK":["....hhhhhhhh....","...hhhhhhhhhh...","..hhmGGmmGGmhh..","..hhmmmmmmmmhh..","..hhsssssssshhh.","..hhseesseessh..","..hhsssnnsssh...","..haaaaaaaaaah..","..aaaaaaaaaaaa..","...aaaaaaaaaa...","....aaaaaaaa....",".....ssssss.....","..uuuuuuuuuuuu..",".uuUUuuuuuuUUuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"BRAID":["....hhhhhhh.a...","...hhhhhhhhhha..","..hhhHHHHHHhha..","..hhHssssssHhh..","..hhsseesseshh..","..hhsssssssshh..","..hhssssnssshh..","..hhsssssssshh..","..hhhsseeesshhh.","..hh.ssssss.ha..","..hh..ssss..hh..","..a...........a.","..uuuuuuuuuuuu..",".uuuuuwwwwuuuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"HOOD":["....uuuuuuuu....","...uuuuuuuuuu...","..uuuhhhhhhuuu..","..uuhhssssshhu..","..uuhsseessehu..","..uuhsssssssuu..","..uuhssssnssuu..","..uuhssmaamsuu..","..uuhsssssssuu..","..uuhh.sss.huu..","..uuuh.....huu..","..uuuhh...hhuu..","..uuuuhhuuuuuu..",".uuUUuuhhuUUuuu.","uuuuuuuuhuuuuuuu","uuuuuuuuuuuuuuuu"],"FLIGHT":["....hhhhhhhh....","...hhhhhhhhhh...","..hhhhhhhhhhhh..","..hmmmmmmmmmmh..","..hmGGGmmGGGmh..","..hmGGGmmGGGmh..","..hhmmmssmmmhh..","..hhsssnnssshh..","...hsssssssh....","....sseeess.....",".....ssssss.....","..aaaaaaaaaaa...","..aaaaaaaaaaaaaa",".uuuuuuuuuu.aaa.","uuuuuuuuuuuuu.aa","uuuuuuuuuuuuuuu."],"LENS":[".....ssssss.....","....ssaassss....","...ssaassasss...","...ssssssasss...","...ssssssssss...","..mmmmsseesss...","..mGGGmssssss...","..mGiGmssssss...","..mGGGmsnssss...","..mmmmssssss....","....sseeesss....",".....ssssss.....","...uuuussuuuu...","..uuuuuuuuuuuu..",".uuUUuuuuuuUUuu.","uuuuuuuuuuuuuuuu"],"PLUME":["......aaaa......",".....aaaaaa.....","....aaaaaaaa....","....hhhhhhhh....","...hhhhhhhhhhh..","..hhhssssssshhh.","..hhsseesseeshhh","..hhssssssssshh.","..hhsssnnsssshh.","...hsssssssssh..","....ssseeessh...",".....ssssss.HH..","..uuuuuuuuuuHH..",".uuuummuummuuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"]};
+const FACE={"IRONCAPT":"CREST","FORGE":"FORGE","HARPOON":"MOHAWK","MECHANIC":"MACHINE","TECH":"MACHINE","QM":"MOHAWK","CAPTAIN":"BAND","ELDER":"SCARF","GUNNER":"MASK","BULWARK":"HEART","ECO":"BRAID","MEDIC":"MASK","WINDCAPT":"HOOD","STORMCAPT":"PLUME","ACE":"FLIGHT","DRIFTER":"WIND","SPOTTER":"LENS","JAMMER":"WIND"};
 const HP_LOW=0.4;
 const reduceMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sleep=ms=>new Promise(r=>setTimeout(r,reduceMotion()?Math.min(ms,60):ms));
@@ -168,7 +172,7 @@ const GLYPHS=[["###","#..",".#.","#..","###"],[".#.","#.#","#.#","#.#","#.#"],["
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
 function hash2(x,y){ let h=(x*374761393+y*668265263)|0; h=(h^(h>>>13))*1274126177|0; return ((h^(h>>>16))>>>0)/4294967295; }
 const PAL={sandA:[196,170,118],sandB:[180,154,104],
-  o1:[[62,68,84],[92,100,118],[40,44,56]],o2:[[132,76,44],[170,106,64],[92,50,30]],o3:[[26,24,34],[52,48,72],[12,10,16]],fog:[13,11,20]};
+  o1:[[62,68,84],[92,100,118],[40,44,56]],o2:[[132,76,44],[170,106,64],[92,50,30]],o3:[[26,24,34],[52,48,72],[12,10,16]],fog:[20,13,8]};
 function initCanvas(el){
   cv=el; ctx=cv.getContext("2d"); ctx.imageSmoothingEnabled=false; terrainKey="";
   img=ctx.createImageData(W,H); qBuf=new Int32Array(W*H); rBuf=new Int32Array(W*H);
@@ -468,7 +472,7 @@ function paintFaces(){
     const [skin,head,cloth,acc]=d.pal;
     const m={s:skin,n:shade(skin,-0.18),e:"#101018",h:head,H:shade(head,-0.35),u:cloth,U:shade(cloth,-0.35),a:acc,b:acc,p:acc,
       g:"#0c0c12",G:"#e8f4ff",m:"#9aa0a8",i:"#f0f0f8",k:"#8a8a90",w:"#f8e8c8"};
-    PORTRAITS[d.f].forEach((row,yy)=>[...row].forEach((ch,xx)=>{ if(m[ch]){ x.fillStyle=m[ch]; x.fillRect(xx,yy,1,1);} }));
+    PORTRAITS[FACE[d.key]||d.f].forEach((row,yy)=>[...row].forEach((ch,xx)=>{ if(m[ch]){ x.fillStyle=m[ch]; x.fillRect(xx,yy,1,1);} }));
   });
 }
 function header(){
@@ -486,9 +490,9 @@ function header(){
 const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew, Hulk 4). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
   ["var(--any)","2 · Plan the turn","Choose the order of NAV, ATK and ENG. Player 1 picks the map and mode (Duel or Gilt Fleece); Player 2 picks the weather."],
   ["var(--nav)","NAV","Pick speed and turn. Roll BOOST to reach the hex, then DRIFT to hold your heading."],
-  ["var(--atk)","ATK","Target a ship in your front arc. Lock on to cripple a system or stun crew, then fire."],
+  ["var(--atk)","ATK","Target a ship in your firing arc (lit red; it differs per ship). Lock on to cripple a system or stun crew, then fire."],
   ["var(--eng)","ENG","Spend energy on ENGINE, BOOST, DRIFT, WEAPONS. Repair with spare parts (d4 hull each)."],
-  ["#c9a0ff","Online","Each turn becomes a short move code. Send it to your friend; their game replays your moves."]];
+  ["#6fbfa4","Online","Each turn becomes a short move code. Send it to your friend; their game replays your moves."]];
 function render(){
   if(UI.screen==="title"||!G) return renderTitle();
   if(G.st==="draft") return renderDraft();
@@ -531,7 +535,7 @@ function inFrontArc(s,t){ const d=hexDist(t.q-s.q,t.r-s.r); return d>=1&&d<=3&&i
 function paintMaps(){
   document.querySelectorAll("canvas[data-map]").forEach(c=>{
     const x=c.getContext("2d"), R0=17, map=c.dataset.map, keep=[G.seed,G.cfg?G.cfg.map:"WASTE"];
-    setTerrain(G.seed,map); x.fillStyle="#0d0b14"; x.fillRect(0,0,c.width,c.height);
+    setTerrain(G.seed,map); x.fillStyle="#140d08"; x.fillRect(0,0,c.width,c.height);
     for(let q=-R0;q<=R0;q++) for(let r=-R0;r<=R0;r++){ if(hexDist(q,r)>R0) continue;
       const px=Math.round(c.width/2+q*1.5*1.6), py=Math.round(c.height/2+(q/2+r)*1.75*1.6), t=terrain(q,r);
       x.fillStyle=t===0?((q+r)&1?"#c4a470":"#b89660"):t===4?"#7a5a40":t===2?"#8a7060":t===5?"#e0c48a":t===1?"#4a5060":"#8a4a2a"; x.fillRect(px-1,py-1,3,3); }

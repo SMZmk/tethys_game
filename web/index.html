@@ -11,12 +11,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
 <style>
-/* Layout: arcade cabinet — battlefield screen left, two ship dossiers right, command console under the screen. Single dark look on purpose. */
+/* Layout: battlefield screen left, two ship dossiers right, command console under the screen.
+   Look: "Bronze dusk" — dark umber panels, bronze frames, bone-white text, verdigris for the chronicle. */
 :root{
-  --void:#0d0b14; --panel:#17141f; --panel2:#211c2d; --line:#3b3350; --line-hi:#5d5280;
-  --ink:#efe6cf; --dim:#9a90b0; --sand:#d8b878; --bronze:#b5813f; --verdigris:#5aa58e;
-  --nav:#3fa9f5; --atk:#f0503c; --eng:#f5a623; --any:#e8d04a;
-  --good:#5be37a; --bad:#ff4d5e; --p1:#ffcf4a; --p2:#5fd0ff;
+  --void:#140d08; --panel:#221710; --panel2:#2e2015; --line:#5a4028; --line-hi:#8a6238;
+  --ink:#f0e2c4; --dim:#a8906c; --sand:#e0b870; --bronze:#b5813f; --verdigris:#6fbfa4;
+  --nav:#3fa9f5; --atk:#f0503c; --eng:#f5a623; --any:#e8c15a;
+  --good:#7fd08a; --bad:#ff6a50; --p1:#ffcf4a; --p2:#5fd0ff;
   --f-pix:"Press Start 2P", ui-monospace, monospace;
   --f-txt:"VT323", ui-monospace, "Courier New", monospace;
   color-scheme:dark;
@@ -33,7 +34,7 @@ button:focus-visible{outline:2px solid var(--any);outline-offset:2px}
 button:active:not(:disabled){box-shadow:inset 2px 2px 0 #0006}
 button:disabled{opacity:.35;cursor:not-allowed}
 button.sel{background:var(--ink);color:var(--void);border-color:var(--ink)}
-button.go{background:#2a4a2f;border-color:var(--good)}
+button.go{background:#24401f;border-color:var(--good)}
 button.warn{background:#4a2224;border-color:var(--bad)}
 button.nav{border-color:var(--nav)} button.atk{border-color:var(--atk)} button.eng{border-color:var(--eng)}
 .pix{font-family:var(--f-pix)}
@@ -41,8 +42,8 @@ button.nav{border-color:var(--nav)} button.atk{border-color:var(--atk)} button.e
 
 /* header */
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
-.logo{font-family:var(--f-pix);font-size:16px;letter-spacing:.08em;color:var(--sand);text-shadow:2px 2px 0 #7a3b12}
-.logo small{display:block;font-size:8px;color:var(--bronze);letter-spacing:.2em;margin-top:6px;text-shadow:none}
+.logo{font-family:var(--f-pix);font-size:16px;letter-spacing:.08em;color:var(--sand);text-shadow:2px 2px 0 #5a2a10}
+.logo small{display:block;font-size:8px;color:var(--verdigris);letter-spacing:.2em;margin-top:6px;text-shadow:none}
 .track{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .slot{font-family:var(--f-pix);font-size:9px;padding:6px 8px;border:2px solid var(--line);color:var(--dim);min-width:46px;text-align:center}
 .slot.on{color:var(--void)}
@@ -52,12 +53,12 @@ button.nav{border-color:var(--nav)} button.atk{border-color:var(--atk)} button.e
 .main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
 @media (max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
 .col{display:flex;flex-direction:column;gap:12px;min-width:0}
-.screen{position:relative;border:3px solid var(--line-hi);background:#000;box-shadow:0 0 0 3px #000, 6px 6px 0 3px #0008;line-height:0}
+.screen{position:relative;border:3px solid var(--line-hi);background:#0a0604;box-shadow:0 0 0 3px #0a0604, 6px 6px 0 3px #0008;line-height:0}
 .screen canvas{width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;display:block;cursor:crosshair;touch-action:manipulation}
-.hud{position:absolute;left:8px;bottom:8px;font-family:var(--f-pix);font-size:8px;line-height:1.4;color:var(--ink);background:#0d0b14cc;padding:6px 8px;pointer-events:none;max-width:70%}
+.hud{position:absolute;left:8px;bottom:8px;font-family:var(--f-pix);font-size:8px;line-height:1.4;color:var(--ink);background:#140d08dd;padding:6px 8px;pointer-events:none;max-width:70%}
 .hud:empty{display:none}
 
-.console{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' shape-rendering='crispEdges'%3E%3Cg fill='%23b5813f' fill-opacity='.3'%3E%3Crect x='2' y='0' width='2' height='2'/%3E%3Crect x='4' y='0' width='2' height='2'/%3E%3Crect x='6' y='0' width='2' height='2'/%3E%3Crect x='8' y='0' width='2' height='2'/%3E%3Crect x='10' y='0' width='2' height='2'/%3E%3Crect x='2' y='2' width='2' height='2'/%3E%3Crect x='10' y='2' width='2' height='2'/%3E%3Crect x='2' y='4' width='2' height='2'/%3E%3Crect x='6' y='4' width='2' height='2'/%3E%3Crect x='10' y='4' width='2' height='2'/%3E%3Crect x='2' y='6' width='2' height='2'/%3E%3Crect x='4' y='6' width='2' height='2'/%3E%3Crect x='6' y='6' width='2' height='2'/%3E%3Crect x='10' y='6' width='2' height='2'/%3E%3Crect x='10' y='8' width='2' height='2'/%3E%3Crect x='0' y='10' width='2' height='2'/%3E%3Crect x='2' y='10' width='2' height='2'/%3E%3Crect x='4' y='10' width='2' height='2'/%3E%3Crect x='6' y='10' width='2' height='2'/%3E%3Crect x='8' y='10' width='2' height='2'/%3E%3Crect x='10' y='10' width='2' height='2'/%3E%3Crect x='12' y='10' width='2' height='2'/%3E%3Crect x='14' y='10' width='2' height='2'/%3E%3C/g%3E%3C/svg%3E") repeat-x 0 0/16px 12px,var(--panel);border:2px solid var(--line);padding:20px 12px 12px;display:flex;flex-direction:column;gap:10px}
+.console{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' shape-rendering='crispEdges'%3E%3Cg fill='%23b5813f' fill-opacity='.55'%3E%3Crect x='2' y='0' width='2' height='2'/%3E%3Crect x='4' y='0' width='2' height='2'/%3E%3Crect x='6' y='0' width='2' height='2'/%3E%3Crect x='8' y='0' width='2' height='2'/%3E%3Crect x='10' y='0' width='2' height='2'/%3E%3Crect x='2' y='2' width='2' height='2'/%3E%3Crect x='10' y='2' width='2' height='2'/%3E%3Crect x='2' y='4' width='2' height='2'/%3E%3Crect x='6' y='4' width='2' height='2'/%3E%3Crect x='10' y='4' width='2' height='2'/%3E%3Crect x='2' y='6' width='2' height='2'/%3E%3Crect x='4' y='6' width='2' height='2'/%3E%3Crect x='6' y='6' width='2' height='2'/%3E%3Crect x='10' y='6' width='2' height='2'/%3E%3Crect x='10' y='8' width='2' height='2'/%3E%3Crect x='0' y='10' width='2' height='2'/%3E%3Crect x='2' y='10' width='2' height='2'/%3E%3Crect x='4' y='10' width='2' height='2'/%3E%3Crect x='6' y='10' width='2' height='2'/%3E%3Crect x='8' y='10' width='2' height='2'/%3E%3Crect x='10' y='10' width='2' height='2'/%3E%3Crect x='12' y='10' width='2' height='2'/%3E%3Crect x='14' y='10' width='2' height='2'/%3E%3C/g%3E%3C/svg%3E") repeat-x 0 0/16px 12px,var(--panel);border:2px solid var(--line);padding:20px 12px 12px;display:flex;flex-direction:column;gap:10px}
 .prompt{font-family:var(--f-pix);font-size:10px;line-height:1.6;color:var(--sand)}
 .prompt .sub{display:block;font-family:var(--f-txt);font-size:20px;color:var(--dim);line-height:1.1;margin-top:2px}
 .btnrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -73,7 +74,7 @@ button.nav{border-color:var(--nav)} button.atk{border-color:var(--atk)} button.e
 .formula{font-size:20px;line-height:1.1;min-width:0;overflow-wrap:anywhere}
 .formula b{font-weight:normal;font-family:var(--f-pix);font-size:9px}
 .ok{color:var(--good)} .bad{color:var(--bad)} .dim{color:var(--dim)}
-.log{background:#09080e;border:2px solid var(--line);padding:8px 10px;font-size:19px;line-height:1.1;height:150px;overflow-y:auto;display:flex;flex-direction:column-reverse}
+.log{background:#0f0a06;border:2px solid var(--line);padding:8px 10px;font-size:19px;line-height:1.1;height:150px;overflow-y:auto;display:flex;flex-direction:column-reverse}
 .log div{white-space:pre-wrap;overflow-wrap:anywhere}
 .eng-grid{display:grid;grid-template-columns:auto auto 1fr auto;gap:6px 10px;align-items:center}
 .eng-grid .sys{font-family:var(--f-pix);font-size:9px}
@@ -83,7 +84,7 @@ button.nav{border-color:var(--nav)} button.atk{border-color:var(--atk)} button.e
 .ship.active{border-color:var(--c);box-shadow:4px 4px 0 0 var(--c)}
 .ship.dead{opacity:.45}
 .ship h3{margin:0;font-family:var(--f-pix);font-size:11px;color:var(--c);display:flex;justify-content:space-between;gap:8px}
-.bar{height:12px;background:#2a0f14;border:2px solid #000;position:relative}
+.bar{height:12px;background:#2a1208;border:2px solid #000;position:relative}
 .bar i{position:absolute;inset:0 auto 0 0;background:var(--good)}
 .bar i.lo{background:var(--bad)}
 .bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/13 - 2px),#0008 calc(100%/13 - 2px) calc(100%/13))}
@@ -96,7 +97,7 @@ button.nav{border-color:var(--nav)} button.atk{border-color:var(--atk)} button.e
 .flag.red{background:#3d1418;color:var(--bad)}
 .crew{display:flex;flex-direction:column;gap:6px}
 .cm{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 8px;align-items:start;background:var(--panel2);padding:6px;border-left:4px solid var(--st)}
-.cm canvas,.card canvas{width:40px;height:40px;image-rendering:pixelated;background:#100e18;border:2px solid #000}
+.cm canvas,.card canvas{width:40px;height:40px;image-rendering:pixelated;background:#1a120c;border:2px solid #000}
 .cm .nm{font-family:var(--f-pix);font-size:8px;line-height:1.5}
 .cm .nm em{font-style:normal;color:var(--st)}
 .cm .tx{font-size:17px;line-height:1.05;color:var(--dim)}
@@ -106,11 +107,11 @@ button.nav{border-color:var(--nav)} button.atk{border-color:var(--atk)} button.e
 .cm.stun canvas{filter:grayscale(1) brightness(.6)}
 
 /* full screens */
-.full{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' shape-rendering='crispEdges'%3E%3Cg fill='%23b5813f' fill-opacity='.3'%3E%3Crect x='2' y='0' width='2' height='2'/%3E%3Crect x='4' y='0' width='2' height='2'/%3E%3Crect x='6' y='0' width='2' height='2'/%3E%3Crect x='8' y='0' width='2' height='2'/%3E%3Crect x='10' y='0' width='2' height='2'/%3E%3Crect x='2' y='2' width='2' height='2'/%3E%3Crect x='10' y='2' width='2' height='2'/%3E%3Crect x='2' y='4' width='2' height='2'/%3E%3Crect x='6' y='4' width='2' height='2'/%3E%3Crect x='10' y='4' width='2' height='2'/%3E%3Crect x='2' y='6' width='2' height='2'/%3E%3Crect x='4' y='6' width='2' height='2'/%3E%3Crect x='6' y='6' width='2' height='2'/%3E%3Crect x='10' y='6' width='2' height='2'/%3E%3Crect x='10' y='8' width='2' height='2'/%3E%3Crect x='0' y='10' width='2' height='2'/%3E%3Crect x='2' y='10' width='2' height='2'/%3E%3Crect x='4' y='10' width='2' height='2'/%3E%3Crect x='6' y='10' width='2' height='2'/%3E%3Crect x='8' y='10' width='2' height='2'/%3E%3Crect x='10' y='10' width='2' height='2'/%3E%3Crect x='12' y='10' width='2' height='2'/%3E%3Crect x='14' y='10' width='2' height='2'/%3E%3C/g%3E%3C/svg%3E") repeat-x 0 0/16px 12px,var(--panel);border:3px solid var(--line-hi);padding:28px 20px 20px;display:flex;flex-direction:column;gap:16px}
+.full{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' shape-rendering='crispEdges'%3E%3Cg fill='%23b5813f' fill-opacity='.55'%3E%3Crect x='2' y='0' width='2' height='2'/%3E%3Crect x='4' y='0' width='2' height='2'/%3E%3Crect x='6' y='0' width='2' height='2'/%3E%3Crect x='8' y='0' width='2' height='2'/%3E%3Crect x='10' y='0' width='2' height='2'/%3E%3Crect x='2' y='2' width='2' height='2'/%3E%3Crect x='10' y='2' width='2' height='2'/%3E%3Crect x='2' y='4' width='2' height='2'/%3E%3Crect x='6' y='4' width='2' height='2'/%3E%3Crect x='10' y='4' width='2' height='2'/%3E%3Crect x='2' y='6' width='2' height='2'/%3E%3Crect x='4' y='6' width='2' height='2'/%3E%3Crect x='6' y='6' width='2' height='2'/%3E%3Crect x='10' y='6' width='2' height='2'/%3E%3Crect x='10' y='8' width='2' height='2'/%3E%3Crect x='0' y='10' width='2' height='2'/%3E%3Crect x='2' y='10' width='2' height='2'/%3E%3Crect x='4' y='10' width='2' height='2'/%3E%3Crect x='6' y='10' width='2' height='2'/%3E%3Crect x='8' y='10' width='2' height='2'/%3E%3Crect x='10' y='10' width='2' height='2'/%3E%3Crect x='12' y='10' width='2' height='2'/%3E%3Crect x='14' y='10' width='2' height='2'/%3E%3C/g%3E%3C/svg%3E") repeat-x 0 0/16px 12px,var(--panel);border:3px solid var(--line-hi);padding:28px 20px 20px;display:flex;flex-direction:column;gap:16px}
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:center}
 @media (max-width:800px){.hero{grid-template-columns:minmax(0,1fr)}}
 .hero h1{font-family:var(--f-pix);font-size:clamp(22px,5vw,40px);margin:0;color:var(--sand);text-shadow:4px 4px 0 #7a3b12;letter-spacing:.06em;line-height:1.2}
-.hero h1 small{display:block;font-size:11px;color:var(--atk);text-shadow:none;letter-spacing:.3em;margin-top:12px}
+.hero h1 small{display:block;font-size:11px;color:var(--verdigris);text-shadow:none;letter-spacing:.3em;margin-top:12px}
 .hero p{max-width:60ch;margin:0}
 .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .rule{background:var(--panel2);padding:10px;border-top:4px solid var(--c)}
@@ -129,20 +130,20 @@ button.nav{border-color:var(--nav)} button.atk{border-color:var(--atk)} button.e
 .picks{display:flex;flex-wrap:wrap;gap:16px}
 .picks div{font-family:var(--f-pix);font-size:9px;line-height:1.8}
 
-.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#0d0b14d0;line-height:1.2;padding:12px}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#140d08d8;line-height:1.2;padding:12px}
 .overlay .box{background:var(--panel);border:3px solid var(--c);padding:18px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;max-width:420px}
 .overlay h2{font-family:var(--f-pix);font-size:clamp(12px,2.6vw,18px);color:var(--c);margin:0;line-height:1.4}
 details.help{background:var(--panel);border:2px solid var(--line);padding:8px 10px}
 details.help summary{font-family:var(--f-pix);font-size:9px;cursor:pointer;color:var(--sand)}
 details.help ul{margin:8px 0 0;padding-left:20px;font-size:18px;color:var(--dim)}
 @media (prefers-reduced-motion:reduce){.die.rolling{animation:none}}
-.story{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' shape-rendering='crispEdges'%3E%3Cg fill='%235aa58e' fill-opacity='.35'%3E%3Crect x='2' y='0' width='2' height='2'/%3E%3Crect x='4' y='0' width='2' height='2'/%3E%3Crect x='6' y='0' width='2' height='2'/%3E%3Crect x='8' y='0' width='2' height='2'/%3E%3Crect x='10' y='0' width='2' height='2'/%3E%3Crect x='2' y='2' width='2' height='2'/%3E%3Crect x='10' y='2' width='2' height='2'/%3E%3Crect x='2' y='4' width='2' height='2'/%3E%3Crect x='6' y='4' width='2' height='2'/%3E%3Crect x='10' y='4' width='2' height='2'/%3E%3Crect x='2' y='6' width='2' height='2'/%3E%3Crect x='4' y='6' width='2' height='2'/%3E%3Crect x='6' y='6' width='2' height='2'/%3E%3Crect x='10' y='6' width='2' height='2'/%3E%3Crect x='10' y='8' width='2' height='2'/%3E%3Crect x='0' y='10' width='2' height='2'/%3E%3Crect x='2' y='10' width='2' height='2'/%3E%3Crect x='4' y='10' width='2' height='2'/%3E%3Crect x='6' y='10' width='2' height='2'/%3E%3Crect x='8' y='10' width='2' height='2'/%3E%3Crect x='10' y='10' width='2' height='2'/%3E%3Crect x='12' y='10' width='2' height='2'/%3E%3Crect x='14' y='10' width='2' height='2'/%3E%3C/g%3E%3C/svg%3E") repeat-x 0 0/16px 12px,linear-gradient(180deg,#1d1626,#15111d);border:2px solid #4a3a5e;padding:20px 12px 10px;display:flex;flex-direction:column;gap:6px}
+.story{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' shape-rendering='crispEdges'%3E%3Cg fill='%236fbfa4' fill-opacity='.55'%3E%3Crect x='2' y='0' width='2' height='2'/%3E%3Crect x='4' y='0' width='2' height='2'/%3E%3Crect x='6' y='0' width='2' height='2'/%3E%3Crect x='8' y='0' width='2' height='2'/%3E%3Crect x='10' y='0' width='2' height='2'/%3E%3Crect x='2' y='2' width='2' height='2'/%3E%3Crect x='10' y='2' width='2' height='2'/%3E%3Crect x='2' y='4' width='2' height='2'/%3E%3Crect x='6' y='4' width='2' height='2'/%3E%3Crect x='10' y='4' width='2' height='2'/%3E%3Crect x='2' y='6' width='2' height='2'/%3E%3Crect x='4' y='6' width='2' height='2'/%3E%3Crect x='6' y='6' width='2' height='2'/%3E%3Crect x='10' y='6' width='2' height='2'/%3E%3Crect x='10' y='8' width='2' height='2'/%3E%3Crect x='0' y='10' width='2' height='2'/%3E%3Crect x='2' y='10' width='2' height='2'/%3E%3Crect x='4' y='10' width='2' height='2'/%3E%3Crect x='6' y='10' width='2' height='2'/%3E%3Crect x='8' y='10' width='2' height='2'/%3E%3Crect x='10' y='10' width='2' height='2'/%3E%3Crect x='12' y='10' width='2' height='2'/%3E%3Crect x='14' y='10' width='2' height='2'/%3E%3C/g%3E%3C/svg%3E") repeat-x 0 0/16px 12px,#1a120c;border:2px solid var(--line);padding:20px 12px 10px;display:flex;flex-direction:column;gap:6px}
 .story h4{margin:0;font-family:var(--f-pix);font-size:8px;color:var(--verdigris);letter-spacing:.12em}
-.story p{margin:0;font-size:20px;line-height:1.15;color:#e8dcc0;max-width:70ch}
+.story p{margin:0;font-size:20px;line-height:1.15;color:var(--ink);max-width:70ch}
 .story p.old{color:var(--dim);font-size:18px}
-.code{width:100%;min-height:72px;resize:vertical;background:#09080e;color:var(--sand);border:2px solid var(--line-hi);font-family:ui-monospace,monospace;font-size:12px;line-height:1.3;padding:6px;overflow-wrap:anywhere}
+.code{width:100%;min-height:72px;resize:vertical;background:#0f0a06;color:var(--sand);border:2px solid var(--line-hi);font-family:ui-monospace,monospace;font-size:12px;line-height:1.3;padding:6px;overflow-wrap:anywhere}
 .code:focus-visible{outline:2px solid var(--any)}
-.notation{font-family:ui-monospace,monospace;font-size:13px;line-height:1.4;color:var(--ink);background:#09080e;border:2px solid var(--line);padding:6px 8px;overflow-wrap:anywhere}
+.notation{font-family:ui-monospace,monospace;font-size:13px;line-height:1.4;color:var(--ink);background:#0f0a06;border:2px solid var(--line);padding:6px 8px;overflow-wrap:anywhere}
 .record{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;margin-top:8px}
 .record div{font-family:ui-monospace,monospace;font-size:12px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
 .record div b{color:var(--ink);font-weight:normal}
@@ -156,18 +157,18 @@ details.help ul{margin:8px 0 0;padding-left:20px;font-size:18px;color:var(--dim)
 .cls .nm{font-family:var(--f-pix);font-size:10px;color:var(--sand)}
 .cls .nm em{font-style:normal;color:var(--dim);font-size:8px;margin-left:6px}
 .cls .row{display:flex;flex-wrap:wrap;gap:4px}
-.cls .row span{background:#0d0b14;padding:2px 6px;font-size:16px}
+.cls .row span{background:#140d08;padding:2px 6px;font-size:16px}
 .join{display:flex;flex-direction:column;gap:8px;max-width:640px}
 body.busy #console button,body.busy .cm button{cursor:wait}
 .arr{font-family:system-ui,"Segoe UI Symbol",sans-serif;font-size:14px;line-height:0;vertical-align:-1px}
 .shipimg{width:40px;height:40px;image-rendering:pixelated;flex:none}
-.shipimg.big{width:60px;height:60px;background:#100e18;border:2px solid #000}
+.shipimg.big{width:60px;height:60px;background:#1a120c;border:2px solid #000}
 .shiphead{display:flex;align-items:center;gap:6px}
 .shiphead .shipimg{width:28px;height:28px}
 .clshead{display:flex;align-items:center;gap:10px}
-.cls.picked,.card.picked{outline:3px solid var(--ink);outline-offset:-1px;background:#2c2640}
+.cls.picked,.card.picked{outline:3px solid var(--ink);outline-offset:-1px;background:#3a2a18}
 .cls.fac{border-color:var(--fc)}
-.fchip{font-family:var(--f-pix);font-size:7px;padding:3px 5px;background:#0d0b14;color:var(--fc);border:1px solid var(--fc)}
+.fchip{font-family:var(--f-pix);font-size:7px;padding:3px 5px;background:#140d08;color:var(--fc);border:1px solid var(--fc)}
 .facgroup{display:flex;flex-direction:column;gap:6px;border-left:4px solid var(--fc);padding-left:10px}
 .fachead{font-family:var(--f-pix);font-size:9px;color:var(--fc)}
 .facs{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -411,14 +412,14 @@ const CREW = [
   {key:"ELDER",capt:true,f:"HEART",name:"KABBA",role:"Caravan Mother",st:"ANY",epic:"DRIFT",passive:"While your drift holds, your crew can't be stunned",order:"All Hands",text:"Your next order this turn ignores rest",pal:["#c89a78","#d8c8a0","#6a3a24","#e85a30"]},
   {key:"GUNNER",f:"HEART",name:"PARRI",role:"Soldier",st:"ATK",epic:"DRIFT",passive:"+1 attack rolls",order:"Double Tap",text:"+1 ammo, fire again",pal:["#d09870","#5a3a24","#6a4024","#d8402c"]},
   {key:"BULWARK",f:"HEART",name:"NYAS",role:"Bulwark",st:"ATK",passive:"Enemy attacks on you −1",order:"Brace",text:"Damage you take −3 until your next turn",pal:["#8a5a40","#b08048","#4a3020","#e8b830"]},
-  {key:"ECO",f:"HEART",name:"KASSA",role:"Ecologist",st:"NAV",epic:"DRIFT",passive:"Rock crashes and scree deal only 1 damage",order:"Sandstorm",text:"Enemy −2 to all rolls on their next turn",pal:["#c8a078","#7a8a3a","#6a4a30","#3ab89a"]},
+  {key:"ECO",f:"HEART",name:"KASSA",role:"Ecologist",st:"NAV",epic:"DRIFT",passive:"Rock crashes and scree deal only 1 damage",order:"Sandstorm",text:"Enemy −2 to all rolls on their next turn",pal:["#c8a078","#6a3020","#6a4a30","#3ab89a"]},
   {key:"MEDIC",f:"HEART",name:"MAKAO",role:"Medic",st:"ENG",epic:"DRIFT",passive:"Your stunned crew recover at the start of your turn",order:"Patch Up",text:"Heal 3 hull, no parts needed",pal:["#f0c8a8","#a04a2a","#7a3a28","#c84a9a"]},
   // Followers of the Wind — Yol
   {key:"WINDCAPT",capt:true,f:"WIND",name:"KALI",role:"Wind Captain",st:"NAV",passive:"A failed drift still lets you set your heading. Epic, Song of the Wind: below half hull, engine power adds no DC and +2 to boost rolls",order:"Tailwind",text:"Next boost this turn: DC −4",pal:["#d8b090","#f0e6cc","#d8c08a","#5ad8e8"]},
   {key:"STORMCAPT",capt:true,f:"WIND",name:"THESSA",role:"Storm Rider",st:"NAV",passive:"Ignores natural 1s (one reroll) and storm drag",order:"Ram!",text:"End this move on the enemy's hex: they take 6, you take 1",pal:["#c89070","#e0c890","#b89058","#f0d040"]},
   {key:"ACE",f:"WIND",name:"IKKAR",role:"Ace Pilot",st:"NAV",passive:"+2 boost rolls",order:"Afterburn",text:"Next boost auto-succeeds",pal:["#f0c098","#e0b860","#c8a060","#f0a040"]},
   {key:"DRIFTER",f:"WIND",name:"TIFS",role:"Wayfinder",st:"NAV",passive:"+2 drift rolls",order:"Evasive",text:"Enemy attacks −3 until your next turn",pal:["#b07850","#c8a878","#e0cc9a","#6ae0c8"]},
-  {key:"SPOTTER",f:"WIND",name:"ARGI",role:"Spotter",st:"ATK",passive:"+3 lock rolls",order:"Auto-Lock",text:"Instant lock, no roll",pal:["#f0d0b0","#e8d8a8","#b89058","#e86a8a"]},
+  {key:"SPOTTER",f:"WIND",name:"ARGI",role:"Spotter",st:"ATK",passive:"+3 lock rolls",order:"Auto-Lock",text:"Instant lock, no roll",pal:["#f0d0b0","#e8d8a8","#b89058","#3a6a7a"]},
   {key:"JAMMER",f:"WIND",name:"LIJA",role:"Jammer",st:"ATK",passive:"Enemy locks on you −2",order:"Jam Weapons",text:"Enemy −2 to lock and attack rolls on their next turn",pal:["#986848","#a08858","#d4b878","#a0e860"]},
 ];
 const CREW_BY = Object.fromEntries(CREW.map(c=>[c.key,c]));
@@ -1226,7 +1227,11 @@ const ST_COLOR={NAV:"var(--nav)",ATK:"var(--atk)",ENG:"var(--eng)",ANY:"var(--an
 // Vesti: wastelanders with cowboy hats, sunglasses, bandanas, leather jackets.
 // Mirdun: helmets, smoke, painted faces, piercings.  Yol: bedouin wraps, face scarves and
 // mouth amplifiers that send a deep bass against the wind.
-const PORTRAITS={"HEART": ["....hhhhhhhh....","...hhhhhhhhhh...","...hhHHHHHHhh...","hhhhhhhhhhhhhhhh",".hhhhhhhhhhhhhh.","....ssssssss....","...sggggggggs...","...sgGgssgGgs...","....ssssnsss....","....sssssss.....",".....snnnns.....","....bbbbbbbb....","..uubbbbbbbbuu..",".uuuUUbbbbUUuuu.","uuuuuuUbbUuuuuuu","uuuuuuuUUuuuuuuu"],"MACHINE": [".....mmmmmm...k.","....mhhhhhhm.k..","...mhhhhhhhhm.k.","...mHhhhhhhHm..k","...mmmmmmmmmm.k.","...ssssssssss...","...sppppppppsk..","...speppppeps...","...sppppppppsi..","....ssssnssss...","....sspsspssk...",".....siaaaiswk..","......ssssss....","..uuuuuUUuuuuu..",".uuuummuummuuuu.","uuuuuuuuuuuuuuuu"],"WIND": ["....hhhhhhhh....","...hhhhhhhhhh...","..hhhHHHHHHhhh..","..hhHssssssHhh..","..hhseesseeshh..","..hhssssssssh...","..huuuuuuuuuuha.","..huuUmaamUuuh.a","..huuumGGmuuuh.a","..huuuuaauuuuh.a","...uuuuuuuuuu.a.","..huuuuuuuuuuh..",".hhuuuUUUUuuuhh.","hhhuuuuuuuuuuhhh","hhuuuuuuuuuuuuhh","huuuuuuuuuuuuuuh"]};
+// Portraits (16x16). Each faction keeps one original look (MACHINE goggles, HEART hat, WIND wrap); the others
+// were added for variety: crested helm, forge mask, mohawk raider; headband, headscarf, mouth cloth, braid;
+// hood, flight goggles, lens, plumed helm.
+const PORTRAITS={"MACHINE":[".....mmmmmm...k.","....mhhhhhhm.k..","...mhhhhhhhhm.k.","...mHhhhhhhHm..k","...mmmmmmmmmm.k.","...ssssssssss...","...sppppppppsk..","...speppppeps...","...sppppppppsi..","....ssssnssss...","....sspsspssk...",".....siaaaiswk..","......ssssss....","..uuuuuUUuuuuu..",".uuuummuummuuuu.","uuuuuuuuuuuuuuuu"],"HEART":["....hhhhhhhh....","...hhhhhhhhhh...","...hhHHHHHHhh...","hhhhhhhhhhhhhhhh",".hhhhhhhhhhhhhh.","....ssssssss....","...sggggggggs...","...sgGgssgGgs...","....ssssnsss....","....sssssss.....",".....snnnns.....","....bbbbbbbb....","..uubbbbbbbbuu..",".uuuUUbbbbUUuuu.","uuuuuuUbbUuuuuuu","uuuuuuuUUuuuuuuu"],"WIND":["....hhhhhhhh....","...hhhhhhhhhh...","..hhhHHHHHHhhh..","..hhHssssssHhh..","..hhseesseeshh..","..hhssssssssh...","..huuuuuuuuuuha.","..huuUmaamUuuh.a","..huuumGGmuuuh.a","..huuuuaauuuuh.a","...uuuuuuuuuu.a.","..huuuuuuuuuuh..",".hhuuuUUUUuuuhh.","hhhuuuuuuuuuuhhh","hhuuuuuuuuuuuuhh","huuuuuuuuuuuuuuh"],"CREST":[".......aa.......","......aaaa......",".....aaaaaa.....","....hhhaahhh....","...hhhhhhhhhh...","..hhhhhhhhhhhh..","..hhHeehheeHhh..","..hhHsshhssHhh..","..hhhsshhsshhh..","..hhhssnnsshhh..","...hhsssssshh...","...hhssggsshh...","....h.ssss.h....","..uuuuussuuuuu..",".uuumUuuuuUmuuu.","uuuuuuuuuuuuuuuu"],"FORGE":["....mmmmmmmm....","...mmGGGGGGmm...","...mmmmmmmmmm...","....ssssssss....","...ssssssssss...","...sseesseess...","...ssssnnssss...","...ssssssssss...","...shhhhhhhhs...","...hhhggggggh...","....hhhhhhhh....",".....hhhhhh.....","..UUUUUssUUUUU..",".UUUUaUUUUaUUUU.","UUUUUUUUUUUUUUUU","UUUUUUUUUUUUUUUU"],"MOHAWK":[".......hh.......","......hhhh......","......hhhh......","....sshhhhss....","...ssssHHssss...","...ssssssssss...","...aaeeaaeeaa...","...aaaaaaaaaa...","...ssssnnssss...","...ssssisssss...","....ssggggss....",".....ssssss.....","...k..ssss..k...","..uuuuuuuuuuuu..",".umuuuuuuuuuumu.","uuuuuuuuuuuuuuuu"],"BAND":["....hhhhhhhh....","...hhhhhhhhhh...","..hhaaaaaaaaahh.","..hhssssssssshh.","..hhseesseesshh.","..hhssssnsssshh.","..hhsssnnssssh..","..hhshhhhhhshh..","..hhhhggggghhh..","..hhhhhhhhhhhh..","...hh.hhhhh.hh..","...h..hhhh..h...","..uuuuuaauuuuu..",".uuuUUuaauUUuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"SCARF":[".....hhhhhh.....","...hhhhhhhhhh...","..hhHHHHHHHHhh..","..hhHssssssHhh..","..hhsseesseshh..","..hhsssssssshhh.",".ahhssssnsssshha",".ahhssssssssshha","..hhhsssggsshhh.","..hhhhssssshhh..","...hhhhhhhhhh...","....hhhhhhhh....","..uuuuuuuuuuuu..",".uuuuaauuaauuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"MASK":["....hhhhhhhh....","...hhhhhhhhhh...","..hhmGGmmGGmhh..","..hhmmmmmmmmhh..","..hhsssssssshhh.","..hhseesseessh..","..hhsssnnsssh...","..haaaaaaaaaah..","..aaaaaaaaaaaa..","...aaaaaaaaaa...","....aaaaaaaa....",".....ssssss.....","..uuuuuuuuuuuu..",".uuUUuuuuuuUUuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"BRAID":["....hhhhhhh.a...","...hhhhhhhhhha..","..hhhHHHHHHhha..","..hhHssssssHhh..","..hhsseesseshh..","..hhsssssssshh..","..hhssssnssshh..","..hhsssssssshh..","..hhhsseeesshhh.","..hh.ssssss.ha..","..hh..ssss..hh..","..a...........a.","..uuuuuuuuuuuu..",".uuuuuwwwwuuuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"HOOD":["....uuuuuuuu....","...uuuuuuuuuu...","..uuuhhhhhhuuu..","..uuhhssssshhu..","..uuhsseessehu..","..uuhsssssssuu..","..uuhssssnssuu..","..uuhssmaamsuu..","..uuhsssssssuu..","..uuhh.sss.huu..","..uuuh.....huu..","..uuuhh...hhuu..","..uuuuhhuuuuuu..",".uuUUuuhhuUUuuu.","uuuuuuuuhuuuuuuu","uuuuuuuuuuuuuuuu"],"FLIGHT":["....hhhhhhhh....","...hhhhhhhhhh...","..hhhhhhhhhhhh..","..hmmmmmmmmmmh..","..hmGGGmmGGGmh..","..hmGGGmmGGGmh..","..hhmmmssmmmhh..","..hhsssnnssshh..","...hsssssssh....","....sseeess.....",".....ssssss.....","..aaaaaaaaaaa...","..aaaaaaaaaaaaaa",".uuuuuuuuuu.aaa.","uuuuuuuuuuuuu.aa","uuuuuuuuuuuuuuu."],"LENS":[".....ssssss.....","....ssaassss....","...ssaassasss...","...ssssssasss...","...ssssssssss...","..mmmmsseesss...","..mGGGmssssss...","..mGiGmssssss...","..mGGGmsnssss...","..mmmmssssss....","....sseeesss....",".....ssssss.....","...uuuussuuuu...","..uuuuuuuuuuuu..",".uuUUuuuuuuUUuu.","uuuuuuuuuuuuuuuu"],"PLUME":["......aaaa......",".....aaaaaa.....","....aaaaaaaa....","....hhhhhhhh....","...hhhhhhhhhhh..","..hhhssssssshhh.","..hhsseesseeshhh","..hhssssssssshh.","..hhsssnnsssshh.","...hsssssssssh..","....ssseeessh...",".....ssssss.HH..","..uuuuuuuuuuHH..",".uuuummuummuuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"]};
+const FACE={"IRONCAPT":"CREST","FORGE":"FORGE","HARPOON":"MOHAWK","MECHANIC":"MACHINE","TECH":"MACHINE","QM":"MOHAWK","CAPTAIN":"BAND","ELDER":"SCARF","GUNNER":"MASK","BULWARK":"HEART","ECO":"BRAID","MEDIC":"MASK","WINDCAPT":"HOOD","STORMCAPT":"PLUME","ACE":"FLIGHT","DRIFTER":"WIND","SPOTTER":"LENS","JAMMER":"WIND"};
 const HP_LOW=0.4;
 const reduceMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sleep=ms=>new Promise(r=>setTimeout(r,reduceMotion()?Math.min(ms,60):ms));
@@ -1381,7 +1386,7 @@ const GLYPHS=[["###","#..",".#.","#..","###"],[".#.","#.#","#.#","#.#","#.#"],["
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
 function hash2(x,y){ let h=(x*374761393+y*668265263)|0; h=(h^(h>>>13))*1274126177|0; return ((h^(h>>>16))>>>0)/4294967295; }
 const PAL={sandA:[196,170,118],sandB:[180,154,104],
-  o1:[[62,68,84],[92,100,118],[40,44,56]],o2:[[132,76,44],[170,106,64],[92,50,30]],o3:[[26,24,34],[52,48,72],[12,10,16]],fog:[13,11,20]};
+  o1:[[62,68,84],[92,100,118],[40,44,56]],o2:[[132,76,44],[170,106,64],[92,50,30]],o3:[[26,24,34],[52,48,72],[12,10,16]],fog:[20,13,8]};
 function initCanvas(el){
   cv=el; ctx=cv.getContext("2d"); ctx.imageSmoothingEnabled=false; terrainKey="";
   img=ctx.createImageData(W,H); qBuf=new Int32Array(W*H); rBuf=new Int32Array(W*H);
@@ -1681,7 +1686,7 @@ function paintFaces(){
     const [skin,head,cloth,acc]=d.pal;
     const m={s:skin,n:shade(skin,-0.18),e:"#101018",h:head,H:shade(head,-0.35),u:cloth,U:shade(cloth,-0.35),a:acc,b:acc,p:acc,
       g:"#0c0c12",G:"#e8f4ff",m:"#9aa0a8",i:"#f0f0f8",k:"#8a8a90",w:"#f8e8c8"};
-    PORTRAITS[d.f].forEach((row,yy)=>[...row].forEach((ch,xx)=>{ if(m[ch]){ x.fillStyle=m[ch]; x.fillRect(xx,yy,1,1);} }));
+    PORTRAITS[FACE[d.key]||d.f].forEach((row,yy)=>[...row].forEach((ch,xx)=>{ if(m[ch]){ x.fillStyle=m[ch]; x.fillRect(xx,yy,1,1);} }));
   });
 }
 function header(){
@@ -1699,9 +1704,9 @@ function header(){
 const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew, Hulk 4). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
   ["var(--any)","2 · Plan the turn","Choose the order of NAV, ATK and ENG. Player 1 picks the map and mode (Duel or Gilt Fleece); Player 2 picks the weather."],
   ["var(--nav)","NAV","Pick speed and turn. Roll BOOST to reach the hex, then DRIFT to hold your heading."],
-  ["var(--atk)","ATK","Target a ship in your front arc. Lock on to cripple a system or stun crew, then fire."],
+  ["var(--atk)","ATK","Target a ship in your firing arc (lit red; it differs per ship). Lock on to cripple a system or stun crew, then fire."],
   ["var(--eng)","ENG","Spend energy on ENGINE, BOOST, DRIFT, WEAPONS. Repair with spare parts (d4 hull each)."],
-  ["#c9a0ff","Online","Each turn becomes a short move code. Send it to your friend; their game replays your moves."]];
+  ["#6fbfa4","Online","Each turn becomes a short move code. Send it to your friend; their game replays your moves."]];
 function render(){
   if(UI.screen==="title"||!G) return renderTitle();
   if(G.st==="draft") return renderDraft();
@@ -1744,7 +1749,7 @@ function inFrontArc(s,t){ const d=hexDist(t.q-s.q,t.r-s.r); return d>=1&&d<=3&&i
 function paintMaps(){
   document.querySelectorAll("canvas[data-map]").forEach(c=>{
     const x=c.getContext("2d"), R0=17, map=c.dataset.map, keep=[G.seed,G.cfg?G.cfg.map:"WASTE"];
-    setTerrain(G.seed,map); x.fillStyle="#0d0b14"; x.fillRect(0,0,c.width,c.height);
+    setTerrain(G.seed,map); x.fillStyle="#140d08"; x.fillRect(0,0,c.width,c.height);
     for(let q=-R0;q<=R0;q++) for(let r=-R0;r<=R0;r++){ if(hexDist(q,r)>R0) continue;
       const px=Math.round(c.width/2+q*1.5*1.6), py=Math.round(c.height/2+(q/2+r)*1.75*1.6), t=terrain(q,r);
       x.fillStyle=t===0?((q+r)&1?"#c4a470":"#b89660"):t===4?"#7a5a40":t===2?"#8a7060":t===5?"#e0c48a":t===1?"#4a5060":"#8a4a2a"; x.fillRect(px-1,py-1,3,3); }

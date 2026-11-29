@@ -34,6 +34,14 @@ Rules for new names and lines: never quote Homer directly; let names drift; use 
 (an epithet like "rust-fingered dawn", an epic simile, a fragment of an old song). Move codes keep the
 internal keys (IRONCAPT, DREAD, ...), so saved and shared games keep working.
 
+Look (done): **Bronze dusk**. Dark umber panels, bronze frames, bone-white text, verdigris for the chronicle and
+subtitles; the map's fog is dark earth. Chosen over "Salt and lapis" (light, Aegean) and "Rust and chrome" (Mad Max).
+
+Portraits (done): every faction keeps one original look (Mirdun goggles: PEYO, PANDRA; Vesti hat: NYAS; Yol wrap:
+TIFS, LIJA) and gains new ones: Mirdun crested helm (AYAS), forge mask (TALO), mohawk raider (FILOK, TERSY);
+Vesti headband (EKTO), headscarf (KABBA), mouth cloth with goggles (PARRI, MAKAO), beaded braid (KASSA);
+Yol hood with braid (KALI), plumed helm (THESSA), flight goggles (IKKAR), lens and tattoos (ARGI).
+
 Visual hints (done), same 8-bit style, only hints: eyes painted on the bows of the Lembo, Hulk and Trem (as on old
 war galleys; the Toma, an old-world machine, has none); a faint key pattern (meander) along the top of the command
 panel (bronze) and the chronicle (verdigris); old letters bleached into the hull plates of wrecks; bronze and
