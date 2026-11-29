@@ -6,15 +6,15 @@
 "use strict";
 const R = {
   START_ENERGY:3, START_PARTS:2, START_AMMO:1,
-  DC_BASE:8, DC_MOD_EASY:1, DC_MOD_HARD:2, ENG_DIST_BONUS:2,
-  BASE_AC:10, AC_DIST:[0,2,4], DMG_BONUS:4, LOCK_DC:8, LOCK_BONUS:4,
+  DC_BASE:5, DC_MOD_EASY:1, DC_MOD_HARD:2, ENG_DIST_BONUS:2,
+  BASE_AC:10, AC_DIST:[0,2,4], DMG_BONUS:4, CRIPPLE:2, LOCK_DC:8, LOCK_BONUS:4,
   HP_CRIT:0.40, HP_FAIL:0.20, CRASH_DMG:3, SCREE_DMG:2, DUNE_DMG:1, REST:2,   // REST = own turns a crew member sits out after an order
 };
 const DIRS = [[0,-1],[1,-1],[1,0],[0,1],[-1,1],[-1,0]];
 const DIR_NAMES = ["N","NE","SE","S","SW","NW"];
 const SYS = [["eng","ENGINE","SPEED"],["bst","BOOST","BOOST"],["dft","DRIFT","DRIFT"],["wpn","WEAPONS","WEAPONS"]];
 const SYS_KEYS = {ENG:"eng",BST:"bst",DFT:"dft",WPN:"wpn"};
-const DEBUFFS = [["SPEED","SPD"],["BOOST","BST"],["DRIFT","DFT"],["WEAPONS","WPN"],["CREW","CREW"]];
+const DEBUFFS = [["HIT","+4 TO HIT"],["SPEED","SPD"],["BOOST","BST"],["DRIFT","DFT"],["WEAPONS","WPN"],["CREW","CREW"]];   // a lock: +4 to hit OR cripple one thing
 const mod = (a,n)=>((a%n)+n)%n;
 
 // ---------------- HEX MATH ----------------
@@ -209,8 +209,8 @@ const CREW = [
   // Followers of the Machine — Mirdun
   {key:"IRONCAPT",capt:true,f:"MACHINE",name:"AYAS",role:"Iron Captain",st:"ATK",epic:"HIT",passive:"+1 attack rolls",order:"Knock Them Down!",text:"After a hit: stun a random enemy crew member (no lock needed)",pal:["#c08a68","#7a3a1c","#3a2418","#e8dcc8"]},
   {key:"FORGE",capt:true,f:"MACHINE",name:"TALO",role:"Forge-Master",st:"ENG",epic:"HIT",passive:"+1 spare part at the start; repairs +1",order:"Forge",text:"Spend 1 part: +1 BOOST, DRIFT or WEAPONS, or +2 hull, for the rest of the game (each once)",pal:["#b88a68","#5a3420","#3a2418","#e8a040"]},
-  {key:"HARPOON",f:"MACHINE",name:"FILOK",role:"Harpooner",st:"ATK",epic:"HIT",passive:"+1 damage on hits",order:"Chain Shot",text:"After a hit, no lock needed: d6 1 speed, 2 boost, 3 drift, 4 weapons −1; 5–6 fire in the engines (enemy loses NAV or ENG next turn)",pal:["#a87050","#a4502a","#4a2c1c","#2a1a14"]},
-  {key:"MECHANIC",f:"MACHINE",name:"PEYO",role:"Engineer",st:"ENG",passive:"Repair heals +1",order:"Field Fix",text:"All system damage −1",pal:["#c89068","#c06a28","#5a3a24","#e8dcc8"]},
+  {key:"HARPOON",f:"MACHINE",name:"FILOK",role:"Harpooner",st:"ATK",epic:"HIT",passive:"+1 damage on hits",order:"Chain Shot",text:"After a hit, no lock needed: d6 1 speed, 2 boost, 3 drift, 4 weapons −2; 5–6 fire in the engines (enemy loses NAV or ENG next turn)",pal:["#a87050","#a4502a","#4a2c1c","#2a1a14"]},
+  {key:"MECHANIC",f:"MACHINE",name:"PEYO",role:"Engineer",st:"ENG",passive:"Repair heals +1",order:"Jury-Rig",text:"Your crippled systems work normally until the end of this turn",pal:["#c89068","#c06a28","#5a3a24","#e8dcc8"]},
   {key:"TECH",f:"MACHINE",name:"PANDRA",role:"Reactor Tech",st:"ENG",passive:"+1 energy cap",order:"Surge",text:"Next roll this turn +5",pal:["#d8a888","#8a5a3a","#3a2a22","#5ab8b0"]},
   {key:"QM",f:"MACHINE",name:"TERSY",role:"Scavenger",st:"ENG",passive:"+2 spare parts at the start",order:"Salvage",text:"+2 spare parts",pal:["#b88860","#6a4a30","#7a4a28","#c83c28"]},
   // Followers of the Heart — Vesti
@@ -278,7 +278,9 @@ function energyCap(s){ const p=s.hp/s.maxHp; if(p<R.HP_FAIL) return 0; if(p<R.HP
 const energyUsed=s=>Math.max(0,s.sys.eng)+s.sys.bst+s.sys.dft+s.sys.wpn;
 const shutDown=s=>s.sys.eng<0;   // engine at −1: every system off; glide moves only, no attacks, no orders
 const hullPen=s=>(s.hp/s.maxHp<R.HP_FAIL?-1:0);
-const effEngine=s=>Math.max(0,s.sys.eng-s.dmg.SPEED-(s.relic?1:0));      // the relic is heavy: −1 engine
+// Crippled systems can't be repaired; PEYO's Jury-Rig makes them work normally until the end of the turn.
+const crip=(s,k)=>s.jury?0:s.dmg[k];
+const effEngine=s=>Math.max(0,s.sys.eng-crip(s,"SPEED")-(s.relic?1:0));      // the relic is heavy: −1 engine
 function integrity(G,s){
   const cap=energyCap(s);
   if(energyUsed(s)>cap){
@@ -308,6 +310,7 @@ function crewMods(s,kind,target,consume){
     if(kind==="ATK"&&has(target,"JAMMER")&&hexDist(target.q-s.q,target.r-s.r)>=3) m.push([-2,"LIJA"]);
     if(kind==="ATK"&&target.evasive) m.push([-3,"evasive"]);
     if(kind==="ATK"&&has(target,"BULWARK")) m.push([-1,"NYAS"]);
+    if(kind==="ATK"&&target.f&&target.f.drift) m.push([-2,"target drifting"]);   // a stable drift is defence too
   }
   return m;
 }
@@ -488,7 +491,7 @@ const kindred=s=>s.crew.filter(c=>CREW_BY[c.key].f===s.fac).length;
 function startTurn(G,idx){
   G.active=idx; const s=S(G); G.turn++;
   const w=windNow(G); s.windFrom=w; if(w!==null&&G.turn>1&&w!==G.lastWind){ log(G,`The storm turns: wind from the ${DIR_NAMES[w]}.`,"bad"); tell(G,"windTurn",{p:cname(s)},s.fac); } G.lastWind=w;
-  s.f={targeted:false,reloaded:false,shots:0,drift:false,locked:false,debuff:null,glide:false};
+  s.f={targeted:false,reloaded:false,shots:0,drift:false,locked:false,debuff:null,glide:false,lockUsed:false,aimHit:false};
   s.evasive=false; s.brace=false; s.crew.forEach(c=>{ if(c.rest>0) c.rest--; });
   if(has(s,"MEDIC")&&s.crew.some(c=>c.stun)){ s.crew.forEach(c=>c.stun=false); log(G,`MAKAO tends the wounded: ${shipName(s)} crew back on their feet.`,"ok"); }
   G.repeated=false; G.phase="CMD"; G.queue=[]; G.qi=0; G.st="cmd"; G.target=null; G.roll=null; G.aim=null;
@@ -505,7 +508,7 @@ function startTurn(G,idx){
 function endTurn(G){
   const s=S(G);
   s.jamW=false; s.lostPhase=null; s.surge=0; s.autoBoost=false; s.tailwind=false; s.storm=false; s.crew.forEach(c=>c.stun=false);
-  s.momentum=0; s.allHands=false; s.ram=false;
+  s.momentum=0; s.allHands=false; s.ram=false; s.jury=false;
   startTurn(G,G.ships.indexOf(other(G,s)));
 }
 const slotsAllowed=G=>S(G).lostPhase?2:3;
@@ -513,7 +516,7 @@ function beginPhase(G,i){
   G.qi=i; G.phase=G.queue[i]; G.target=null; G.aim=null; const s=S(G);
   if(G.phase==="NAV") G.st="nav_pick";
   if(G.phase==="ATK"){ Object.assign(s.f,{targeted:false,reloaded:false,shots:0,locked:false,debuff:null}); G.st="atk_acquire"; }
-  if(G.phase==="ENG") G.st="eng";
+  if(G.phase==="ENG"){ G.st="eng"; s.f.sys0={...s.sys}; }                 // power ramps: each system moves by 1 at most
 }
 function endPhase(G){ if(G.qi+1<G.queue.length) beginPhase(G,G.qi+1); else endTurn(G); }
 
@@ -598,9 +601,9 @@ function orderBlock(G,s,c){
     case "ACE": return G.st!=="nav_pick"?"Use before the boost roll":s.autoBoost?"Already active":null;
     case "DRIFTER": return s.evasive?"Already active":null;
     case "GUNNER": return s.f.shots<maxShots(s)?"Fire first, then fire again":null;
-    case "SPOTTER": return G.st!=="atk_menu"?"Target an enemy first":s.f.locked?"Already locked":null;
+    case "SPOTTER": return G.st!=="atk_menu"?"Target an enemy first":s.f.lockUsed?"Lock already used this turn":null;
     case "JAMMER": return !t?"Target an enemy first":t.jamW?"Enemy already jammed":null;
-    case "MECHANIC": return Object.values(s.dmg).some(v=>v>0)?null:"No system damage to fix";
+    case "MECHANIC": return !Object.values(s.dmg).some(v=>v>0)?"No crippled system":s.jury?"Already jury-rigged":null;
     case "TECH": return s.surge?"Already active":null;
     case "QM": return null;
     case "IRONCAPT": { const o=other(G,s); return o.hp<=0?"No target":o.crew.every(c=>c.stun)?"Enemy crew already down":null; }
@@ -648,7 +651,7 @@ function legal(G){
     case "atk_acquire": if(!shutDown(s)&&arcInfo(s,other(G,s))) L.push("TGT"); L.push("END"); break;
     case "atk_menu": {
       const t=tgt(G);
-      if(!s.f.targeted&&!s.f.locked&&s.f.drift) L.push("LOCK");                 // one shot per ATK phase, no ammo
+      if(!s.f.targeted&&!s.f.locked&&!s.f.lockUsed&&s.f.drift) L.push("LOCK");   // one lock per turn; one shot per ATK phase, no ammo
       if(s.f.shots<maxShots(s)&&arcInfo(s,t)) L.push("FIRE");
       L.push("END"); break; }
     case "atk_debuff": for(const [k] of DEBUFFS) L.push("AIM:"+k); break;
@@ -657,8 +660,9 @@ function legal(G){
       const cap=energyCap(s), used=energyUsed(s);
       for(const [k,lab] of SYS){ const K=Object.keys(SYS_KEYS).find(x=>SYS_KEYS[x]===k);
         if(shutDown(s)){ if(k==="eng") L.push("+ENG"); continue; }                 // shut down: only restart the engine
-        if(used<cap&&!(k==="eng"&&s.sys.eng>=2)) L.push("+"+K);
-        if(s.sys[k]>0||(k==="eng"&&s.sys.eng===0)) L.push("-"+K); }                  // engine 0 → −1 shuts the ship down
+        const b0=(s.f.sys0||s.sys)[k];
+        if(used<cap&&!(k==="eng"&&s.sys.eng>=2)&&s.sys[k]<b0+1) L.push("+"+K);
+        if((s.sys[k]>0||(k==="eng"&&s.sys.eng===0))&&s.sys[k]>b0-1) L.push("-"+K); }     // engine 0 → −1 shuts the ship down                  // engine 0 → −1 shuts the ship down
       if(s.parts>0&&s.hp<s.maxHp) L.push("REP");
       L.push("END"); break; }
   }
@@ -715,7 +719,10 @@ function apply(G,a){
       if(a==="LOCK"){ doLock(G); break; }
       if(a==="FIRE"){ doFire(G); break; }
       break;
-    case "atk_debuff": { const s=S(G); s.f.debuff=arg; s.f.targeted=true; log(G,`Aiming at enemy ${arg.toLowerCase()}.`); G.st="atk_menu"; break; }
+    case "atk_debuff": { const s=S(G); s.f.targeted=true;
+      if(arg==="HIT"){ s.f.aimHit=true; s.f.debuff=null; log(G,`Steady aim: +${R.LOCK_BONUS} to hit.`); }
+      else { s.f.aimHit=false; s.f.debuff=arg; log(G,`Aiming at enemy ${arg.toLowerCase()}.`); }
+      G.st="atk_menu"; break; }
     case "atk_dmg": doDamage(G); break;
     case "eng": {
       const s=S(G);
@@ -748,7 +755,7 @@ function doBoost(G,speed,side){
   let ok;
   G.nat=0; G.stall=false;
   if(s.autoBoost){ s.autoBoost=false; ok=true; G.roll={label:"BOOST",sides:20,auto:true,ok:true,vs:"DC "+opt.dc,pid:s.pid}; ev(G,{t:"roll",roll:{...G.roll}}); log(G,"Afterburn! Boost auto-succeeds.","ok"); }
-  else ok=rollCheck(G,"BOOST",20,[[s.sys.bst,"BST"],[cls(s).bst,"hull class"],[hullPen(s),"hull"],[-s.dmg.BOOST,"dmg"],...crewMods(s,"BOOST",null,true)],opt.dc,"DC",s.pid);
+  else ok=rollCheck(G,"BOOST",20,[[s.sys.bst,"BST"],[cls(s).bst,"hull class"],[hullPen(s),"hull"],[-crip(s,"BOOST"),"crippled"],...crewMods(s,"BOOST",null,true)],opt.dc,"DC",s.pid);
   if(G.st==="over"||checkWin(G)) return;
   let want;
   if(ok){ log(G,"Boost success.","ok"); want={q:opt.q,r:opt.r}; tell(G,"boostOk",{p:cname(s)},s.fac); }
@@ -794,7 +801,7 @@ function landAt(G,s,dest,crashed){
 }
 function doDrift(G){
   const s=S(G);
-  const ok=rollCheck(G,"DRIFT",20,[[s.sys.dft,"DFT"],[cls(s).dft,"hull class"],[hullPen(s),"hull"],[-s.dmg.DRIFT,"dmg"],...crewMods(s,"DRIFT",null,true)],G.dc,"DC",s.pid);
+  const ok=rollCheck(G,"DRIFT",20,[[s.sys.dft,"DFT"],[cls(s).dft,"hull class"],[hullPen(s),"hull"],[-crip(s,"DRIFT"),"crippled"],...crewMods(s,"DRIFT",null,true)],G.dc,"DC",s.pid);
   if(G.st==="over"||checkWin(G)) return;
   s.f.drift=ok;
   if(ok){ log(G,"Drift stable. Set your heading.","ok"); G.st="nav_heading"; tell(G,"driftOk",{p:cname(s)},s.fac); }
@@ -804,7 +811,7 @@ function doDrift(G){
 function doLock(G){
   const s=S(G), t=tgt(G);
   // a stable drift steadies the guns: lock-on needs no roll
-  s.f.locked=true; log(G,"Lock confirmed. Pick a system to cripple.","ok"); G.st="atk_debuff";
+  s.f.locked=true; s.f.lockUsed=true; log(G,"Lock confirmed: +4 to hit, or cripple a system or crew.","ok"); G.st="atk_debuff";
 }
 function doFire(G){
   const s=S(G), t=tgt(G), ai=arcInfo(s,t);
@@ -814,7 +821,7 @@ function doFire(G){
   const rolls=cls(s).twin?2:1; let hits=0;
   for(let i=0;i<rolls;i++){
     const stormPen=windNow(G)!==null&&!s.f.locked?-2:0;                 // storm: shots without a lock are harder
-    const hit=rollCheck(G,rolls>1?`ATTACK ${i+1}/2`:"ATTACK",20,[[s.f.locked?R.LOCK_BONUS:0,"lock"],[s.sys.wpn,"WPN"],[cls(s).atk,"hull class"],[hullPen(s),"hull"],[-s.dmg.WEAPONS,"dmg"],[stormPen,"storm"],...crewMods(s,"ATK",t,true)],ac,"AC",s.pid);
+    const hit=rollCheck(G,rolls>1?`ATTACK ${i+1}/2`:"ATTACK",20,[[s.f.locked&&s.f.aimHit?R.LOCK_BONUS:0,"lock"],[s.sys.wpn,"WPN"],[cls(s).atk,"hull class"],[hullPen(s),"hull"],[-crip(s,"WEAPONS"),"crippled"],[stormPen,"storm"],...crewMods(s,"ATK",t,true)],ac,"AC",s.pid);
     if(G.st==="over"||checkWin(G)) return;
     ev(G,{t:"shot",from:s.pid,to:t.pid,hit});
     if(hit) hits++;
@@ -822,14 +829,14 @@ function doFire(G){
   G.hits=hits;
   const ok=hits>0;
   if(ok){ log(G,hits>1?"Two hits! Roll damage.":"Hit! Roll damage.","ok"); G.st="atk_dmg"; }
-  else { log(G,"Shot missed.","bad"); tell(G,"miss",{p:cname(s),t:cname(t)},s.fac); ev(G,{t:"miss",pid:t.pid}); s.f.locked=false; s.f.debuff=null; G.st="atk_menu"; }
+  else { log(G,"Shot missed.","bad"); tell(G,"miss",{p:cname(s),t:cname(t)},s.fac); ev(G,{t:"miss",pid:t.pid}); s.f.locked=false; s.f.debuff=null; s.f.aimHit=false; G.st="atk_menu"; }
 }
 function doDamage(G){
   const s=S(G), t=tgt(G), hits=G.hits||1;
   s.f.hit=true;
   tell(G,"hit",{p:cname(s),t:cname(t)},s.fac);
   for(let i=0;i<hits&&t.hp>0;i++){
-    const v=rnd(G,6), mods=[[R.DMG_BONUS,"base"],[s.sys.wpn,"WPN"],[s.upg.wpn,"forged"],[cls(s).dmg,"hull class"],[-s.dmg.WEAPONS,"dmg"],
+    const v=rnd(G,6), mods=[[R.DMG_BONUS,"base"],[s.sys.wpn,"WPN"],[s.upg.wpn,"forged"],[cls(s).dmg,"hull class"],[-crip(s,"WEAPONS"),"crippled"],
       [has(s,"HARPOON")?1:0,"FILOK"],[s.fac==="MACHINE"?1:0,"Mirdun"],[t.brace?-3:0,"brace"]].filter(x=>x[0]!==0);
     const bon=mods.filter(x=>x[0]>0&&x[1]!=="base").reduce((a,x)=>a+x[0],0), cut=bon-Math.ceil(bon/2);   // bonuses count half
     if(cut) mods.push([-cut,"bonuses ½"]);
@@ -842,9 +849,9 @@ function doDamage(G){
   G.hits=0;
   if(t.hp>0&&s.f.debuff){
     if(s.f.debuff==="CREW") stunCrew(G,t,s);
-    else { t.dmg[s.f.debuff]++; log(G,`Critical: ${shipName(t)} ${s.f.debuff.toLowerCase()} −1.`,"bad"); tell(G,"crit",{t:cname(t),s:s.f.debuff.toLowerCase()},t.fac); }
+    else { t.dmg[s.f.debuff]+=R.CRIPPLE; log(G,`Critical: ${shipName(t)} ${s.f.debuff.toLowerCase()} −${R.CRIPPLE} for good.`,"bad"); tell(G,"crit",{t:cname(t),s:s.f.debuff.toLowerCase()},t.fac); }
   }
-  s.f.debuff=null; s.f.locked=false;
+  s.f.debuff=null; s.f.locked=false; s.f.aimHit=false;
   if(checkWin(G)) return;
   G.st="atk_menu";
 }
@@ -864,14 +871,14 @@ function useOrder(G,i,arg){
     case "ACE": s.autoBoost=true; break;
     case "DRIFTER": s.evasive=true; break;
     case "GUNNER": s.f.shots=Math.max(0,s.f.shots-1); break;
-    case "SPOTTER": s.f.locked=true; G.st="atk_debuff"; break;
+    case "SPOTTER": s.f.locked=true; s.f.lockUsed=true; G.st="atk_debuff"; break;
     case "JAMMER": tgt(G).jamW=true; break;
-    case "MECHANIC": for(const k in s.dmg) s.dmg[k]=Math.max(0,s.dmg[k]-1); break;
+    case "MECHANIC": s.jury=true; log(G,"PEYO jury-rigs the crippled systems: they work normally until the end of this turn.","ok"); break;
     case "TECH": s.surge=5; break;
     case "QM": s.parts+=2; break;
     case "IRONCAPT": stunCrew(G,other(G,s),s); break;
     case "HARPOON": { const t=other(G,s), r=rnd(G,6);
-      if(r<=4){ const k=["SPEED","BOOST","DRIFT","WEAPONS"][r-1]; t.dmg[k]++; log(G,`Chain shot d6 ${r}: ${shipName(t)} ${k.toLowerCase()} −1.`,"bad"); tell(G,"crit",{t:cname(t),s:k.toLowerCase()},t.fac); }
+      if(r<=4){ const k=["SPEED","BOOST","DRIFT","WEAPONS"][r-1]; t.dmg[k]+=R.CRIPPLE; log(G,`Chain shot d6 ${r}: ${shipName(t)} ${k.toLowerCase()} −${R.CRIPPLE} for good.`,"bad"); tell(G,"crit",{t:cname(t),s:k.toLowerCase()},t.fac); }
       else if(!t.lostPhase){ const r2=rnd(G,6); t.lostPhase=r2<=3?"NAV":"ENG"; log(G,`Chain shot d6 ${r}: fire in the engines! d6 ${r2}: ${shipName(t)} loses ${t.lostPhase} next turn.`,"bad"); tell(G,"fire",{p:cname(s),t:cname(t),s:t.lostPhase==="NAV"?"drive":"power plant"},s.fac); }
       else { t.dmg.SPEED++; log(G,`Chain shot d6 ${r}: the engines already burn; ${shipName(t)} speed −1.`,"bad"); }
       break; }
@@ -925,7 +932,7 @@ function useOrder(G,i,arg){
 //  BOXED IN (rock blocks every course): pivot toward the side with fewer rocks ahead (tie: right),
 //          and keep turning that way on the next turns until a course opens.
 //  ATK     Target if in arc. Lock on if possible, then fire while possible.
-//          Critical aim d6: 1–3 weapons, 4–5 speed, 6 crew.
+//          Lock aim d6: 1–2 +4 to hit, 3–4 weapons, 5 speed, 6 crew.
 //  ENG     Below half hull: repair while parts last.
 //          Then power up: Engage WPN, BST, DFT.  Escape ENGINE, BST, DFT.
 function aiD6(G,tag){ return 1+hashStr(G.seed+":"+G.turn+":"+tag)%6; }
@@ -1023,7 +1030,7 @@ function aiMove(G){
       if(L.includes("LOCK")) return "LOCK";
       if(L.includes("FIRE")) return "FIRE";
       return "END";
-    case "atk_debuff": { const r=aiD6(G,"crit"+G.moves.length); return "AIM:"+(r<=3?"WEAPONS":r<=5?"SPEED":"CREW"); }
+    case "atk_debuff": { const r=aiD6(G,"crit"+G.moves.length); return "AIM:"+(r<=2?"HIT":r<=4?"WEAPONS":r===5?"SPEED":"CREW"); }
     case "atk_dmg": return "DMG";
     case "eng":
       if(L.includes("REP")&&s.hp*2<s.maxHp) return "REP";

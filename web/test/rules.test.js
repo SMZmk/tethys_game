@@ -252,7 +252,7 @@ test("combat: target, lock, cripple weapons, hit for d6+4", () => {
   force(G, 20, v => v >= 19); L.apply(G, "FIRE");
   assert.strictEqual(G.st, "atk_dmg");
   forceVal(G, 6, 3); L.apply(G, "DMG");
-  assert.strictEqual(t.hp, hp - (3 + 4)); assert.strictEqual(t.dmg.WEAPONS, 1);
+  assert.strictEqual(t.hp, hp - (3 + 4)); assert.strictEqual(t.dmg.WEAPONS, 2);   // crippled −2, for good
 });
 test("combat: a miss wastes the lock and the aimed critical", () => {
   const G = toAttack(), s = sh(G, 0);
@@ -293,10 +293,14 @@ test("energy: cap drops to 1 under 40% hull and 0 under 20%", () => {
   s.hp = Math.floor(s.maxHp * 0.39); assert.strictEqual(L.energyCap(s), 1);
   s.hp = Math.floor(s.maxHp * 0.19); assert.strictEqual(L.energyCap(s), 0);
 });
-test("energy: allocation capped; engine max 2", () => {
-  const G = face(drafted()); plan(G, "ENG", "NAV", "ATK");
-  L.apply(G, "+ENG"); L.apply(G, "+ENG"); assert.ok(!L.legal(G).includes("+ENG"));
-  L.apply(G, "+WPN"); assert.ok(!L.legal(G).includes("+BST"));    // 3/3 used
+test("energy: allocation capped; engine max 2; power ramps by 1 per system per ENG phase", () => {
+  const G = face(drafted()); const s = sh(G, 0); s.sys.eng = 1; plan(G, "ENG", "NAV", "ATK");
+  L.apply(G, "+ENG"); assert.strictEqual(s.sys.eng, 2); assert.ok(!L.legal(G).includes("+ENG"));   // max 2
+  L.apply(G, "+WPN"); assert.ok(!L.legal(G).includes("+WPN"));               // ramp: +1 this phase
+  assert.ok(!L.legal(G).includes("+BST"));                                   // 3/3 used
+  L.apply(G, "-WPN"); assert.ok(L.legal(G).includes("+WPN"));                // back to where it started
+  s.sys.wpn = 3; s.sys.eng = 0; s.f.sys0 = { ...s.sys };
+  L.apply(G, "-WPN"); assert.ok(!L.legal(G).includes("-WPN"));               // down by 1 only, too
 });
 
 // ---------- crew orders ----------
@@ -335,10 +339,16 @@ test("crew: Jam Weapons gives the enemy −2 to lock and attack on their next tu
   assert.ok(G.roll.mods.some(m => m[1] === "jammed" && m[0] === -2));
   L.apply(G, "END"); L.apply(G, "END"); L.apply(G, "END"); assert.ok(!t.jamW);
 });
-test("crew: Field Fix repairs one point of every system damage", () => {
-  const G = face(drafted()); const s = sh(G, 0); s.dmg = { SPEED: 2, BOOST: 1, DRIFT: 0, WEAPONS: 1 };
-  plan(G, "ENG", "NAV", "ATK"); L.apply(G, "O:3");
-  assert.deepStrictEqual(s.dmg, { SPEED: 1, BOOST: 0, DRIFT: 0, WEAPONS: 0 });
+test("crew: crippled systems can't be repaired; PEYO's Jury-Rig makes them work until the end of the turn", () => {
+  const G = face(drafted()); const s = sh(G, 0); s.dmg = { SPEED: 0, BOOST: 2, DRIFT: 0, WEAPONS: 2 };
+  s.hp -= 4; plan(G, "ENG", "NAV", "ATK"); L.apply(G, "REP");
+  assert.deepStrictEqual(s.dmg, { SPEED: 0, BOOST: 2, DRIFT: 0, WEAPONS: 2 });          // hull repair leaves them
+  L.apply(G, "O:3"); assert.ok(s.jury); L.apply(G, "END");
+  forceVal(G, 20, 10); L.apply(G, "B:1:0"); assert.ok(!G.roll.mods.some(m => m[1] === "crippled" && m[0] < 0));
+  assert.deepStrictEqual(s.dmg, { SPEED: 0, BOOST: 2, DRIFT: 0, WEAPONS: 2 });          // still crippled afterwards
+  for (const m of ["DRIFT"]) if (L.legal(G).includes(m)) L.apply(G, m);
+  while (G.active === 0 && G.st !== "over") L.apply(G, L.legal(G).includes("END") ? "END" : L.legal(G)[0]);
+  assert.ok(!s.jury);                                                                   // over at the end of the turn
 });
 test("crew: Surge adds +5 to the next roll only", () => {
   const G = face(drafted({ crew1: ["TECH", "GUNNER", "MECHANIC"] })); plan(G, "ENG", "NAV", "ATK");
@@ -445,7 +455,7 @@ test("crew: FILOK Chain Shot (Mirdun epic) after a hit, no lock: d6 1-4 cripples
   L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("O:1"));
   force(G, 20, v => v >= 19); L.apply(G, "FIRE"); forceVal(G, 6, 2); L.apply(G, "DMG");
   assert.strictEqual(t.hp, hp - (2 + 4 + 1));                                  // FILOK +1, Mirdun +1: bonuses count half
-  forceVal(G, 6, 4); L.apply(G, "O:1"); assert.strictEqual(t.dmg.WEAPONS, 1);
+  forceVal(G, 6, 4); L.apply(G, "O:1"); assert.strictEqual(t.dmg.WEAPONS, 2);
 });
 test("crew: FILOK Chain Shot d6 5-6: fire in the engines, enemy loses NAV or ENG", () => {
   const G = toAttack({ f1: "MACHINE", crew1: ["HARPOON", "GUNNER", "TECH"] }), t = sh(G, 1);
@@ -494,7 +504,7 @@ test("crew: KALI Song of the Wind (passive epic) below half hull: turns add no D
   const hard = L.navOption(s, 2, 3).dc;                                        // a sharp turn over 2 hexes
   s.hp = Math.floor(s.maxHp / 2) - 1; assert.ok(L.songOfWind(s));
   const easy = L.navOption(s, 2, 3).dc; assert.ok(easy < hard, `${easy} < ${hard}`);
-  assert.strictEqual(easy, 8 + 2);                                            // DC base + hexes, no turn DC
+  assert.strictEqual(easy, L.R.DC_BASE + 2);                                 // DC base + hexes, no turn DC
   plan(G, "NAV", "ATK", "ENG"); forceVal(G, 20, 10); L.apply(G, "B:1:0");
   assert.ok(G.roll.mods.some(m => m[1] === "Song of the Wind" && m[0] === 2));
 });
@@ -718,12 +728,24 @@ test("captains: TALO forges a permanent upgrade after a hit (1 part, each stat o
   L.apply(G, "O:1:WPN"); assert.strictEqual(s.upg.wpn, 1); assert.strictEqual(s.parts, parts - 1);
   assert.ok(!L.legal(G).some(m => m.startsWith("O:1")));                     // resting now
 });
-test("engine: each level adds 2 hexes of reach; DC = 8 + hexes + turn, the same with or without engine", () => {
+test("lock: +4 to hit OR cripple; one lock per turn (a second shot can't reuse it); a drifting target is −2 to hit", () => {
+  const G = toAttack({ f1: "HEART", crew1: ["GUNNER", "MEDIC", "ECO"] }), s = sh(G, 0), t = sh(G, 1);
+  L.apply(G, "TGT"); L.apply(G, "LOCK"); assert.ok(L.legal(G).includes("AIM:HIT") && L.legal(G).includes("AIM:WEAPONS"));
+  L.apply(G, "AIM:WEAPONS"); forceVal(G, 20, 10); L.apply(G, "FIRE");
+  assert.ok(!G.roll.mods.some(m => m[1] === "lock"));                          // cripple chosen: no +4
+  if (G.st === "atk_dmg") L.apply(G, "DMG");
+  L.apply(G, "O:1"); assert.ok(L.legal(G).includes("FIRE")); assert.ok(!L.legal(G).includes("LOCK"));   // Double Tap: no new lock
+  const H = toAttack(); L.apply(H, "TGT"); L.apply(H, "LOCK"); L.apply(H, "AIM:HIT"); forceVal(H, 20, 10); L.apply(H, "FIRE");
+  assert.ok(H.roll.mods.some(m => m[1] === "lock" && m[0] === 4));
+  const K = toAttack(); K.ships[1].f.drift = true; L.apply(K, "TGT"); forceVal(K, 20, 10); L.apply(K, "FIRE");
+  assert.ok(K.roll.mods.some(m => m[1] === "target drifting" && m[0] === -2));
+});
+test("engine: each level adds 2 hexes of reach; DC = 5 + hexes + turn, the same with or without engine", () => {
   const G = face(drafted()); const s = sh(G, 0);                               // Lembo: speed 4
   assert.strictEqual(L.reach(s), 4); assert.ok(!L.navOption(s, 5, 0));
-  const d3 = L.navOption(s, 3, 0).dc; assert.strictEqual(d3, 8 + 3);
+  const d3 = L.navOption(s, 3, 0).dc; assert.strictEqual(d3, L.R.DC_BASE + 3); assert.strictEqual(L.R.DC_BASE, 5);
   s.sys.eng = 1; assert.strictEqual(L.reach(s), 6); assert.strictEqual(L.navOption(s, 3, 0).dc, d3);   // no overlap penalty
-  assert.strictEqual(L.navOption(s, 6, 0).dc, 8 + 6);
+  assert.strictEqual(L.navOption(s, 6, 0).dc, L.R.DC_BASE + 6);
   s.sys.eng = 2; assert.strictEqual(L.reach(s), 8);
 });
 test("captains: KABBA keeps the crew standing while her drift holds; All Hands ignores rest once", () => {
@@ -798,7 +820,7 @@ test("relic: pick it up at the centre (−1 engine), bring it to your own exit t
   assert.deepStrictEqual([G.relic.q, G.relic.r], [0, 0]); assert.strictEqual(G.exits, null);
   plan(G, "NAV", "ATK", "ENG"); force(G, 20, v => v >= 3 && v <= 19); L.apply(G, "B:1:0");   // (0,1) -> (0,0)
   assert.strictEqual(G.relic.carrier, 1); assert.ok(s.relic); assert.ok(G.exits);
-  s.sys.eng = 1; assert.strictEqual(require("../logic.js").navOption(s, 1, 0).dc, 8 + 1);    // engine 1 - relic 1 = no bonus
+  s.sys.eng = 1; assert.strictEqual(require("../logic.js").navOption(s, 1, 0).dc, L.R.DC_BASE + 1);    // engine 1 - relic 1 = no bonus
   // teleport next to the exit and fly in
   Object.assign(s, { q: 0, r: 11, o: 3 }); s.sys.eng = 0; G.st = "nav_pick";
   force(G, 20, v => v >= 3 && v <= 19); L.apply(G, "B:1:0");

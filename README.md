@@ -36,7 +36,7 @@ At the start of your turn you **plan the order of three phases**: NAV, ATK and E
 before you move). Then you play them in that order.
 
 **NAV: move.**
-- **Boost:** pick a course on the map (hexes and turn). Roll d20 against its DC: 8 + hexes + how sharp the turn is.
+- **Boost:** pick a course on the map (hexes and turn). Roll d20 against its DC: 5 + hexes + how sharp the turn is.
   On a failed roll you overshoot by 50%.
 - **Drift:** after a boost, hold the drift with a second roll. A stable drift lets you choose a new heading and lock
   on this turn. A failed drift spins you one step.
@@ -46,13 +46,16 @@ before you move). Then you play them in that order.
 - You can target a ship in your **firing arc, range 1–3**, with no rock in between. The arc is lit red on the map:
   normally all round at range 1 and narrowing ahead at range 2–3; the Trem's reaches along both sides,
   the Toma's goes all round at range 1–2.
-- **Lock on** (needs a stable drift this turn, no roll): +4 to hit, and if the shot hits it cripples a system of
-  your choice (−1 to its rolls) or stuns a crew member.
+- **Lock on** (needs a stable drift this turn, no roll; once per turn): either **+4 to hit**, or **cripple** a system
+  of your choice (−2 to its rolls; it can't be repaired) or stun a crew member if the shot hits. A second shot can't reuse the lock.
+- **Drifting is defence:** after a stable drift, enemy shots at you get −2 until your next turn.
 - **Fire:** d20 vs armour class 10 (range 2: 12, range 3: 14). Damage is d6 + 4, plus **half** of all damage
   bonuses (weapon power, crew, faction, ship; rounded up). Penalties such as brace count in full.
 - One shot per ATK phase. No ammo, no reloading.
 
 **ENG: power and repair.**
+- **Power ramps:** each system goes up or down by at most 1 per ENG phase, so charging the guns takes time and
+  shows on your ship card.
 - Spend your energy (3; Hulk 2, Toma 5) on ENGINE (max 2; each level lets you fly 2 hexes further,
   at the normal DC), BOOST, DRIFT or WEAPONS.
 - Spend a spare part to repair d4 hull.
@@ -100,8 +103,8 @@ Vesti count heads after every hit, Yol hum through their mouth-amps and trust th
 |---|---|---|---|---|
 | Mirdun | AYAS, Iron Captain | ATK | +1 attack rolls | **Epic** Knock Them Down!: stun a random enemy crew member |
 | | TALO, Forge-Master (captain) | ENG | +1 spare part at the start; repairs +1 | **Epic** Forge: 1 part for a permanent +1 BOOST, DRIFT or WEAPONS, or +2 hull (each once) |
-| | FILOK, Harpooner | ATK | +1 damage | **Epic** Chain Shot: d6 1 speed, 2 boost, 3 drift, 4 weapons −1; 5–6 fire in the engines (enemy loses NAV or ENG next turn) |
-| | PEYO, Engineer | ENG | repairs +1 | Field Fix: all system damage −1 |
+| | FILOK, Harpooner | ATK | +1 damage | **Epic** Chain Shot: d6 1 speed, 2 boost, 3 drift, 4 weapons −2; 5–6 fire in the engines (enemy loses NAV or ENG next turn) |
+| | PEYO, Engineer | ENG | repairs +1 | Jury-Rig: your crippled systems work normally until the end of this turn |
 | | PANDRA, Reactor Tech | ENG | +1 energy | Surge: next roll this turn +5 |
 | | TERSY, Scavenger | ENG | +2 spare parts at the start | Salvage: +2 parts |
 | Vesti | EKTO, Captain | ANY | +1 to all rolls | **Epic** Battle Stations: repeat this phase |
@@ -185,7 +188,7 @@ also be run on a real table with real dice. The full card is in the game under "
 | Plan | Engage: NAV → ATK → ENG. Escape: ENG → NAV → ATK. |
 | NAV | Engage: a course ending 1–3 hexes from you, preferring a clear line of sight, then face you. Escape: the course ending farthest away, then face away. Gilt Fleece: fly for the relic, then for its exit. |
 | Terrain | Never faces straight into rock. Boxed in, it pivots toward the side with fewer rocks and keeps turning that way. Lands where it hurts least: sand, then dunes, then scree. |
-| ATK | Target you if in arc, lock on, fire as often as allowed. Critical aim d6: 1–3 weapons, 4–5 speed, 6 crew. |
+| ATK | Target you if in arc, lock on, fire as often as allowed. Lock aim d6: 1–2 +4 to hit, 3–4 weapons, 5 speed, 6 crew. |
 | ENG | Below half hull: repair while parts last. Then power WPN, BST, DFT (escaping: ENGINE, BST, DFT). |
 | Orders | As soon as they are useful: PARRI's Double Tap after the first shot; EKTO's Battle Stations repeats ATK after a shot (escaping: NAV); PANDRA's Surge only with a roll still to come; KABBA's All Hands only when a resting crew member could act; THESSA's Ram! only with a course onto you (then it rams); IKKAR and KALI only when a course is open; MAKAO at 3+ missing hull; NYAS's Brace when you are within 6 hexes; TALO forges weapons, then hull. Everything else at once. |
 
@@ -203,7 +206,7 @@ See `ROADMAP.md` for the design notes behind each change and what is planned nex
 - `web/page.html` (styles), `web/logic.js` (rules; no DOM, runs in Node too), `web/ui.js` (screen and online codes).
 - `web/build.sh` builds `web/index.html` (the standalone page) and `web/tethys.body.html`.
 - The root `index.html` redirects to `web/`, so the GitHub Pages address opens the game.
-- `node web/test/rules.test.js`: 102 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
+- `node web/test/rules.test.js`: 103 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
   natural 20s and 1s, every crew order, factions, ship classes, the computer's rule card, replay). No dependencies.
 - `node web/test/browser.e2e.js`: browser tests with Playwright: heading preview, a full online game between two
   browser profiles, bad codes, a full game against the computer, the map staying visible while you wait online,
