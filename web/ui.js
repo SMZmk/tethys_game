@@ -593,8 +593,9 @@ function renderDraft(){
   paintFaces(); paintShips(); paintMaps();
 }
 function storyHTML(){
-  const st=G.story.slice(0,3);
-  return `<div class="story" id="story" aria-live="polite"><h4>THE CHRONICLE</h4>${st.map((t,i)=>`<p class="${i?"old":""}">${esc(t)}</p>`).join("")}</div>`;
+  // the whole chronicle (newest first); older lines scroll. Only the newest line is announced to screen readers.
+  const [now,...old]=G.story;
+  return `<div class="story" id="story"><h4>THE CHRONICLE</h4><p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
 }
 function paintStory(){ const el=document.getElementById("story"); if(el) el.outerHTML=storyHTML(); }
 function shipCard(s){
