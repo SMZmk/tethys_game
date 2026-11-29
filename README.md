@@ -46,10 +46,10 @@ before you move). Then you play them in that order.
 - You can target a ship in your **firing arc, range 1–3**, with no rock in between. The arc is lit red on the map:
   normally all round at range 1 and narrowing ahead at range 2–3; the Trem's reaches along both sides,
   the Toma's goes all round at range 1–2.
-- **Lock on** (needs a stable drift this turn): d20 vs DC 8. A lock gives +4 to hit and cripples a system of your
-  choice (−1 to its rolls) or stuns a crew member if the shot hits.
+- **Lock on** (needs a stable drift this turn, no roll): +4 to hit, and if the shot hits it cripples a system of
+  your choice (−1 to its rolls) or stuns a crew member.
 - **Fire:** d20 vs armour class 10 (range 2: 12, range 3: 14). Damage is d6 + 4 + weapon power.
-- One shot per turn, then reload (the ATK phase allows a reload).
+- One shot per ATK phase. No ammo, no reloading.
 
 **ENG: power and repair.**
 - Spend your energy (3; Hulk 2, Toma 5) on ENGINE (longer courses, max 2), BOOST, DRIFT or WEAPONS.
@@ -83,7 +83,7 @@ Vesti count heads after every hit, Yol hum through their mouth-amps and trust th
 | Ship | Look | Hull | Energy | Parts | Trait |
 |---|---|---|---|---|---|
 | Lembo | small regatta catamaran with a wing sail | 13 | 3 | 3 | **the runner**: hard to hit (+1 AC), speed up to 4, +1 boost, +2 drift, repairs +2, wrecks give 2 parts |
-| Hulk | huge Chinese junk, two smokestacks, a fluke at each side | 22 | 2 | 2 | **the tank**: straight courses fly 2 hexes further at no cost; turns at most 2 steps, +1 DC per step; big target (−1 AC); room for 4 crew; −1 boost rolls |
+| Hulk | huge Chinese junk, two smokestacks, a fluke at each side | 22 | 2 | 2 | **the tank**: flies like the Trem but never at speed 1; big target (−1 AC); room for 4 crew; −1 boost rolls |
 | Trem | war junk with ram, cannons and a smokestack | 17 | 3 | 1 | **the gun platform**: broadside arc (wide along both sides); twin guns: each shot rolls to hit twice, each hit does half damage (+1 before halving); +1 attack |
 | Toma | small old-world manta ray | 12 | 5 | 2 | **the glass cannon**: hovers (slides sideways, turns up to 4 steps, no extra DC for wide turns); fires all round at range 1–2; 5 energy; room for 2 crew |
 
@@ -98,10 +98,10 @@ Vesti count heads after every hit, Yol hum through their mouth-amps and trust th
 | | FILOK, Harpooner | ATK | +1 damage | **Epic** Chain Shot: d6 1 speed, 2 boost, 3 drift, 4 weapons −1; 5–6 fire in the engines (enemy loses NAV or ENG next turn) |
 | | PEYO, Engineer | ENG | repairs +1 | Field Fix: all system damage −1 |
 | | PANDRA, Reactor Tech | ENG | +1 energy | Surge: next roll this turn +5 |
-| | TERSY, Scavenger | ENG | +1 part; reload gives 2 ammo | Salvage: +2 parts |
+| | TERSY, Scavenger | ENG | +2 spare parts at the start | Salvage: +2 parts |
 | Vesti | EKTO, Captain | ANY | +1 to all rolls | **Epic** Battle Stations: repeat this phase |
 | | KABBA, Caravan Mother (captain) | ANY | while your drift holds, your crew can't be stunned | **Epic** All Hands: your next order this turn ignores rest |
-| | PARRI, Soldier | ATK | +1 attack rolls | **Epic** Double Tap: +1 ammo, fire again |
+| | PARRI, Soldier | ATK | +1 attack rolls | **Epic** Double Tap: fire again this phase |
 | | NYAS, Bulwark | ATK | enemy attacks on you −1 | Brace: damage taken −3 until your next turn |
 | | KASSA, Ecologist | NAV | rock crashes and scree deal only 1 damage | **Epic** Sandstorm: enemy −2 to all rolls next turn |
 | | MAKAO, Medic | ENG | stunned crew recover at your turn start | **Epic** Patch Up: heal 3 hull |
@@ -109,8 +109,8 @@ Vesti count heads after every hit, Yol hum through their mouth-amps and trust th
 | | KALI, Wind Captain | NAV | a failed drift still lets you set your heading; below half hull (Song of the Wind) engine power adds no DC and +2 to boost rolls | Tailwind: next boost DC −4 |
 | | IKKAR, Ace Pilot | NAV | +2 boost rolls | Afterburn: next boost auto-succeeds |
 | | TIFS, Wayfinder | NAV | +2 drift rolls | Evasive: enemy attacks −3 |
-| | ARGI, Spotter | ATK | +3 lock rolls | Auto-Lock: lock with no roll |
-| | LIJA, Jammer | ATK | enemy locks on you −2 | Jam Weapons: enemy −2 to lock and attack next turn |
+| | ARGI, Spotter | ATK | +2 attack rolls | Auto-Lock: lock on even without a stable drift |
+| | LIJA, Jammer | ATK | enemy shots at you from range 3: −2 | Jam Weapons: enemy −2 to attack next turn |
 
 ## Maps, terrain, modes and weather
 
@@ -161,7 +161,7 @@ The game record (under the map) lists every move:
 | `B:2:+1` | boost at speed 2, turn +1 |
 | `DRIFT`, `H:NE` | drift roll; after a stable drift, the new heading |
 | `PIVOT:L` / `PIVOT:R` | turn in place (only when rock blocks every course) |
-| `TGT`, `RLD`, `LOCK`, `AIM:WEAPONS`, `FIRE`, `DMG` | combat |
+| `TGT`, `LOCK`, `AIM:WEAPONS`, `FIRE`, `DMG` | combat |
 | `+WPN`, `-ENG`, `REP` | engineering: power a system up or down, repair |
 | `O:2` | order from crew member 2 (`O:1:WPN`: TALO forges weapons) |
 | `END` | end the phase |
@@ -180,7 +180,7 @@ also be run on a real table with real dice. The full card is in the game under "
 | Plan | Engage: NAV → ATK → ENG. Escape: ENG → NAV → ATK. |
 | NAV | Engage: a course ending 1–3 hexes from you, preferring a clear line of sight, then face you. Escape: the course ending farthest away, then face away. Gilt Fleece: fly for the relic, then for its exit. |
 | Terrain | Never faces straight into rock. Boxed in, it pivots toward the side with fewer rocks and keeps turning that way. Lands where it hurts least: sand, then dunes, then scree. |
-| ATK | Target you if in arc, reload when empty, lock on, fire as often as allowed. Critical aim d6: 1–3 weapons, 4–5 speed, 6 crew. |
+| ATK | Target you if in arc, lock on, fire as often as allowed. Critical aim d6: 1–3 weapons, 4–5 speed, 6 crew. |
 | ENG | Below half hull: repair while parts last. Then power WPN, BST, DFT (escaping: ENGINE, BST, DFT). |
 | Orders | As soon as they are useful: PARRI's Double Tap after the first shot; EKTO's Battle Stations repeats ATK after a shot (escaping: NAV); PANDRA's Surge only with a roll still to come; KABBA's All Hands only when a resting crew member could act; THESSA's Ram! only with a course onto you (then it rams); IKKAR and KALI only when a course is open; MAKAO at 3+ missing hull; NYAS's Brace when you are within 6 hexes; TALO forges weapons, then hull. Everything else at once. |
 

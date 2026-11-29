@@ -141,6 +141,11 @@ Computer against computer, the factions win 44–56% against each other (before 
     fires all round at range 1–2; keeps 5 energy.
   Numbers as designed, not tuned to simulations.
 
+- **Combat and movement fixes (agreed list)**: lock-on needs a stable drift but no roll (ARGI: +2 attack instead of
+  +3 lock; LIJA: enemy shots from range 3 −2); no ammo and no reload, one shot per ATK phase (TERSY: +2 parts at the
+  start); the Hulk flies like the Trem but never at speed 1 (no straight bonus, no turn limit). Kept on purpose: crash
+  damage on a failed boost, the low-hull penalty ("run or get gunned"), twin guns with half damage, crippling.
+
 Balance after this round (bot games, random builds, 1,500 per setting): ships 44–55%, factions 47–54%.
 Captains: KALI is the strongest (about 55–63%); KABBA and TALO are slightly below average (about 44–50%).
 Simple buffs for KABBA and TALO were tested and made no measurable difference, so the agreed designs were kept.

@@ -197,8 +197,8 @@ const shipAllowed=(cls,fac)=>!(FORBIDDEN[fac]||[]).includes(cls);
 const CLASSES = {
   SKIFF:{name:"Lembo",role:"Runner",size:"Small",hull:13,energy:3,parts:3,bst:1,dft:2,atk:0,dmg:0,rep:2,ac:1,speed:4,salvage:2,
     text:"Small, easy to fly, easy to patch. Only 13 hull, but hard to hit (+1 AC), speed up to 4, +1 boost, +2 drift, 3 parts, repairs +2, wrecks give 2 parts.",lore:"A regatta catamaran of the dune sea: two knife hulls that skim like skis, a tall wing sail, no armour."},
-  HAULER:{name:"Hulk",role:"Fortress",size:"Huge",hull:22,energy:2,parts:2,bst:-1,dft:0,atk:0,dmg:0,rep:0,crew:4,ac:-1,maxSide:2,straight:2,turnDC:1,
-    text:"Mobile fortress: 22 hull and room for 4 crew. Straight courses fly 2 hexes further at no cost, but it turns at most 2 steps (+1 DC per step), is a big target (−1 AC), has only 2 energy and −1 to boost rolls.",lore:"A great junk with battened sails and two smokestacks, riding on a fluke at each side. It carries a whole camp on its back."},
+  HAULER:{name:"Hulk",role:"Fortress",size:"Huge",hull:22,energy:2,parts:2,bst:-1,dft:0,atk:0,dmg:0,rep:0,crew:4,ac:-1,minSpeed:2,
+    text:"Mobile fortress: 22 hull and room for 4 crew. Flies like the Trem but never at speed 1. A big target (−1 AC), only 2 energy and −1 to boost rolls.",lore:"A great junk with battened sails and two smokestacks, riding on a fluke at each side. It carries a whole camp on its back."},
   DREAD:{name:"Trem",role:"Ripper",size:"Large",hull:17,energy:3,parts:1,bst:0,dft:0,atk:1,dmg:1,rep:0,twin:true,half:true,arc:"broadside",
     text:"Twin guns: every shot rolls to hit twice, each hit does half damage (+1 before halving). Steadier damage, fewer clean misses. Broadside cannons: a wide firing arc along both sides. +1 attack, one fewer part.",lore:"A war junk on a single fluke: a ram at the bow, cannons along both rails and a stack that never stops smoking."},
   RELIC:{name:"Toma",role:"Relic",size:"Small",hull:12,energy:5,crew:2,maxSide:4,hover:true,arc:"round",parts:2,bst:0,dft:0,atk:0,dmg:0,rep:0,
@@ -212,11 +212,11 @@ const CREW = [
   {key:"HARPOON",f:"MACHINE",name:"FILOK",role:"Harpooner",st:"ATK",epic:"HIT",passive:"+1 damage on hits",order:"Chain Shot",text:"After a hit, no lock needed: d6 1 speed, 2 boost, 3 drift, 4 weapons −1; 5–6 fire in the engines (enemy loses NAV or ENG next turn)",pal:["#a87050","#a4502a","#4a2c1c","#2a1a14"]},
   {key:"MECHANIC",f:"MACHINE",name:"PEYO",role:"Engineer",st:"ENG",passive:"Repair heals +1",order:"Field Fix",text:"All system damage −1",pal:["#c89068","#c06a28","#5a3a24","#e8dcc8"]},
   {key:"TECH",f:"MACHINE",name:"PANDRA",role:"Reactor Tech",st:"ENG",passive:"+1 energy cap",order:"Surge",text:"Next roll this turn +5",pal:["#d8a888","#8a5a3a","#3a2a22","#5ab8b0"]},
-  {key:"QM",f:"MACHINE",name:"TERSY",role:"Scavenger",st:"ENG",passive:"+1 part; reload gives 2 ammo",order:"Salvage",text:"+2 spare parts",pal:["#b88860","#6a4a30","#7a4a28","#c83c28"]},
+  {key:"QM",f:"MACHINE",name:"TERSY",role:"Scavenger",st:"ENG",passive:"+2 spare parts at the start",order:"Salvage",text:"+2 spare parts",pal:["#b88860","#6a4a30","#7a4a28","#c83c28"]},
   // Followers of the Heart — Vesti
   {key:"CAPTAIN",capt:true,f:"HEART",name:"EKTO",role:"Captain",st:"ANY",epic:"DRIFT",passive:"+1 to all rolls",order:"Battle Stations",text:"Repeat this phase once",pal:["#e0b088","#e8d8b8","#7a4a2a","#2f8fb0"]},
   {key:"ELDER",capt:true,f:"HEART",name:"KABBA",role:"Caravan Mother",st:"ANY",epic:"DRIFT",passive:"While your drift holds, your crew can't be stunned",order:"All Hands",text:"Your next order this turn ignores rest",pal:["#c89a78","#d8c8a0","#6a3a24","#e85a30"]},
-  {key:"GUNNER",f:"HEART",name:"PARRI",role:"Soldier",st:"ATK",epic:"DRIFT",passive:"+1 attack rolls",order:"Double Tap",text:"+1 ammo, fire again",pal:["#d09870","#5a3a24","#6a4024","#d8402c"]},
+  {key:"GUNNER",f:"HEART",name:"PARRI",role:"Soldier",st:"ATK",epic:"DRIFT",passive:"+1 attack rolls",order:"Double Tap",text:"Fire again this phase",pal:["#d09870","#5a3a24","#6a4024","#d8402c"]},
   {key:"BULWARK",f:"HEART",name:"NYAS",role:"Bulwark",st:"ATK",passive:"Enemy attacks on you −1",order:"Brace",text:"Damage you take −3 until your next turn",pal:["#8a5a40","#b08048","#4a3020","#e8b830"]},
   {key:"ECO",f:"HEART",name:"KASSA",role:"Ecologist",st:"NAV",epic:"DRIFT",passive:"Rock crashes and scree deal only 1 damage",order:"Sandstorm",text:"Enemy −2 to all rolls on their next turn",pal:["#c8a078","#6a3020","#6a4a30","#3ab89a"]},
   {key:"MEDIC",f:"HEART",name:"MAKAO",role:"Medic",st:"ENG",epic:"DRIFT",passive:"Your stunned crew recover at the start of your turn",order:"Patch Up",text:"Heal 3 hull, no parts needed",pal:["#f0c8a8","#a04a2a","#7a3a28","#c84a9a"]},
@@ -225,8 +225,8 @@ const CREW = [
   {key:"STORMCAPT",capt:true,f:"WIND",name:"THESSA",role:"Storm Rider",st:"NAV",passive:"Ignores natural 1s (one reroll) and storm drag",order:"Ram!",text:"End this move on the enemy's hex: they take 6, you take 1",pal:["#c89070","#e0c890","#b89058","#f0d040"]},
   {key:"ACE",f:"WIND",name:"IKKAR",role:"Ace Pilot",st:"NAV",passive:"+2 boost rolls",order:"Afterburn",text:"Next boost auto-succeeds",pal:["#f0c098","#e0b860","#c8a060","#f0a040"]},
   {key:"DRIFTER",f:"WIND",name:"TIFS",role:"Wayfinder",st:"NAV",passive:"+2 drift rolls",order:"Evasive",text:"Enemy attacks −3 until your next turn",pal:["#b07850","#c8a878","#e0cc9a","#6ae0c8"]},
-  {key:"SPOTTER",f:"WIND",name:"ARGI",role:"Spotter",st:"ATK",passive:"+3 lock rolls",order:"Auto-Lock",text:"Instant lock, no roll",pal:["#f0d0b0","#e8d8a8","#b89058","#3a6a7a"]},
-  {key:"JAMMER",f:"WIND",name:"LIJA",role:"Jammer",st:"ATK",passive:"Enemy locks on you −2",order:"Jam Weapons",text:"Enemy −2 to lock and attack rolls on their next turn",pal:["#986848","#a08858","#d4b878","#a0e860"]},
+  {key:"SPOTTER",f:"WIND",name:"ARGI",role:"Spotter",st:"ATK",passive:"+2 attack rolls",order:"Auto-Lock",text:"Lock on even without a stable drift",pal:["#f0d0b0","#e8d8a8","#b89058","#3a6a7a"]},
+  {key:"JAMMER",f:"WIND",name:"LIJA",role:"Jammer",st:"ATK",passive:"Enemy shots at you from range 3: −2",order:"Jam Weapons",text:"Enemy −2 to attack rolls on their next turn",pal:["#986848","#a08858","#d4b878","#a0e860"]},
 ];
 const CREW_BY = Object.fromEntries(CREW.map(c=>[c.key,c]));
 
@@ -292,19 +292,19 @@ function crewMods(s,kind,target,consume){
   if(kind==="ATK"&&has(s,"IRONCAPT")) m.push([1,"AYAS"]);
   if((kind==="BOOST"||kind==="DRIFT")&&s.fac==="WIND") m.push([1,"Yol"]);
   if(s.fac==="HEART"&&s.f&&s.f.drift) m.push([1,"Vesti"]);
-  if((kind==="LOCK"||kind==="ATK")&&s.jamW) m.push([-2,"jammed"]);
+  if(kind==="ATK"&&s.jamW) m.push([-2,"jammed"]);
   if(s.storm) m.push([-2,"sandstorm"]);
   if(kind==="BOOST"&&has(s,"ACE")) m.push([2,"IKKAR"]);
   if(kind==="BOOST"&&songOfWind(s)) m.push([2,"Song of the Wind"]);
   if(kind==="DRIFT"&&has(s,"DRIFTER")) m.push([2,"TIFS"]);
   if(kind==="ATK"&&has(s,"GUNNER")) m.push([1,"PARRI"]);
-  if(kind==="LOCK"&&has(s,"SPOTTER")) m.push([3,"ARGI"]);
+  if(kind==="ATK"&&has(s,"SPOTTER")) m.push([2,"ARGI"]);
   if(s.surge>0){ m.push([s.surge,"surge"]); if(consume) s.surge=0; }
   if(s.momentum>0){ m.push([s.momentum,"natural 20"]); if(consume) s.momentum=0; }
   if(s.upg){ if(kind==="BOOST"&&s.upg.bst) m.push([s.upg.bst,"forged"]); if(kind==="DRIFT"&&s.upg.dft) m.push([s.upg.dft,"forged"]);
     if((kind==="LOCK"||kind==="ATK")&&s.upg.wpn) m.push([s.upg.wpn,"forged"]); }
   if(target){
-    if(kind==="LOCK"&&has(target,"JAMMER")) m.push([-2,"jammer"]);
+    if(kind==="ATK"&&has(target,"JAMMER")&&hexDist(target.q-s.q,target.r-s.r)>=3) m.push([-2,"LIJA"]);
     if(kind==="ATK"&&target.evasive) m.push([-3,"evasive"]);
     if(kind==="ATK"&&has(target,"BULWARK")) m.push([-1,"NYAS"]);
   }
@@ -517,7 +517,7 @@ function beginPhase(G,i){
 function endPhase(G){ if(G.qi+1<G.queue.length) beginPhase(G,G.qi+1); else endTurn(G); }
 
 function navOption(s,speed,side){
-  if(Math.abs(side)>maxSide(s)) return null;
+  if(Math.abs(side)>maxSide(s)||speed<(cls(s).minSpeed||1)) return null;   // the Hulk never flies at speed 1
   const c=cls(s), ee=effEngine(s), free=side===0?(c.straight||0):0, total=speed+ee*R.ENG_DIST_BONUS;   // Hulk: straights fly further
   const [rq,rr]=navToCoords(s.o,side,total+free-1);
   let [m,ok]=angleDifficulty(s.o,rq,rr,s.q,s.r,c); m+=Math.abs(side)*(c.turnDC||0);   // Hulk: +1 DC per turn step
@@ -585,7 +585,7 @@ function orderBlock(G,s,c){
     case "ACE": return G.st!=="nav_pick"?"Use before the boost roll":s.autoBoost?"Already active":null;
     case "DRIFTER": return s.evasive?"Already active":null;
     case "GUNNER": return null;
-    case "SPOTTER": return G.st!=="atk_menu"?"Target an enemy first":s.f.targeted?"Lock already used":null;
+    case "SPOTTER": return G.st!=="atk_menu"?"Target an enemy first":s.f.locked?"Already locked":null;
     case "JAMMER": return !t?"Target an enemy first":t.jamW?"Enemy already jammed":null;
     case "MECHANIC": return Object.values(s.dmg).some(v=>v>0)?null:"No system damage to fix";
     case "TECH": return s.surge?"Already active":null;
@@ -631,12 +631,11 @@ function legal(G){
     case "nav_drift": L.push("DRIFT"); break;
     case "nav_heading": for(const d of DIR_NAMES) L.push("H:"+d); break;
     case "done": L.push("END"); break;
-    case "atk_acquire": if(arcInfo(s,other(G,s))) L.push("TGT"); if(!s.f.reloaded) L.push("RLD"); L.push("END"); break;
+    case "atk_acquire": if(arcInfo(s,other(G,s))) L.push("TGT"); L.push("END"); break;
     case "atk_menu": {
       const t=tgt(G);
-      if(!s.f.targeted&&!s.f.reloaded&&s.f.drift) L.push("LOCK");
-      if(!s.f.targeted&&!s.f.reloaded) L.push("RLD");
-      if(s.f.shots<maxShots(s)&&s.ammo>0&&arcInfo(s,t)) L.push("FIRE");
+      if(!s.f.targeted&&!s.f.locked&&s.f.drift) L.push("LOCK");                 // one shot per ATK phase, no ammo
+      if(s.f.shots<maxShots(s)&&arcInfo(s,t)) L.push("FIRE");
       L.push("END"); break; }
     case "atk_debuff": for(const [k] of DEBUFFS) L.push("AIM:"+k); break;
     case "atk_dmg": L.push("DMG"); break;
@@ -694,7 +693,6 @@ function apply(G,a){
     case "atk_acquire": case "atk_menu":
       if(a==="END"){ endPhase(G); break; }
       if(a==="TGT"){ const t=other(G,S(G)); G.target=t.pid; G.st="atk_menu"; log(G,`Target acquired: ${shipName(t)}.`,"ok"); break; }
-      if(a==="RLD"){ const s=S(G); s.ammo=Math.max(s.ammo,has(s,"QM")?2:1,cls(s).ammo||1); s.f.reloaded=true; log(G,`Reloaded. Ammo ${s.ammo}.`); break; }
       if(a==="LOCK"){ doLock(G); break; }
       if(a==="FIRE"){ doFire(G); break; }
       break;
@@ -714,7 +712,7 @@ function draftMove(G,head,key,fac){
     const c=CLASSES[key]; s.cls=key; s.fac=fac; s.maxHp=s.hp=c.hull; s.baseEnergy=c.energy; s.parts=c.parts; s.ammo=c.ammo||R.START_AMMO;
     log(G,`P${s.pid} takes a ${c.name} under the ${FACTIONS[fac].name}.`,"p"+s.pid); return;
   }
-  for(const k of key.split(",")){ s.crew.push({key:k,rest:0,stun:false}); if(k==="QM"||k==="FORGE") s.parts++; }
+  for(const k of key.split(",")){ s.crew.push({key:k,rest:0,stun:false}); if(k==="QM") s.parts+=2; if(k==="FORGE") s.parts++; }
   log(G,`P${s.pid} crew: ${s.crew.map(c=>CREW_BY[c.key].name).join(", ")}.`,"p"+s.pid);
   G.draft.idx++;
   if(G.draft.idx>=G.draft.order.length){
@@ -778,15 +776,13 @@ function doDrift(G){
 }
 function doLock(G){
   const s=S(G), t=tgt(G);
-  const ok=rollCheck(G,"LOCK",20,[[s.sys.wpn,"WPN"],[-s.dmg.WEAPONS,"dmg"],...crewMods(s,"LOCK",t,true)],R.LOCK_DC,"DC",s.pid);
-  if(G.st==="over"||checkWin(G)) return;
-  if(ok){ s.f.locked=true; log(G,"Lock confirmed. Pick a system to cripple.","ok"); G.st="atk_debuff"; }
-  else { s.f.targeted=true; log(G,"Lock failed.","bad"); G.st="atk_menu"; }
+  // a stable drift steadies the guns: lock-on needs no roll
+  s.f.locked=true; log(G,"Lock confirmed. Pick a system to cripple.","ok"); G.st="atk_debuff";
 }
 function doFire(G){
   const s=S(G), t=tgt(G), ai=arcInfo(s,t);
   const ac=R.BASE_AC+R.AC_DIST[ai.range-1]+(cls(t).ac||0);            // small hulls are harder to hit
-  s.ammo--; s.f.shots++;
+  s.f.shots++;
   // Twin guns (Trem): one shot, two attack rolls; each hit does half damage.
   const rolls=cls(s).twin?2:1; let hits=0;
   for(let i=0;i<rolls;i++){
@@ -838,7 +834,7 @@ function useOrder(G,i,arg){
     case "CAPTAIN": G.queue.splice(G.qi+1,0,G.phase); G.repeated=true; log(G,`${G.phase} phase will repeat.`); break;
     case "ACE": s.autoBoost=true; break;
     case "DRIFTER": s.evasive=true; break;
-    case "GUNNER": s.ammo++; s.f.shots=Math.max(0,s.f.shots-1); break;
+    case "GUNNER": s.f.shots=Math.max(0,s.f.shots-1); break;
     case "SPOTTER": s.f.locked=true; G.st="atk_debuff"; break;
     case "JAMMER": tgt(G).jamW=true; break;
     case "MECHANIC": for(const k in s.dmg) s.dmg[k]=Math.max(0,s.dmg[k]-1); break;
@@ -898,7 +894,7 @@ function useOrder(G,i,arg){
 //  GROUND: lands where it hurts least: sand before dunes, dunes before scree.
 //  BOXED IN (rock blocks every course): pivot toward the side with fewer rocks ahead (tie: right),
 //          and keep turning that way on the next turns until a course opens.
-//  ATK     Target if in arc. Out of ammo: reload. Lock on if possible, then fire while possible.
+//  ATK     Target if in arc. Lock on if possible, then fire while possible.
 //          Critical aim d6: 1–3 weapons, 4–5 speed, 6 crew.
 //  ENG     Below half hull: repair while parts last.
 //          Then power up: Engage WPN, BST, DFT.  Escape ENGINE, BST, DFT.
@@ -930,7 +926,7 @@ function aiDirToward(s,q,r){
 function aiOrder(G,s,o,P,L){
   const later=p=>G.queue.slice(G.qi+1).includes(p), rams=()=>allNavOptions(s).some(x=>x.q===o.q&&x.r===o.r);
   const ok=c=>{ switch(c.key){
-    case "GUNNER": return G.st==="atk_menu"&&s.f.shots>=1&&s.ammo<=0;                  // after the first shot
+    case "GUNNER": return G.st==="atk_menu"&&s.f.shots>=maxShots(s);                  // after the shot
     case "CAPTAIN": return P.engage?G.st==="atk_menu"&&s.f.shots>=1&&!!arcInfo(s,o)      // repeat ATK: reload, shoot again
                                    :G.phase==="NAV"&&G.st==="done";                      // repeat NAV: run further
     case "TECH": return later("NAV")||later("ATK");                                     // surge must have a roll left to boost
@@ -984,9 +980,8 @@ function aiMove(G){
     case "nav_heading": { const goal=G.relic&&!G.relic.carrier?G.relic:s.relic&&G.exits?G.exits[s.pid-1]:null;
       return "H:"+DIR_NAMES[openDir(s,goal?aiDirToward(s,goal.q,goal.r):want)]; }
     case "done": return "END";
-    case "atk_acquire": return L.includes("TGT")?"TGT":(s.ammo<=0&&L.includes("RLD"))?"RLD":"END";
+    case "atk_acquire": return L.includes("TGT")?"TGT":"END";
     case "atk_menu":
-      if(s.ammo<=0&&L.includes("RLD")) return "RLD";
       if(L.includes("LOCK")) return "LOCK";
       if(L.includes("FIRE")) return "FIRE";
       return "END";
