@@ -34,8 +34,10 @@ Rules for new names and lines: never quote Homer directly; let names drift; use 
 (an epithet like "rust-fingered dawn", an epic simile, a fragment of an old song). Move codes keep the
 internal keys (IRONCAPT, DREAD, ...), so saved and shared games keep working.
 
-Planned: small visual touches in the same 8-bit style: eyes painted on bows, a faint key pattern on panel
-frames, bleached old letters on wrecks, bronze and verdigris accents.
+Visual hints (done), same 8-bit style, only hints: eyes painted on the bows of the Lembo, Hulk and Trem (as on old
+war galleys; the Toma, an old-world machine, has none); a faint key pattern (meander) along the top of the command
+panel (bronze) and the chronicle (verdigris); old letters bleached into the hull plates of wrecks; bronze and
+verdigris accents in the palette.
 
 ## Faction identity (done)
 
