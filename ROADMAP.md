@@ -161,6 +161,9 @@ Computer against computer, the factions win 44–56% against each other (before 
   power ramps (each system ±1 per ENG phase, visible on the ship card); a lock gives +4 to hit OR cripples, once per
   turn (a second shot can't reuse it); a stable drift makes you −2 to hit until your next turn.
 
+- **Crippling is permanent and harder**: a crippling hit (lock or Chain Shot) gives −2 to that system (was −1) and
+  can't be repaired. PEYO's Field Fix becomes **Jury-Rig**: crippled systems work normally until the end of the turn.
+
 Balance after this round (bot games, random builds, 1,500 per setting): ships 44–55%, factions 47–54%.
 Captains: KALI is the strongest (about 55–63%); KABBA and TALO are slightly below average (about 44–50%).
 Simple buffs for KABBA and TALO were tested and made no measurable difference, so the agreed designs were kept.

@@ -47,7 +47,7 @@ before you move). Then you play them in that order.
   normally all round at range 1 and narrowing ahead at range 2–3; the Trem's reaches along both sides,
   the Toma's goes all round at range 1–2.
 - **Lock on** (needs a stable drift this turn, no roll; once per turn): either **+4 to hit**, or **cripple** a system
-  of your choice (−1 to its rolls) or stun a crew member if the shot hits. A second shot can't reuse the lock.
+  of your choice (−2 to its rolls; it can't be repaired) or stun a crew member if the shot hits. A second shot can't reuse the lock.
 - **Drifting is defence:** after a stable drift, enemy shots at you get −2 until your next turn.
 - **Fire:** d20 vs armour class 10 (range 2: 12, range 3: 14). Damage is d6 + 4, plus **half** of all damage
   bonuses (weapon power, crew, faction, ship; rounded up). Penalties such as brace count in full.
@@ -103,8 +103,8 @@ Vesti count heads after every hit, Yol hum through their mouth-amps and trust th
 |---|---|---|---|---|
 | Mirdun | AYAS, Iron Captain | ATK | +1 attack rolls | **Epic** Knock Them Down!: stun a random enemy crew member |
 | | TALO, Forge-Master (captain) | ENG | +1 spare part at the start; repairs +1 | **Epic** Forge: 1 part for a permanent +1 BOOST, DRIFT or WEAPONS, or +2 hull (each once) |
-| | FILOK, Harpooner | ATK | +1 damage | **Epic** Chain Shot: d6 1 speed, 2 boost, 3 drift, 4 weapons −1; 5–6 fire in the engines (enemy loses NAV or ENG next turn) |
-| | PEYO, Engineer | ENG | repairs +1 | Field Fix: all system damage −1 |
+| | FILOK, Harpooner | ATK | +1 damage | **Epic** Chain Shot: d6 1 speed, 2 boost, 3 drift, 4 weapons −2; 5–6 fire in the engines (enemy loses NAV or ENG next turn) |
+| | PEYO, Engineer | ENG | repairs +1 | Jury-Rig: your crippled systems work normally until the end of this turn |
 | | PANDRA, Reactor Tech | ENG | +1 energy | Surge: next roll this turn +5 |
 | | TERSY, Scavenger | ENG | +2 spare parts at the start | Salvage: +2 parts |
 | Vesti | EKTO, Captain | ANY | +1 to all rolls | **Epic** Battle Stations: repeat this phase |

@@ -252,7 +252,7 @@ test("combat: target, lock, cripple weapons, hit for d6+4", () => {
   force(G, 20, v => v >= 19); L.apply(G, "FIRE");
   assert.strictEqual(G.st, "atk_dmg");
   forceVal(G, 6, 3); L.apply(G, "DMG");
-  assert.strictEqual(t.hp, hp - (3 + 4)); assert.strictEqual(t.dmg.WEAPONS, 1);
+  assert.strictEqual(t.hp, hp - (3 + 4)); assert.strictEqual(t.dmg.WEAPONS, 2);   // crippled −2, for good
 });
 test("combat: a miss wastes the lock and the aimed critical", () => {
   const G = toAttack(), s = sh(G, 0);
@@ -339,10 +339,16 @@ test("crew: Jam Weapons gives the enemy −2 to lock and attack on their next tu
   assert.ok(G.roll.mods.some(m => m[1] === "jammed" && m[0] === -2));
   L.apply(G, "END"); L.apply(G, "END"); L.apply(G, "END"); assert.ok(!t.jamW);
 });
-test("crew: Field Fix repairs one point of every system damage", () => {
-  const G = face(drafted()); const s = sh(G, 0); s.dmg = { SPEED: 2, BOOST: 1, DRIFT: 0, WEAPONS: 1 };
-  plan(G, "ENG", "NAV", "ATK"); L.apply(G, "O:3");
-  assert.deepStrictEqual(s.dmg, { SPEED: 1, BOOST: 0, DRIFT: 0, WEAPONS: 0 });
+test("crew: crippled systems can't be repaired; PEYO's Jury-Rig makes them work until the end of the turn", () => {
+  const G = face(drafted()); const s = sh(G, 0); s.dmg = { SPEED: 0, BOOST: 2, DRIFT: 0, WEAPONS: 2 };
+  s.hp -= 4; plan(G, "ENG", "NAV", "ATK"); L.apply(G, "REP");
+  assert.deepStrictEqual(s.dmg, { SPEED: 0, BOOST: 2, DRIFT: 0, WEAPONS: 2 });          // hull repair leaves them
+  L.apply(G, "O:3"); assert.ok(s.jury); L.apply(G, "END");
+  forceVal(G, 20, 10); L.apply(G, "B:1:0"); assert.ok(!G.roll.mods.some(m => m[1] === "crippled" && m[0] < 0));
+  assert.deepStrictEqual(s.dmg, { SPEED: 0, BOOST: 2, DRIFT: 0, WEAPONS: 2 });          // still crippled afterwards
+  for (const m of ["DRIFT"]) if (L.legal(G).includes(m)) L.apply(G, m);
+  while (G.active === 0 && G.st !== "over") L.apply(G, L.legal(G).includes("END") ? "END" : L.legal(G)[0]);
+  assert.ok(!s.jury);                                                                   // over at the end of the turn
 });
 test("crew: Surge adds +5 to the next roll only", () => {
   const G = face(drafted({ crew1: ["TECH", "GUNNER", "MECHANIC"] })); plan(G, "ENG", "NAV", "ATK");
@@ -449,7 +455,7 @@ test("crew: FILOK Chain Shot (Mirdun epic) after a hit, no lock: d6 1-4 cripples
   L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("O:1"));
   force(G, 20, v => v >= 19); L.apply(G, "FIRE"); forceVal(G, 6, 2); L.apply(G, "DMG");
   assert.strictEqual(t.hp, hp - (2 + 4 + 1));                                  // FILOK +1, Mirdun +1: bonuses count half
-  forceVal(G, 6, 4); L.apply(G, "O:1"); assert.strictEqual(t.dmg.WEAPONS, 1);
+  forceVal(G, 6, 4); L.apply(G, "O:1"); assert.strictEqual(t.dmg.WEAPONS, 2);
 });
 test("crew: FILOK Chain Shot d6 5-6: fire in the engines, enemy loses NAV or ENG", () => {
   const G = toAttack({ f1: "MACHINE", crew1: ["HARPOON", "GUNNER", "TECH"] }), t = sh(G, 1);
