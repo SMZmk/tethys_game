@@ -149,7 +149,7 @@ Computer against computer, the factions win 44–56% against each other (before 
 - **Shut down / glide** (engine −1): every system off, no bonuses, attacks or orders (passives still work); NAV becomes
   a glide of 1–2 hexes in any direction but straight back, no roll, then turn at most one step. The computer uses it
   when boxed in and restarts once a course is open.
-- **Damage bonuses count half** (rounded up); penalties count in full.
+- ~~Damage bonuses count half~~: reverted, games got too slow; damage bonuses count in full again.
 
 - **Engine reach**: engine power used to multiply the whole boost DC (×1.5, ×2), so engine 2 needed 26+ on a d20 and
   engine 1 made the Lembo's 3–4 hex courses harder than at engine 0. Now each level adds 2 hexes of reach and every

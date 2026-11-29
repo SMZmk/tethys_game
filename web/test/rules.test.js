@@ -395,11 +395,11 @@ test("shut down (engine −1): glide 1-2 hexes but not straight back, no roll; t
   L.apply(G, "H:NE"); L.apply(G, "END");                                         // to ATK
   assert.deepStrictEqual(L.legal(G), ["END"]);                                    // no attacks
 });
-test("damage: bonuses count half (rounded up), penalties in full", () => {
+test("damage: bonuses count in full, penalties subtract", () => {
   const G = toAttack({ f1: "MACHINE", crew1: ["HARPOON", "MECHANIC", "TECH"] }), t = sh(G, 1), s = sh(G, 0);
   s.sys.wpn = 2; t.brace = true; L.apply(G, "TGT"); const hp = t.hp;
   force(G, 20, v => v >= 19); L.apply(G, "FIRE"); forceVal(G, 6, 3); L.apply(G, "DMG");
-  assert.strictEqual(hp - t.hp, 3 + 4 + Math.ceil((2 + 1 + 1) / 2) - 3);          // WPN 2, FILOK 1, Mirdun 1 → +2; brace −3
+  assert.strictEqual(hp - t.hp, 3 + 4 + 2 + 1 + 1 - 3);                          // WPN 2, FILOK 1, Mirdun 1; brace −3
 });
 test("ships: the Toma has room for 2 crew", () => {
   const G = drafted({ c1: "RELIC", f1: "HEART", crew1: ["GUNNER", "MEDIC"] });
@@ -463,7 +463,7 @@ test("crew: FILOK Chain Shot (Mirdun epic) after a hit, no lock: d6 1-4 cripples
   const G = toAttack({ f1: "MACHINE", crew1: ["HARPOON", "GUNNER", "TECH"] }), t = sh(G, 1), hp = t.hp;
   L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("O:1"));
   force(G, 20, v => v >= 19); L.apply(G, "FIRE"); forceVal(G, 6, 2); L.apply(G, "DMG");
-  assert.strictEqual(t.hp, hp - (2 + 4 + 1));                                  // FILOK +1, Mirdun +1: bonuses count half
+  assert.strictEqual(t.hp, hp - (2 + 4 + 1 + 1));                              // + FILOK + Mirdun
   forceVal(G, 6, 4); L.apply(G, "O:1"); assert.strictEqual(t.dmg.WEAPONS, 2);
 });
 test("crew: FILOK Chain Shot d6 5-6: fire in the engines, enemy loses NAV or ENG", () => {

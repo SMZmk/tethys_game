@@ -842,8 +842,6 @@ function doDamage(G){
   for(let i=0;i<hits&&t.hp>0;i++){
     const v=rnd(G,6), mods=[[R.DMG_BONUS,"base"],[s.sys.wpn,"WPN"],[s.upg.wpn,"forged"],[cls(s).dmg,"hull class"],[-crip(s,"WEAPONS"),"crippled"],
       [has(s,"HARPOON")?1:0,"FILOK"],[s.fac==="MACHINE"?1:0,"Mirdun"],[t.brace?-3:0,"brace"]].filter(x=>x[0]!==0);
-    const bon=mods.filter(x=>x[0]>0&&x[1]!=="base").reduce((a,x)=>a+x[0],0), cut=bon-Math.ceil(bon/2);   // bonuses count half
-    if(cut) mods.push([-cut,"bonuses ½"]);
     const raw=Math.max(1,v+mods.reduce((a,x)=>a+x[0],0)), n=cls(s).half?Math.ceil(raw/2):raw;
     if(cls(s).half) mods.push([n-raw,"twin guns ½"]);
     G.roll={label:hits>1?`DAMAGE ${i+1}/${hits}`:"DAMAGE",sides:6,die:v,mods,total:n,dmg:true,pid:s.pid};

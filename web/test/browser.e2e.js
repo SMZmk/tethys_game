@@ -81,7 +81,7 @@ const BOT=`window.botMove=function(){
       await nxt.waitForFunction(() => G && !UI.busy && (myTurn() || G.st === "over"), null, { timeout: 60000 });
       if (handoffs === 3) {                                                    // the waiting player still sees the map
         const view = await cur.evaluate(() => ({ st: G.st, map: !!document.getElementById("map"), ovl: (document.getElementById("ovl") || {}).innerHTML || "", panel: !!document.getElementById("reply-code") }));
-        if (view.st !== "draft") { assert.ok(view.map && view.ovl === "" && view.panel, "map visible while waiting"); console.log("ok   online: map stays visible while waiting"); }
+        if (view.st !== "draft" && view.st !== "over") { assert.ok(view.map && view.ovl === "" && view.panel, "map visible while waiting"); console.log("ok   online: map stays visible while waiting"); }
       }
       assert.strictEqual(await cur.evaluate(() => stateHash(G)), await nxt.evaluate(() => stateHash(G)), "both screens agree after hand-off " + handoffs);
       handoffs++;

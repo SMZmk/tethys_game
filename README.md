@@ -49,8 +49,8 @@ before you move). Then you play them in that order.
 - **Lock on** (needs a stable drift this turn, no roll; once per turn): either **+4 to hit**, or **cripple** a system
   of your choice (−2 to its rolls) or stun a crew member if the shot hits. A second shot can't reuse the lock.
 - **Drifting is defence:** after a stable drift, enemy shots at you get −2 until your next turn.
-- **Fire:** d20 vs armour class 10 (range 2: 12, range 3: 14). Damage is d6 + 4, plus **half** of all damage
-  bonuses (weapon power, crew, faction, ship; rounded up). Penalties such as brace count in full.
+- **Fire:** d20 vs armour class 10 (range 2: 12, range 3: 14). Damage is d6 + 4 + weapon power, plus crew, faction
+  and ship bonuses; penalties such as brace subtract.
 - One shot per ATK phase. No ammo, no reloading.
 
 **ENG: power and repair.**
