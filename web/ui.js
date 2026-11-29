@@ -210,7 +210,9 @@ function dirToward(s,q,r){
 }
 function highlights(){
   const hl=new Map(), s=S(G); if(!showHints()) return hl;
-  if(G.st==="nav_pick"){
+  if(G.st==="nav_pick"&&shutDown(s)){
+    for(const g of glideOptions(G,s)) if(g.n) hl.set(g.q*10007+g.r,{c:[120,220,140],a:.45});
+  } else if(G.st==="nav_pick"){
     for(const o of allNavOptions(s)){
       const sel=o.speed===UI.speed&&o.side===UI.side;
       const c=o.dc<=12?[64,220,220]:o.dc<=15?[48,120,255]:[170,60,255];
@@ -371,7 +373,7 @@ function frame(now){
   const saved={...cam}; cam.x-=sx; cam.y-=sy;
   drawTerrain(sp);
   const s=S(G);
-  if(G.st==="nav_pick"&&showHints()){ const o=navOption(s,UI.speed,UI.side); if(o) drawX(...toScreen(o.q,o.r),"#ff2a6a"); }
+  if(G.st==="nav_pick"&&showHints()&&!shutDown(s)){ const o=navOption(s,UI.speed,UI.side); if(o) drawX(...toScreen(o.q,o.r),"#ff2a6a"); }
   if(G.st==="nav_drift"&&G.aim) drawX(...toScreen(G.aim.q,G.aim.r),"#ff2a6a");
   const fr=(now/120|0)%2;
   drawRelicRace(now);
@@ -456,8 +458,9 @@ function frame(now){
 function onHexClick(q,r){
   if(!showHints()) return;
   const s=S(G);
-  if(G.st==="nav_pick"){ const o=allNavOptions(s).find(x=>x.q===q&&x.r===r); if(o){ UI.speed=o.speed; UI.side=o.side; render(); } }
-  else if(G.st==="nav_heading"){ if(q!==s.q||r!==s.r){ UI.heading=dirToward(s,q,r); render(); } }
+  if(G.st==="nav_pick"&&shutDown(s)){ const g=glideOptions(G,s).find(x=>x.n&&x.q===q&&x.r===r); if(g) act(g.m); }
+  else if(G.st==="nav_pick"){ const o=allNavOptions(s).find(x=>x.q===q&&x.r===r); if(o){ UI.speed=o.speed; UI.side=o.side; render(); } }
+  else if(G.st==="nav_heading"){ if(q!==s.q||r!==s.r){ const d=dirToward(s,q,r); if(legal(G).includes("H:"+DIR_NAMES[d])){ UI.heading=d; render(); } } }
   else if(G.st==="atk_acquire"){ const t=other(G,s); if(t.q===q&&t.r===r&&legal(G).includes("TGT")) act("TGT"); }
 }
 
@@ -605,9 +608,10 @@ function shipCard(s){
   if(active&&G.phase==="ATK"&&s.f.locked) flags.push(["LOCKED",""]); if(active&&s.f.debuff) flags.push([`AIM ${s.f.debuff}`,"red"]);
   if(pct<R.HP_FAIL&&s.hp>0) flags.push(["HULL CRITICAL −1","red"]);
   if(s.relic) flags.push(["CARRIES THE RELIC · −1 ENGINE",""]); if(s.momentum) flags.push([`NATURAL 20: +${s.momentum}`,""]);
+  if(shutDown(s)) flags.push(["SHUT DOWN · GLIDE ONLY","red"]);
   if(s.allHands) flags.push(["ALL HANDS",""]); if(s.ram) flags.push(["RAM!",""]);
   const up=Object.entries(s.upg||{}).filter(([k,v])=>v).map(([k])=>k==="hull"?"+2 HULL":"+1 "+k.toUpperCase()); if(up.length) flags.push(["FORGED: "+up.join(", "),""]);
-  const sysCell=([k,lab,dk])=>`<div class="stat"><span>${lab}</span>+${s.sys[k]}${s.dmg[dk]?` <span class="hurt" style="display:inline;font-family:var(--f-txt);font-size:18px">−${s.dmg[dk]}</span>`:""}</div>`;
+  const sysCell=([k,lab,dk])=>`<div class="stat"><span>${lab}</span>${s.sys[k]<0?"OFF":"+"+s.sys[k]}${s.dmg[dk]?` <span class="hurt" style="display:inline;font-family:var(--f-txt);font-size:18px">−${s.dmg[dk]}</span>`:""}</div>`;
   const canAct=active&&myTurn()&&!UI.busy, L=canAct?legal(G):[];
   const crew=s.crew.map((cm,i)=>{
     const d=CREW_BY[cm.key], block=orderBlock(G,s,cm), stt=cm.stun?["STUNNED","bad"]:cm.rest>0?(cm.used===G.turn?["ORDER GIVEN","dim"]:[`REST ${cm.rest}`,"dim"]):["READY","ok"];
@@ -657,7 +661,12 @@ function actionsHTML(){
       const n=slotsAllowed(G);
       p="PLAN YOUR TURN"; sub=`Pick the order of ${n} phases.${s.lostPhase?` Fire in the engines: no ${s.lostPhase} this turn.`:""} Chosen: ${G.queue.join(" → ")||"none"}`;
       rows.push(`<div class="btnrow">${["NAV","ATK","ENG"].map(x=>btn("Q:"+x,x,x.toLowerCase(),L)).join("")}${btn("Q-","Undo","",L)}</div>`); break; }
-    case "nav_pick": {
+    case "nav_pick": if(shutDown(s)){
+      p="NAVIGATION · GLIDE (SYSTEMS SHUT DOWN)"; sub="No roll: glide 1 or 2 hexes in any direction but straight back (tap a lit hex), or stay. Then turn at most one step.";
+      const gl=glideOptions(G,s).filter(g=>g.n).map(g=>btn(g.m,`${ARROWS[mod(s.o+g.off,6)]} ${g.n}`,"nav",L)).join("");
+      rows.push(`<div class="btnrow"><span class="lab">GLIDE</span>${gl}</div>`);
+      rows.push(`<div class="btnrow">${btn("GL:0:0","Stay, turn only","",L)}${btn("END","Skip move","",L)}</div>`); break;
+    } else {
       fixNavSide();
       const o=navOption(s,UI.speed,UI.side), ee=effEngine(s);
       p="NAVIGATION · SET COURSE"; sub=`Choose speed and turn, or tap a lit hex.${ee?` Engine +${ee} adds ${ee*R.ENG_DIST_BONUS} hexes and raises the DC.`:" Power the ENGINE in ENG to fly further."}`;
@@ -666,7 +675,7 @@ function actionsHTML(){
       rows.push(`<div class="btnrow"><span class="lab">TURN</span>${sides(s).map(v=>`<button data-ui="side" data-v="${v}" id="ui-side-${v}" class="${UI.side===v?"sel":""}" ${can&&navOption(s,UI.speed,v)?"":"disabled"}>${v>0?"+":""}${v}</button>`).join("")}</div>`);
       const bm=o?`B:${o.speed}:${o.side>0?"+":""}${o.side}`:"B:none";
       rows.push(`<div class="btnrow">${btn(bm,o?(s.autoBoost?"Afterburn ▸":`Roll boost · DC ${o.dc}`):"No open course","nav",L)}${L.includes("PIVOT:L")?btn("PIVOT:L","Pivot left","",L)+btn("PIVOT:R","Pivot right","",L):""}${btn("END","Skip move","",L)}</div>`);
-      if(L.includes("PIVOT:L")) sub="Rocks block every course. Pivot in place, or skip the move.";
+      if(L.includes("PIVOT:L")) sub="Rocks block every course. Pivot in place, or skip the move. (Or shut the engine down in ENG to glide.)";
       break; }
     case "nav_drift": p="NAVIGATION · HOLD THE DRIFT"; sub=`Roll DRIFT vs DC ${G.dc}. Success lets you set a new heading and allows lock-on this turn.`;
       rows.push(`<div class="btnrow">${btn("DRIFT",`Roll drift · DC ${G.dc}`,"nav",L)}</div>`); break;
@@ -674,7 +683,7 @@ function actionsHTML(){
       const h=previewHeading(), t=other(G,s), ai=t.hp>0?arcInfo({...s,o:h},t):null, can=L.length>0;
       p="NAVIGATION · CHOOSE HEADING";
       sub=`Pick a direction or tap the map, check the preview, then confirm. Facing ${DIR_NAMES[h]}${h===s.o?" (unchanged)":""}: ${ai?`P${t.pid} would be in your firing arc at range ${ai.range}.`:rockBlocks({...s,o:h},t)?`Rock would block your shot at P${t.pid}.`:`P${t.pid} would be outside your firing arc.`}`;
-      rows.push(`<div class="btnrow"><span class="lab">FACE</span>${DIR_NAMES.map((d,i)=>`<button data-ui="heading" data-v="${i}" id="ui-heading-${d}" class="${h===i?"sel":""}" ${can?"":"disabled"} aria-pressed="${h===i}"><span class="arr" aria-hidden="true">${ARROWS[i]}</span> ${d}</button>`).join("")}</div>`);
+      rows.push(`<div class="btnrow"><span class="lab">FACE</span>${DIR_NAMES.map((d,i)=>`<button data-ui="heading" data-v="${i}" id="ui-heading-${d}" class="${h===i?"sel":""}" ${can&&L.includes("H:"+d)?"":"disabled"} aria-pressed="${h===i}"><span class="arr" aria-hidden="true">${ARROWS[i]}</span> ${d}</button>`).join("")}</div>`);
       rows.push(`<div class="btnrow">${btn("H:"+DIR_NAMES[h],`Confirm heading ${DIR_NAMES[h]} ▸`,"go",L)}</div>`);
       break; }
     case "done": p="PHASE COMPLETE"; rows.push(`<div class="btnrow">${end()}</div>`); break;
@@ -689,9 +698,9 @@ function actionsHTML(){
       rows.push(`<div class="btnrow">${DEBUFFS.map(([k,l])=>btn("AIM:"+k,l,"atk",L)).join("")}</div>`); break;
     case "atk_dmg": p="COMBAT · HIT!"; rows.push(`<div class="btnrow">${btn("DMG","Roll damage · d6","atk",L)}</div>`); break;
     case "eng": { const cap=energyCap(s), used=energyUsed(s);
-      p=`ENGINEERING · ENERGY ${used}/${cap}`; sub="Power stays allocated between turns. Heavy hull damage lowers the cap.";
+      p=`ENGINEERING · ENERGY ${used}/${cap}`; sub=shutDown(s)?"Systems shut down: glide only, no attacks, no orders, no bonuses. + on ENGINE restarts the ship.":"Power stays allocated between turns. Heavy hull damage lowers the cap. − on an engine at 0 shuts every system down (glide only).";
       rows.push(`<div class="eng-grid">${SYS.map(([k,lab])=>{ const K={eng:"ENG",bst:"BST",dft:"DFT",wpn:"WPN"}[k];
-        return `<span class="sys">${lab}</span>${btn("-"+K,"−","",L)}<span>+${s.sys[k]}${k==="eng"?' <span class="dim">(max 2)</span>':""}</span>${btn("+"+K,"+","eng",L)}`; }).join("")}</div>`);
+        return `<span class="sys">${lab}</span>${btn("-"+K,"−","",L)}<span>${s.sys[k]<0?"OFF":"+"+s.sys[k]}${k==="eng"?' <span class="dim">(max 2)</span>':""}</span>${btn("+"+K,"+","eng",L)}`; }).join("")}</div>`);
       rows.push(`<div class="btnrow">${btn("REP",`Repair · ${s.parts} parts`,"eng",L)}${end()}</div>`); break; }
   }
   if(UI.busy) sub="…";
@@ -742,12 +751,12 @@ function renderGame(){
       <li><b>Rock</b> (grey slate, brown mesa) blocks: courses must not cross it, and a failed boost bounces back off the first rock it hits (crash, 3 damage). <b>Scree</b> (loose rubble) and <b>dunes</b> (light sand stripes) can be flown over, but ending a move on them deals 2 (scree) or 1 (dunes) damage.</li>
       <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win.</li>
       <li>Storm: the wind turns every two rounds. Into the wind DC +2; with the wind DC −1 and drag 1 hex; shots without a lock −2.</li>
-      <li>Rolls: d20 + modifiers must meet the DC or AC.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
+      <li>Rolls: d20 + modifiers must meet the DC or AC.</li><li>Shut down (engine −1, set in ENG): every system off, no bonuses, no attacks, no orders. NAV becomes a glide: 1 or 2 hexes in any direction but straight back, no roll, then turn at most one step. Passives still work. + on the engine restarts the ship.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
       <li>Rock blocks shots: no firing through it (scree and dunes don't block). The red arc shows only hexes you can see.</li>
       <li>Rock crashes and rams deal 3 damage, landing on scree 2, on dunes 1. Old-world wrecks give +1 spare part the first time a ship lands on them.</li>
       <li>The open flats are in the middle. Rock gets denser further out, and canyons lead back in.</li>
       <li>Under 40% hull your energy cap drops to 1; under 20% it drops to 0 and all rolls get −1.</li>
-      <li>Hit damage: d6 + 4 + WPN. A locked shot also cripples a system (−1 to its rolls) or stuns a crew member. One shot per ATK phase; no ammo. Lock-on needs a stable drift but no roll.</li>
+      <li>Hit damage: d6 + 4, plus half of all damage bonuses (rounded up); penalties count in full. A locked shot also cripples a system (−1 to its rolls) or stuns a crew member. One shot per ATK phase; no ammo. Lock-on needs a stable drift but no roll.</li>
       <li>After an order, a crew member sits out your next 2 turns (Yol: 1). Stunned crew lose their passive until the end of their next turn.</li>
       <li>Factions: Mirdun +1 damage, epic orders after a hit. Vesti +1 to all rolls after a stable drift, epic orders after a stable drift. Yol +1 boost and drift, every order rests only 1 turn. Each crew member of your faction adds +1 hull.</li></ul></details>
       </div><div class="col" id="side"></div></div>`;

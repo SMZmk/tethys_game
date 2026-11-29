@@ -146,6 +146,11 @@ Computer against computer, the factions win 44–56% against each other (before 
   start); the Hulk flies like the Trem but never at speed 1 (no straight bonus, no turn limit). Kept on purpose: crash
   damage on a failed boost, the low-hull penalty ("run or get gunned"), twin guns with half damage, crippling.
 
+- **Shut down / glide** (engine −1): every system off, no bonuses, attacks or orders (passives still work); NAV becomes
+  a glide of 1–2 hexes in any direction but straight back, no roll, then turn at most one step. The computer uses it
+  when boxed in and restarts once a course is open.
+- **Damage bonuses count half** (rounded up); penalties count in full.
+
 Balance after this round (bot games, random builds, 1,500 per setting): ships 44–55%, factions 47–54%.
 Captains: KALI is the strongest (about 55–63%); KABBA and TALO are slightly below average (about 44–50%).
 Simple buffs for KABBA and TALO were tested and made no measurable difference, so the agreed designs were kept.

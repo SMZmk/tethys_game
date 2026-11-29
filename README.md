@@ -48,13 +48,17 @@ before you move). Then you play them in that order.
   the Toma's goes all round at range 1–2.
 - **Lock on** (needs a stable drift this turn, no roll): +4 to hit, and if the shot hits it cripples a system of
   your choice (−1 to its rolls) or stuns a crew member.
-- **Fire:** d20 vs armour class 10 (range 2: 12, range 3: 14). Damage is d6 + 4 + weapon power.
+- **Fire:** d20 vs armour class 10 (range 2: 12, range 3: 14). Damage is d6 + 4, plus **half** of all damage
+  bonuses (weapon power, crew, faction, ship; rounded up). Penalties such as brace count in full.
 - One shot per ATK phase. No ammo, no reloading.
 
 **ENG: power and repair.**
 - Spend your energy (3; Hulk 2, Toma 5) on ENGINE (longer courses, max 2), BOOST, DRIFT or WEAPONS.
 - Spend a spare part to repair d4 hull.
 - Below 40% hull your energy drops to 1; below 20% it drops to 0 and all your rolls get −1.
+- **Shut down:** lower the engine below 0 (to −1) and every system goes off: no bonuses, no attacks, no orders
+  (passives still work). Your NAV becomes a **glide**: 1 or 2 hexes in any direction but straight back, no roll,
+  then turn at most one step. The way out of a tight spot. Raising the engine again restarts the ship.
 
 **Crew orders.** Each crew member has a passive (always on) and one order, usable in their station's phase.
 After an order they rest for 2 of your turns (Yol: 1). Usable orders appear as buttons under the map.
@@ -198,7 +202,7 @@ See `ROADMAP.md` for the design notes behind each change and what is planned nex
 - `web/page.html` (styles), `web/logic.js` (rules; no DOM, runs in Node too), `web/ui.js` (screen and online codes).
 - `web/build.sh` builds `web/index.html` (the standalone page) and `web/tethys.body.html`.
 - The root `index.html` redirects to `web/`, so the GitHub Pages address opens the game.
-- `node web/test/rules.test.js`: 99 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
+- `node web/test/rules.test.js`: 101 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
   natural 20s and 1s, every crew order, factions, ship classes, the computer's rule card, replay). No dependencies.
 - `node web/test/browser.e2e.js`: browser tests with Playwright: heading preview, a full online game between two
   browser profiles, bad codes, a full game against the computer, the map staying visible while you wait online,

@@ -361,6 +361,27 @@ test("crew: orders only in their station's phase", () => {
 
 
 // ---------- factions ----------
+test("shut down (engine −1): glide 1-2 hexes but not straight back, no roll; turn one step; no attacks, no orders", () => {
+  const G = face(drafted({ f1: "HEART", crew1: ["CAPTAIN", "MEDIC", "ECO"] })); const s = sh(G, 0);
+  plan(G, "ENG", "NAV", "ATK"); s.sys.bst = 1;
+  assert.ok(L.legal(G).includes("-ENG")); L.apply(G, "-ENG");
+  assert.strictEqual(s.sys.eng, -1); assert.strictEqual(s.sys.bst, 0); assert.ok(L.shutDown(s));
+  assert.deepStrictEqual(L.legal(G).filter(m => m[0] === "+"), ["+ENG"]); assert.ok(!L.legal(G).some(m => m.startsWith("O:")));
+  L.apply(G, "END");                                                             // to NAV
+  const moves = L.legal(G); assert.ok(moves.includes("GL:0:0") && !moves.some(m => m.startsWith("B:")));
+  for (const m of moves.filter(m => m.startsWith("GL:"))) assert.ok(Math.abs(+m.split(":")[1]) <= 2);   // never straight back
+  const rng = G.rng; L.apply(G, "GL:+1:2"); assert.strictEqual(G.rng, rng);     // no roll
+  assert.deepStrictEqual([s.q, s.r], [0 + 2, 1 - 2]);                             // NE twice from (0,1)
+  assert.deepStrictEqual(L.legal(G).sort(), ["H:N", "H:NE", "H:NW"].sort());      // one step at most
+  L.apply(G, "H:NE"); L.apply(G, "END");                                         // to ATK
+  assert.deepStrictEqual(L.legal(G), ["END"]);                                    // no attacks
+});
+test("damage: bonuses count half (rounded up), penalties in full", () => {
+  const G = toAttack({ f1: "MACHINE", crew1: ["HARPOON", "MECHANIC", "TECH"] }), t = sh(G, 1), s = sh(G, 0);
+  s.sys.wpn = 2; t.brace = true; L.apply(G, "TGT"); const hp = t.hp;
+  force(G, 20, v => v >= 19); L.apply(G, "FIRE"); forceVal(G, 6, 3); L.apply(G, "DMG");
+  assert.strictEqual(hp - t.hp, 3 + 4 + Math.ceil((2 + 1 + 1) / 2) - 3);          // WPN 2, FILOK 1, Mirdun 1 → +2; brace −3
+});
 test("ships: the Toma has room for 2 crew", () => {
   const G = drafted({ c1: "RELIC", f1: "HEART", crew1: ["GUNNER", "MEDIC"] });
   assert.strictEqual(G.ships[0].crew.length, 2); assert.strictEqual(L.crewSlots(G.ships[0]), 2);
@@ -423,7 +444,7 @@ test("crew: FILOK Chain Shot (Mirdun epic) after a hit, no lock: d6 1-4 cripples
   const G = toAttack({ f1: "MACHINE", crew1: ["HARPOON", "GUNNER", "TECH"] }), t = sh(G, 1), hp = t.hp;
   L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("O:1"));
   force(G, 20, v => v >= 19); L.apply(G, "FIRE"); forceVal(G, 6, 2); L.apply(G, "DMG");
-  assert.strictEqual(t.hp, hp - (2 + 4 + 1 + 1));                              // + FILOK + Mirdun
+  assert.strictEqual(t.hp, hp - (2 + 4 + 1));                                  // FILOK +1, Mirdun +1: bonuses count half
   forceVal(G, 6, 4); L.apply(G, "O:1"); assert.strictEqual(t.dmg.WEAPONS, 1);
 });
 test("crew: FILOK Chain Shot d6 5-6: fire in the engines, enemy loses NAV or ENG", () => {
