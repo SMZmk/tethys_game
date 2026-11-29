@@ -6,7 +6,7 @@
 "use strict";
 const R = {
   START_ENERGY:3, START_PARTS:2, START_AMMO:1,
-  DC_BASE:8, DC_MOD_EASY:1, DC_MOD_HARD:2, ENG_DIST_BONUS:2, ENG_DC_MULT:0.5,
+  DC_BASE:8, DC_MOD_EASY:1, DC_MOD_HARD:2, ENG_DIST_BONUS:2,
   BASE_AC:10, AC_DIST:[0,2,4], DMG_BONUS:4, LOCK_DC:8, LOCK_BONUS:4,
   HP_CRIT:0.40, HP_FAIL:0.20, CRASH_DMG:3, SCREE_DMG:2, DUNE_DMG:1, REST:2,   // REST = own turns a crew member sits out after an order
 };
@@ -221,7 +221,7 @@ const CREW = [
   {key:"ECO",f:"HEART",name:"KASSA",role:"Ecologist",st:"NAV",epic:"DRIFT",passive:"Rock crashes and scree deal only 1 damage",order:"Sandstorm",text:"Enemy −2 to all rolls on their next turn",pal:["#c8a078","#6a3020","#6a4a30","#3ab89a"]},
   {key:"MEDIC",f:"HEART",name:"MAKAO",role:"Medic",st:"ENG",epic:"DRIFT",passive:"Your stunned crew recover at the start of your turn",order:"Patch Up",text:"Heal 3 hull, no parts needed",pal:["#f0c8a8","#a04a2a","#7a3a28","#c84a9a"]},
   // Followers of the Wind — Yol
-  {key:"WINDCAPT",capt:true,f:"WIND",name:"KALI",role:"Wind Captain",st:"NAV",passive:"A failed drift still lets you set your heading. Epic, Song of the Wind: below half hull, engine power adds no DC and +2 to boost rolls",order:"Tailwind",text:"Next boost this turn: DC −4",pal:["#d8b090","#f0e6cc","#d8c08a","#5ad8e8"]},
+  {key:"WINDCAPT",capt:true,f:"WIND",name:"KALI",role:"Wind Captain",st:"NAV",passive:"A failed drift still lets you set your heading. Epic, Song of the Wind: below half hull, turns add no DC and +2 to boost rolls",order:"Tailwind",text:"Next boost this turn: DC −4",pal:["#d8b090","#f0e6cc","#d8c08a","#5ad8e8"]},
   {key:"STORMCAPT",capt:true,f:"WIND",name:"THESSA",role:"Storm Rider",st:"NAV",passive:"Ignores natural 1s (one reroll) and storm drag",order:"Ram!",text:"End this move on the enemy's hex: they take 6, you take 1",pal:["#c89070","#e0c890","#b89058","#f0d040"]},
   {key:"ACE",f:"WIND",name:"IKKAR",role:"Ace Pilot",st:"NAV",passive:"+2 boost rolls",order:"Afterburn",text:"Next boost auto-succeeds",pal:["#f0c098","#e0b860","#c8a060","#f0a040"]},
   {key:"DRIFTER",f:"WIND",name:"TIFS",role:"Wayfinder",st:"NAV",passive:"+2 drift rolls",order:"Evasive",text:"Enemy attacks −3 until your next turn",pal:["#b07850","#c8a878","#e0cc9a","#6ae0c8"]},
@@ -275,7 +275,8 @@ const songOfWind=s=>has(s,"WINDCAPT")&&s.hp*2<s.maxHp;
 const maxShots=s=>cls(s).shots||1;
 const has=(s,key)=>s.crew.some(c=>c.key===key&&!c.stun);
 function energyCap(s){ const p=s.hp/s.maxHp; if(p<R.HP_FAIL) return 0; if(p<R.HP_CRIT) return 1; return s.baseEnergy+(has(s,"TECH")?1:0); }
-const energyUsed=s=>s.sys.eng+s.sys.bst+s.sys.dft+s.sys.wpn;
+const energyUsed=s=>Math.max(0,s.sys.eng)+s.sys.bst+s.sys.dft+s.sys.wpn;
+const shutDown=s=>s.sys.eng<0;   // engine at −1: every system off; glide moves only, no attacks, no orders
 const hullPen=s=>(s.hp/s.maxHp<R.HP_FAIL?-1:0);
 const effEngine=s=>Math.max(0,s.sys.eng-s.dmg.SPEED-(s.relic?1:0));      // the relic is heavy: −1 engine
 function integrity(G,s){
@@ -487,7 +488,7 @@ const kindred=s=>s.crew.filter(c=>CREW_BY[c.key].f===s.fac).length;
 function startTurn(G,idx){
   G.active=idx; const s=S(G); G.turn++;
   const w=windNow(G); s.windFrom=w; if(w!==null&&G.turn>1&&w!==G.lastWind){ log(G,`The storm turns: wind from the ${DIR_NAMES[w]}.`,"bad"); tell(G,"windTurn",{p:cname(s)},s.fac); } G.lastWind=w;
-  s.f={targeted:false,reloaded:false,shots:0,drift:false,locked:false,debuff:null};
+  s.f={targeted:false,reloaded:false,shots:0,drift:false,locked:false,debuff:null,glide:false};
   s.evasive=false; s.brace=false; s.crew.forEach(c=>{ if(c.rest>0) c.rest--; });
   if(has(s,"MEDIC")&&s.crew.some(c=>c.stun)){ s.crew.forEach(c=>c.stun=false); log(G,`MAKAO tends the wounded: ${shipName(s)} crew back on their feet.`,"ok"); }
   G.repeated=false; G.phase="CMD"; G.queue=[]; G.qi=0; G.st="cmd"; G.target=null; G.roll=null; G.aim=null;
@@ -518,12 +519,14 @@ function endPhase(G){ if(G.qi+1<G.queue.length) beginPhase(G,G.qi+1); else endTu
 
 function navOption(s,speed,side){
   if(Math.abs(side)>maxSide(s)||speed<(cls(s).minSpeed||1)) return null;   // the Hulk never flies at speed 1
-  const c=cls(s), ee=effEngine(s), free=side===0?(c.straight||0):0, total=speed+ee*R.ENG_DIST_BONUS;   // Hulk: straights fly further
-  const [rq,rr]=navToCoords(s.o,side,total+free-1);
-  let [m,ok]=angleDifficulty(s.o,rq,rr,s.q,s.r,c); m+=Math.abs(side)*(c.turnDC||0);   // Hulk: +1 DC per turn step
+  // speed = hexes flown. Engine power only extends the reach (2 hexes per level); the DC is the same for everyone:
+  // 8 + hexes + how sharp the turn is. Song of the Wind: turns add no DC.
+  if(speed>reach(s)) return null;
+  const c=cls(s);
+  const [rq,rr]=navToCoords(s.o,side,speed-1);
+  let [m,ok]=angleDifficulty(s.o,rq,rr,s.q,s.r,c); if(songOfWind(s)) m=0;
   if(!ok||!pathClear(s.q,s.r,s.q+rq,s.r+rr)) return null;            // path rule: no flying through rock
-  const mult=songOfWind(s)?1:1+ee*R.ENG_DC_MULT;                     // Song of the Wind: engine power costs no DC
-  let dc=Math.trunc((R.DC_BASE+total+m)*mult)-(s.tailwind?4:0), wind=null;
+  let dc=R.DC_BASE+speed+m-(s.tailwind?4:0), wind=null;
   if(s.windFrom!==null&&s.windFrom!==undefined){
     const d=dirOf(rq,rr);
     if(d===s.windFrom){ dc+=2; wind="into"; } else if(d===mod(s.windFrom+3,6)){ dc-=1; wind="with"; }
@@ -531,7 +534,16 @@ function navOption(s,speed,side){
   }
   return {speed,side,q:s.q+rq,r:s.r+rr,dc,wind};
 }
-function allNavOptions(s){ const o=[]; for(let sp=1;sp<=maxSpeed(s);sp++) for(const sd of sides(s)){ const x=navOption(s,sp,sd); if(x) o.push(x);} return o; }
+// Glide (engine −1): 1 or 2 hexes in any direction but straight back, no roll; then turn at most 1 step.
+function glideOptions(G,s){
+  const o=other(G,s), out=[{m:"GL:0:0",q:s.q,r:s.r,off:0,n:0}];
+  for(const off of [0,1,-1,2,-2]) for(const n of [1,2]){ const [dq,dr]=DIRS[mod(s.o+off,6)]; let ok=true;
+    for(let k=1;k<=n;k++){ const q=s.q+dq*k, r=s.r+dr*k; if(isObstacle(q,r)||(o.hp>0&&o.q===q&&o.r===r)) ok=false; }
+    if(ok) out.push({m:`GL:${off>0?"+":""}${off}:${n}`,q:s.q+dq*n,r:s.r+dr*n,off,n}); }
+  return out;
+}
+const reach=s=>maxSpeed(s)+effEngine(s)*R.ENG_DIST_BONUS;   // top speed plus 2 hexes per engine level
+function allNavOptions(s){ const o=[]; for(let sp=1;sp<=reach(s);sp++) for(const sd of sides(s)){ const x=navOption(s,sp,sd); if(x) o.push(x);} return o; }
 // Firing arcs (range 1–3): normally 3 steps either side of the bow (all round at range 1, about 210° at
 // range 2, 140° at range 3). Trem broadsides: 2 steps per range (about 270° at range 2, 260° at 3).
 // Toma: all round at range 1–2, the normal front arc at range 3.
@@ -574,6 +586,7 @@ function orderBlock(G,s,c){
   const d=CREW_BY[c.key];
   if(G.st==="over"||s!==S(G)||G.st==="draft") return "Not your turn";
   if(c.stun) return "Stunned";
+  if(shutDown(s)) return "Systems shut down";
   if(c.rest>0&&!(s.allHands&&c.key!=="ELDER")) return c.used===G.turn?"Order given this turn":`Resting: ready in ${c.rest} turn${c.rest>1?"s":""}`;
   if(G.phase==="CMD") return "Plan your phases first";
   if(d.st!=="ANY"&&d.st!==G.phase) return `Usable in the ${d.st} phase`;
@@ -584,7 +597,7 @@ function orderBlock(G,s,c){
     case "CAPTAIN": return G.repeated?"A phase was already repeated":null;
     case "ACE": return G.st!=="nav_pick"?"Use before the boost roll":s.autoBoost?"Already active":null;
     case "DRIFTER": return s.evasive?"Already active":null;
-    case "GUNNER": return null;
+    case "GUNNER": return s.f.shots<maxShots(s)?"Fire first, then fire again":null;
     case "SPOTTER": return G.st!=="atk_menu"?"Target an enemy first":s.f.locked?"Already locked":null;
     case "JAMMER": return !t?"Target an enemy first":t.jamW?"Enemy already jammed":null;
     case "MECHANIC": return Object.values(s.dmg).some(v=>v>0)?null:"No system damage to fix";
@@ -625,13 +638,14 @@ function legal(G){
     case "cmd": for(const p of ["NAV","ATK","ENG"]) if(!G.queue.includes(p)&&p!==s.lostPhase) L.push("Q:"+p); if(G.queue.length) L.push("Q-"); break;
     case "nav_pick": {
       const opts=allNavOptions(s);
+      if(shutDown(s)){ for(const g of glideOptions(G,s)) L.push(g.m); L.push("END"); break; }
       for(const o of opts) L.push(`B:${o.speed}:${o.side>0?"+":""}${o.side}`);
       if(!opts.length) L.push("PIVOT:L","PIVOT:R");
       L.push("END"); break; }
     case "nav_drift": L.push("DRIFT"); break;
-    case "nav_heading": for(const d of DIR_NAMES) L.push("H:"+d); break;
+    case "nav_heading": for(const [i,d] of DIR_NAMES.entries()) if(!s.f.glide||Math.min(mod(i-s.o,6),mod(s.o-i,6))<=1) L.push("H:"+d); break;
     case "done": L.push("END"); break;
-    case "atk_acquire": if(arcInfo(s,other(G,s))) L.push("TGT"); L.push("END"); break;
+    case "atk_acquire": if(!shutDown(s)&&arcInfo(s,other(G,s))) L.push("TGT"); L.push("END"); break;
     case "atk_menu": {
       const t=tgt(G);
       if(!s.f.targeted&&!s.f.locked&&s.f.drift) L.push("LOCK");                 // one shot per ATK phase, no ammo
@@ -642,8 +656,9 @@ function legal(G){
     case "eng": {
       const cap=energyCap(s), used=energyUsed(s);
       for(const [k,lab] of SYS){ const K=Object.keys(SYS_KEYS).find(x=>SYS_KEYS[x]===k);
+        if(shutDown(s)){ if(k==="eng") L.push("+ENG"); continue; }                 // shut down: only restart the engine
         if(used<cap&&!(k==="eng"&&s.sys.eng>=2)) L.push("+"+K);
-        if(s.sys[k]>0) L.push("-"+K); }
+        if(s.sys[k]>0||(k==="eng"&&s.sys.eng===0)) L.push("-"+K); }                  // engine 0 → −1 shuts the ship down
       if(s.parts>0&&s.hp<s.maxHp) L.push("REP");
       L.push("END"); break; }
   }
@@ -684,6 +699,10 @@ function apply(G,a){
       break;
     case "nav_pick":
       if(a==="END"){ endPhase(G); break; }
+      if(head==="GL"){ const s=S(G), off=+a.split(":")[1], n=+a.split(":")[2], [dq,dr]=DIRS[mod(s.o+off,6)];
+        if(n) log(G,`${shipName(s)} glides ${n} hex${n>1?"es":""} on dead engines.`,"");
+        if(landAt(G,s,{q:s.q+dq*n,r:s.r+dr*n},false)) break;
+        s.f.glide=true; G.st="nav_heading"; break; }
       if(head==="PIVOT"){ const s=S(G); s.o=mod(s.o+(arg==="L"?-1:1),6); s.aiTurnDir=a; log(G,`Pivot in place to ${DIR_NAMES[s.o]}.`); G.st="done"; break; }
       S(G).aiTurnDir=null;
       doBoost(G,+arg,+arg2); break;
@@ -702,7 +721,10 @@ function apply(G,a){
       const s=S(G);
       if(a==="END"){ endPhase(G); break; }
       if(a==="REP"){ doRepair(G); break; }
-      const k=SYS_KEYS[a.slice(1)]; s.sys[k]+=a[0]==="+"?1:-1; break; }
+      const k=SYS_KEYS[a.slice(1)]; s.sys[k]+=a[0]==="+"?1:-1;
+      if(k==="eng"&&s.sys.eng<0){ s.sys.bst=s.sys.dft=s.sys.wpn=0; log(G,`${shipName(s)} shuts down every system: glide only, no attacks, no orders.`,"bad"); }
+      if(k==="eng"&&s.sys.eng===0&&a[0]==="+") log(G,`${shipName(s)} restarts its systems.`,"ok");
+      break; }
   }
   return G;
 }
@@ -741,6 +763,11 @@ function doBoost(G,speed,side){
     const dw=mod(s.windFrom+3,6), q=dest.q+DIRS[dw][0], r=dest.r+DIRS[dw][1];
     if(isObstacle(q,r)) crashed=terrain(q,r); else { dest={q,r}; log(G,"The storm drags the ship one hex downwind.","bad"); }
   }
+  if(landAt(G,s,dest,crashed)) return;
+  G.st="nav_drift";
+}
+// Ending a move: crash, scree and dunes, wrecks, rams, the relic and the exits. True if the game ended.
+function landAt(G,s,dest,crashed){
   ev(G,{t:"move",pid:s.pid,from:{q:s.q,r:s.r},to:dest});
   const moved=dest.q!==s.q||dest.r!==s.r;
   s.q=dest.q; s.r=dest.r;
@@ -755,15 +782,15 @@ function doBoost(G,speed,side){
     else { log(G,"Collision! Both ships rammed.","bad"); tell(G,"ram",{}); damage(G,s,R.CRASH_DMG); damage(G,o,R.CRASH_DMG); }
   }
   s.ram=false;
-  if(checkWin(G)) return;
+  if(checkWin(G)) return true;
   // Gilt Fleece: pick the relic up by ending a move on it; bring it to your own exit to win
   if(G.relic&&s.hp>0){
     if(!G.relic.carrier&&s.q===G.relic.q&&s.r===G.relic.r){ G.relic.carrier=s.pid; s.relic=true; G.exits=EXITS.map(e=>({q:e[0],r:e[1]}));
       log(G,`${shipName(s)} takes the relic! The exits open. The carrier gets −1 engine.`,"ok"); tell(G,"relic",{p:cname(s)},s.fac); }
     const ex=G.exits&&G.exits[s.pid-1];
-    if(s.relic&&ex&&s.q===ex.q&&s.r===ex.r){ G.winner=s.pid; G.st="over"; G.phase="OVER"; log(G,`${shipName(s)} escapes with the relic!`,"ok"); tell(G,"escape",{p:cname(s)},s.fac); return; }
+    if(s.relic&&ex&&s.q===ex.q&&s.r===ex.r){ G.winner=s.pid; G.st="over"; G.phase="OVER"; log(G,`${shipName(s)} escapes with the relic!`,"ok"); tell(G,"escape",{p:cname(s)},s.fac); return true; }
   }
-  G.st="nav_drift";
+  return false;
 }
 function doDrift(G){
   const s=S(G);
@@ -804,6 +831,8 @@ function doDamage(G){
   for(let i=0;i<hits&&t.hp>0;i++){
     const v=rnd(G,6), mods=[[R.DMG_BONUS,"base"],[s.sys.wpn,"WPN"],[s.upg.wpn,"forged"],[cls(s).dmg,"hull class"],[-s.dmg.WEAPONS,"dmg"],
       [has(s,"HARPOON")?1:0,"FILOK"],[s.fac==="MACHINE"?1:0,"Mirdun"],[t.brace?-3:0,"brace"]].filter(x=>x[0]!==0);
+    const bon=mods.filter(x=>x[0]>0&&x[1]!=="base").reduce((a,x)=>a+x[0],0), cut=bon-Math.ceil(bon/2);   // bonuses count half
+    if(cut) mods.push([-cut,"bonuses ½"]);
     const raw=Math.max(1,v+mods.reduce((a,x)=>a+x[0],0)), n=cls(s).half?Math.ceil(raw/2):raw;
     if(cls(s).half) mods.push([n-raw,"twin guns ½"]);
     G.roll={label:hits>1?`DAMAGE ${i+1}/${hits}`:"DAMAGE",sides:6,die:v,mods,total:n,dmg:true,pid:s.pid};
@@ -891,6 +920,7 @@ function useOrder(G,i,arg){
 //          After a stable drift, face the enemy (Escape: face away), unless rock lies right ahead:
 //          then take the nearest direction with two open hexes in front.
 //  SIGHT:  when engaging, prefers spots with no rock between it and you (rock blocks shots).
+//  BOXED IN, ENGINE 0: plan ENG first and shut down (engine −1) to glide out; restart once a course is open.
 //  GROUND: lands where it hurts least: sand before dunes, dunes before scree.
 //  BOXED IN (rock blocks every course): pivot toward the side with fewer rocks ahead (tie: right),
 //          and keep turning that way on the next turns until a course opens.
@@ -957,8 +987,14 @@ function aiMove(G){
   if(ord&&!["atk_debuff","atk_dmg","nav_drift"].includes(G.st)) return ord;
   const toward=aiDirToward(s,o.q,o.r), want=P.engage?toward:mod(toward+3,6);
   switch(G.st){
-    case "cmd": { const plan=P.engage?["NAV","ATK","ENG"]:["ENG","NAV","ATK"]; return "Q:"+plan.find(p=>!G.queue.includes(p)&&p!==s.lostPhase); }
+    case "cmd": { const boxed=!allNavOptions(s).length||shutDown(s);                 // boxed in (or shut down): ENG first
+      const plan=boxed?["ENG","NAV","ATK"]:P.engage?["NAV","ATK","ENG"]:["ENG","NAV","ATK"]; return "Q:"+plan.find(p=>!G.queue.includes(p)&&p!==s.lostPhase); }
     case "nav_pick": {
+      if(shutDown(s)){                                                               // glide: same goals as a normal move
+        const goal=G.relic&&!G.relic.carrier?G.relic:s.relic&&G.exits?G.exits[s.pid-1]:null, gs=glideOptions(G,s).filter(g=>g.n);
+        if(!gs.length) return "GL:0:0";
+        const d=x=>goal?hexDist(goal.q-x.q,goal.r-x.r):P.engage?Math.abs(hexDist(o.q-x.q,o.r-x.r)-2):-hexDist(o.q-x.q,o.r-x.r);
+        return gs.slice().sort((a,b)=>d(a)-d(b)||landDmg(s,terrain(a.q,a.r))-landDmg(s,terrain(b.q,b.r)))[0].m; }
       if(s.ram){ const r=allNavOptions(s).find(x=>x.q===o.q&&x.r===o.r); if(r) return `B:${r.speed}:${r.side>0?"+":""}${r.side}`; }   // THESSA: ram
       const all=allNavOptions(s), hz=x=>landDmg(s,terrain(x.q,x.r)), low=Math.min(...all.map(hz)), opts=all.filter(x=>hz(x)===low);   // land where it hurts least
       if(!opts.length){
@@ -978,7 +1014,9 @@ function aiMove(G){
     }
     case "nav_drift": return "DRIFT";
     case "nav_heading": { const goal=G.relic&&!G.relic.carrier?G.relic:s.relic&&G.exits?G.exits[s.pid-1]:null;
-      return "H:"+DIR_NAMES[openDir(s,goal?aiDirToward(s,goal.q,goal.r):want)]; }
+      const pick=openDir(s,goal?aiDirToward(s,goal.q,goal.r):want);
+      if(L.includes("H:"+DIR_NAMES[pick])) return "H:"+DIR_NAMES[pick];
+      return L.slice().sort((a,b)=>Math.min(mod(DIR_NAMES.indexOf(a.slice(2))-pick,6),mod(pick-DIR_NAMES.indexOf(a.slice(2)),6))-Math.min(mod(DIR_NAMES.indexOf(b.slice(2))-pick,6),mod(pick-DIR_NAMES.indexOf(b.slice(2)),6)))[0]; }
     case "done": return "END";
     case "atk_acquire": return L.includes("TGT")?"TGT":"END";
     case "atk_menu":
@@ -989,6 +1027,8 @@ function aiMove(G){
     case "atk_dmg": return "DMG";
     case "eng":
       if(L.includes("REP")&&s.hp*2<s.maxHp) return "REP";
+      if(shutDown(s)) return allNavOptions({...s,sys:{...s.sys,eng:0}}).length?"+ENG":"END";   // restart once a course is open
+      if(s.sys.eng===0&&!allNavOptions(s).length&&G.queue.slice(G.qi+1).includes("NAV")&&L.includes("-ENG")) return "-ENG";   // boxed in: shut down and glide
       for(const k of P.engage?["WPN","BST","DFT"]:["ENG","BST","DFT"]) if(L.includes("+"+k)) return "+"+k;
       return "END";
   }
@@ -1010,4 +1050,4 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,lineOfSight,inArc,sides,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};

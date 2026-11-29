@@ -62,7 +62,7 @@ Epic orders (no lock-on needed for the Mirdun ones):
   (after a hit, d6: 1 speed, 2 boost, 3 drift, 4 weapons −1; 5–6 *fire in the engines*: the enemy loses NAV or ENG
   on its next turn, d6 1–3 NAV, 4–6 ENG).
 - Vesti: **EKTO, Battle Stations** (repeat this phase), **KASSA, Sandstorm** (enemy −2 to all rolls next turn), **MAKAO, Patch Up** (heal 3), **PARRI, Double Tap** (fire again).
-- Yol: **KALI, Song of the Wind** is a *passive* epic: below half hull, engine power no longer raises the DC
+- Yol: **KALI, Song of the Wind** is a *passive* epic: below half hull, turns no longer raise the DC
   and boost rolls get +2. Lore: a wounded Yol shakes off pursuers, especially in difficult terrain.
   KALI also keeps her first passive: a failed drift still lets her ship set its heading.
 
@@ -145,6 +145,16 @@ Computer against computer, the factions win 44–56% against each other (before 
   +3 lock; LIJA: enemy shots from range 3 −2); no ammo and no reload, one shot per ATK phase (TERSY: +2 parts at the
   start); the Hulk flies like the Trem but never at speed 1 (no straight bonus, no turn limit). Kept on purpose: crash
   damage on a failed boost, the low-hull penalty ("run or get gunned"), twin guns with half damage, crippling.
+
+- **Shut down / glide** (engine −1): every system off, no bonuses, attacks or orders (passives still work); NAV becomes
+  a glide of 1–2 hexes in any direction but straight back, no roll, then turn at most one step. The computer uses it
+  when boxed in and restarts once a course is open.
+- **Damage bonuses count half** (rounded up); penalties count in full.
+
+- **Engine reach**: engine power used to multiply the whole boost DC (×1.5, ×2), so engine 2 needed 26+ on a d20 and
+  engine 1 made the Lembo's 3–4 hex courses harder than at engine 0. Now each level adds 2 hexes of reach and every
+  course costs DC 8 + hexes + turn, with or without engine. Song of the Wind: turns add no DC (and +2 boost).
+- **Double Tap** can only be given after the shot (before it, it did nothing without ammo).
 
 Balance after this round (bot games, random builds, 1,500 per setting): ships 44–55%, factions 47–54%.
 Captains: KALI is the strongest (about 55–63%); KABBA and TALO are slightly below average (about 44–50%).
