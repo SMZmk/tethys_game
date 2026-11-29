@@ -489,12 +489,12 @@ test("crew: KALI Tailwind lowers boost DC by 4", () => {
   const dc = L.navOption(sh(G, 0), 1, 0).dc; L.apply(G, "O:1");
   assert.strictEqual(L.navOption(sh(G, 0), 1, 0).dc, dc - 4);
 });
-test("crew: KALI Song of the Wind (passive epic) below half hull: engine adds no DC, +2 boost", () => {
+test("crew: KALI Song of the Wind (passive epic) below half hull: turns add no DC, +2 boost", () => {
   const G = face(drafted({ crew1: ["WINDCAPT", "GUNNER", "TECH"] })); const s = sh(G, 0);
-  s.sys.eng = 2; const hard = L.navOption(s, 1, 0).dc;
+  const hard = L.navOption(s, 2, 3).dc;                                        // a sharp turn over 2 hexes
   s.hp = Math.floor(s.maxHp / 2) - 1; assert.ok(L.songOfWind(s));
-  const easy = L.navOption(s, 1, 0).dc; assert.ok(easy < hard, `${easy} < ${hard}`);
-  assert.strictEqual(easy, 8 + 1 + 2 * 2);                                    // DC base + distance, no engine multiplier
+  const easy = L.navOption(s, 2, 3).dc; assert.ok(easy < hard, `${easy} < ${hard}`);
+  assert.strictEqual(easy, 8 + 2);                                            // DC base + hexes, no turn DC
   plan(G, "NAV", "ATK", "ENG"); forceVal(G, 20, 10); L.apply(G, "B:1:0");
   assert.ok(G.roll.mods.some(m => m[1] === "Song of the Wind" && m[0] === 2));
 });
@@ -718,12 +718,21 @@ test("captains: TALO forges a permanent upgrade after a hit (1 part, each stat o
   L.apply(G, "O:1:WPN"); assert.strictEqual(s.upg.wpn, 1); assert.strictEqual(s.parts, parts - 1);
   assert.ok(!L.legal(G).some(m => m.startsWith("O:1")));                     // resting now
 });
+test("engine: each level adds 2 hexes of reach; DC = 8 + hexes + turn, the same with or without engine", () => {
+  const G = face(drafted()); const s = sh(G, 0);                               // Lembo: speed 4
+  assert.strictEqual(L.reach(s), 4); assert.ok(!L.navOption(s, 5, 0));
+  const d3 = L.navOption(s, 3, 0).dc; assert.strictEqual(d3, 8 + 3);
+  s.sys.eng = 1; assert.strictEqual(L.reach(s), 6); assert.strictEqual(L.navOption(s, 3, 0).dc, d3);   // no overlap penalty
+  assert.strictEqual(L.navOption(s, 6, 0).dc, 8 + 6);
+  s.sys.eng = 2; assert.strictEqual(L.reach(s), 8);
+});
 test("captains: KABBA keeps the crew standing while her drift holds; All Hands ignores rest once", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["ELDER", "GUNNER", "MEDIC"] })); const s = sh(G, 0);
   plan(G, "NAV", "ATK", "ENG"); stableDrift(G);
   s.crew[1].rest = 2;                                                       // PARRI resting
   L.apply(G, "O:1"); assert.ok(s.allHands);
-  L.apply(G, "END"); L.apply(G, "TGT"); assert.ok(L.legal(G).includes("O:2"));  // PARRI despite rest
+  L.apply(G, "END"); L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("O:2"));  // Double Tap: fire first
+  forceVal(G, 20, 2); L.apply(G, "FIRE"); assert.ok(L.legal(G).includes("O:2")); // PARRI despite rest
   L.apply(G, "O:2"); assert.ok(!s.allHands);
   L.apply(G, "END"); L.apply(G, "END");                                     // enemy turn: try to stun
   plan(G, "ATK", "NAV", "ENG"); L.apply(G, "TGT"); L.apply(G, "O:2");        // P2's ARGI: auto-lock

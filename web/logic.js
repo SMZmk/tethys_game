@@ -6,7 +6,7 @@
 "use strict";
 const R = {
   START_ENERGY:3, START_PARTS:2, START_AMMO:1,
-  DC_BASE:8, DC_MOD_EASY:1, DC_MOD_HARD:2, ENG_DIST_BONUS:2, ENG_DC_MULT:0.5,
+  DC_BASE:8, DC_MOD_EASY:1, DC_MOD_HARD:2, ENG_DIST_BONUS:2,
   BASE_AC:10, AC_DIST:[0,2,4], DMG_BONUS:4, LOCK_DC:8, LOCK_BONUS:4,
   HP_CRIT:0.40, HP_FAIL:0.20, CRASH_DMG:3, SCREE_DMG:2, DUNE_DMG:1, REST:2,   // REST = own turns a crew member sits out after an order
 };
@@ -221,7 +221,7 @@ const CREW = [
   {key:"ECO",f:"HEART",name:"KASSA",role:"Ecologist",st:"NAV",epic:"DRIFT",passive:"Rock crashes and scree deal only 1 damage",order:"Sandstorm",text:"Enemy −2 to all rolls on their next turn",pal:["#c8a078","#6a3020","#6a4a30","#3ab89a"]},
   {key:"MEDIC",f:"HEART",name:"MAKAO",role:"Medic",st:"ENG",epic:"DRIFT",passive:"Your stunned crew recover at the start of your turn",order:"Patch Up",text:"Heal 3 hull, no parts needed",pal:["#f0c8a8","#a04a2a","#7a3a28","#c84a9a"]},
   // Followers of the Wind — Yol
-  {key:"WINDCAPT",capt:true,f:"WIND",name:"KALI",role:"Wind Captain",st:"NAV",passive:"A failed drift still lets you set your heading. Epic, Song of the Wind: below half hull, engine power adds no DC and +2 to boost rolls",order:"Tailwind",text:"Next boost this turn: DC −4",pal:["#d8b090","#f0e6cc","#d8c08a","#5ad8e8"]},
+  {key:"WINDCAPT",capt:true,f:"WIND",name:"KALI",role:"Wind Captain",st:"NAV",passive:"A failed drift still lets you set your heading. Epic, Song of the Wind: below half hull, turns add no DC and +2 to boost rolls",order:"Tailwind",text:"Next boost this turn: DC −4",pal:["#d8b090","#f0e6cc","#d8c08a","#5ad8e8"]},
   {key:"STORMCAPT",capt:true,f:"WIND",name:"THESSA",role:"Storm Rider",st:"NAV",passive:"Ignores natural 1s (one reroll) and storm drag",order:"Ram!",text:"End this move on the enemy's hex: they take 6, you take 1",pal:["#c89070","#e0c890","#b89058","#f0d040"]},
   {key:"ACE",f:"WIND",name:"IKKAR",role:"Ace Pilot",st:"NAV",passive:"+2 boost rolls",order:"Afterburn",text:"Next boost auto-succeeds",pal:["#f0c098","#e0b860","#c8a060","#f0a040"]},
   {key:"DRIFTER",f:"WIND",name:"TIFS",role:"Wayfinder",st:"NAV",passive:"+2 drift rolls",order:"Evasive",text:"Enemy attacks −3 until your next turn",pal:["#b07850","#c8a878","#e0cc9a","#6ae0c8"]},
@@ -519,12 +519,14 @@ function endPhase(G){ if(G.qi+1<G.queue.length) beginPhase(G,G.qi+1); else endTu
 
 function navOption(s,speed,side){
   if(Math.abs(side)>maxSide(s)||speed<(cls(s).minSpeed||1)) return null;   // the Hulk never flies at speed 1
-  const c=cls(s), ee=effEngine(s), free=side===0?(c.straight||0):0, total=speed+ee*R.ENG_DIST_BONUS;   // Hulk: straights fly further
-  const [rq,rr]=navToCoords(s.o,side,total+free-1);
-  let [m,ok]=angleDifficulty(s.o,rq,rr,s.q,s.r,c); m+=Math.abs(side)*(c.turnDC||0);   // Hulk: +1 DC per turn step
+  // speed = hexes flown. Engine power only extends the reach (2 hexes per level); the DC is the same for everyone:
+  // 8 + hexes + how sharp the turn is. Song of the Wind: turns add no DC.
+  if(speed>reach(s)) return null;
+  const c=cls(s);
+  const [rq,rr]=navToCoords(s.o,side,speed-1);
+  let [m,ok]=angleDifficulty(s.o,rq,rr,s.q,s.r,c); if(songOfWind(s)) m=0;
   if(!ok||!pathClear(s.q,s.r,s.q+rq,s.r+rr)) return null;            // path rule: no flying through rock
-  const mult=songOfWind(s)?1:1+ee*R.ENG_DC_MULT;                     // Song of the Wind: engine power costs no DC
-  let dc=Math.trunc((R.DC_BASE+total+m)*mult)-(s.tailwind?4:0), wind=null;
+  let dc=R.DC_BASE+speed+m-(s.tailwind?4:0), wind=null;
   if(s.windFrom!==null&&s.windFrom!==undefined){
     const d=dirOf(rq,rr);
     if(d===s.windFrom){ dc+=2; wind="into"; } else if(d===mod(s.windFrom+3,6)){ dc-=1; wind="with"; }
@@ -540,7 +542,8 @@ function glideOptions(G,s){
     if(ok) out.push({m:`GL:${off>0?"+":""}${off}:${n}`,q:s.q+dq*n,r:s.r+dr*n,off,n}); }
   return out;
 }
-function allNavOptions(s){ const o=[]; for(let sp=1;sp<=maxSpeed(s);sp++) for(const sd of sides(s)){ const x=navOption(s,sp,sd); if(x) o.push(x);} return o; }
+const reach=s=>maxSpeed(s)+effEngine(s)*R.ENG_DIST_BONUS;   // top speed plus 2 hexes per engine level
+function allNavOptions(s){ const o=[]; for(let sp=1;sp<=reach(s);sp++) for(const sd of sides(s)){ const x=navOption(s,sp,sd); if(x) o.push(x);} return o; }
 // Firing arcs (range 1–3): normally 3 steps either side of the bow (all round at range 1, about 210° at
 // range 2, 140° at range 3). Trem broadsides: 2 steps per range (about 270° at range 2, 260° at 3).
 // Toma: all round at range 1–2, the normal front arc at range 3.
@@ -594,7 +597,7 @@ function orderBlock(G,s,c){
     case "CAPTAIN": return G.repeated?"A phase was already repeated":null;
     case "ACE": return G.st!=="nav_pick"?"Use before the boost roll":s.autoBoost?"Already active":null;
     case "DRIFTER": return s.evasive?"Already active":null;
-    case "GUNNER": return null;
+    case "GUNNER": return s.f.shots<maxShots(s)?"Fire first, then fire again":null;
     case "SPOTTER": return G.st!=="atk_menu"?"Target an enemy first":s.f.locked?"Already locked":null;
     case "JAMMER": return !t?"Target an enemy first":t.jamW?"Enemy already jammed":null;
     case "MECHANIC": return Object.values(s.dmg).some(v=>v>0)?null:"No system damage to fix";
@@ -1047,4 +1050,4 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};

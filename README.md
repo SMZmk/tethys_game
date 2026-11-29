@@ -36,8 +36,8 @@ At the start of your turn you **plan the order of three phases**: NAV, ATK and E
 before you move). Then you play them in that order.
 
 **NAV: move.**
-- **Boost:** pick a course on the map (speed and turn). Roll d20 against its DC. Faster, sharper turns and more
-  engine power mean a higher DC. On a failed roll you overshoot by 50%.
+- **Boost:** pick a course on the map (hexes and turn). Roll d20 against its DC: 8 + hexes + how sharp the turn is.
+  On a failed roll you overshoot by 50%.
 - **Drift:** after a boost, hold the drift with a second roll. A stable drift lets you choose a new heading and lock
   on this turn. A failed drift spins you one step.
 - Courses can't cross rock. When rock blocks every course you may pivot in place.
@@ -53,7 +53,8 @@ before you move). Then you play them in that order.
 - One shot per ATK phase. No ammo, no reloading.
 
 **ENG: power and repair.**
-- Spend your energy (3; Hulk 2, Toma 5) on ENGINE (longer courses, max 2), BOOST, DRIFT or WEAPONS.
+- Spend your energy (3; Hulk 2, Toma 5) on ENGINE (max 2; each level lets you fly 2 hexes further,
+  at the normal DC), BOOST, DRIFT or WEAPONS.
 - Spend a spare part to repair d4 hull.
 - Below 40% hull your energy drops to 1; below 20% it drops to 0 and all your rolls get −1.
 - **Shut down:** lower the engine below 0 (to −1) and every system goes off: no bonuses, no attacks, no orders
@@ -105,12 +106,12 @@ Vesti count heads after every hit, Yol hum through their mouth-amps and trust th
 | | TERSY, Scavenger | ENG | +2 spare parts at the start | Salvage: +2 parts |
 | Vesti | EKTO, Captain | ANY | +1 to all rolls | **Epic** Battle Stations: repeat this phase |
 | | KABBA, Caravan Mother (captain) | ANY | while your drift holds, your crew can't be stunned | **Epic** All Hands: your next order this turn ignores rest |
-| | PARRI, Soldier | ATK | +1 attack rolls | **Epic** Double Tap: fire again this phase |
+| | PARRI, Soldier | ATK | +1 attack rolls | **Epic** Double Tap: after your shot, fire again this phase |
 | | NYAS, Bulwark | ATK | enemy attacks on you −1 | Brace: damage taken −3 until your next turn |
 | | KASSA, Ecologist | NAV | rock crashes and scree deal only 1 damage | **Epic** Sandstorm: enemy −2 to all rolls next turn |
 | | MAKAO, Medic | ENG | stunned crew recover at your turn start | **Epic** Patch Up: heal 3 hull |
 | Yol | THESSA, Storm Rider (captain) | NAV | ignores natural 1s (one reroll) and storm drag | Ram!: end the move on the enemy: they take 6, you take 1 |
-| | KALI, Wind Captain | NAV | a failed drift still lets you set your heading; below half hull (Song of the Wind) engine power adds no DC and +2 to boost rolls | Tailwind: next boost DC −4 |
+| | KALI, Wind Captain | NAV | a failed drift still lets you set your heading; below half hull (Song of the Wind) turns add no DC and +2 to boost rolls | Tailwind: next boost DC −4 |
 | | IKKAR, Ace Pilot | NAV | +2 boost rolls | Afterburn: next boost auto-succeeds |
 | | TIFS, Wayfinder | NAV | +2 drift rolls | Evasive: enemy attacks −3 |
 | | ARGI, Spotter | ATK | +2 attack rolls | Auto-Lock: lock on even without a stable drift |
@@ -202,7 +203,7 @@ See `ROADMAP.md` for the design notes behind each change and what is planned nex
 - `web/page.html` (styles), `web/logic.js` (rules; no DOM, runs in Node too), `web/ui.js` (screen and online codes).
 - `web/build.sh` builds `web/index.html` (the standalone page) and `web/tethys.body.html`.
 - The root `index.html` redirects to `web/`, so the GitHub Pages address opens the game.
-- `node web/test/rules.test.js`: 101 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
+- `node web/test/rules.test.js`: 102 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
   natural 20s and 1s, every crew order, factions, ship classes, the computer's rule card, replay). No dependencies.
 - `node web/test/browser.e2e.js`: browser tests with Playwright: heading preview, a full online game between two
   browser profiles, bad codes, a full game against the computer, the map staying visible while you wait online,

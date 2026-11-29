@@ -649,7 +649,7 @@ function fixNavSide(){
   const s=S(G); if(navOption(s,UI.speed,UI.side)) return;
   const order=sides(s).slice().sort((a,b)=>Math.abs(a)-Math.abs(b)||b-a);
   for(const d of order) if(navOption(s,UI.speed,d)){ UI.side=d; return; }
-  for(let sp=1;sp<=maxSpeed(s);sp++) for(const d of order) if(navOption(s,sp,d)){ UI.speed=sp; UI.side=d; return; }
+  for(let sp=1;sp<=reach(s);sp++) for(const d of order) if(navOption(s,sp,d)){ UI.speed=sp; UI.side=d; return; }
 }
 function actionsHTML(){
   if(aiTurn()) return `<div class="prompt">COMPUTER'S TURN<span class="sub">${esc(UI.aiNote)} It follows its rule card: see “How the computer plays” below.</span></div>`;
@@ -669,9 +669,9 @@ function actionsHTML(){
     } else {
       fixNavSide();
       const o=navOption(s,UI.speed,UI.side), ee=effEngine(s);
-      p="NAVIGATION · SET COURSE"; sub=`Choose speed and turn, or tap a lit hex.${ee?` Engine +${ee} adds ${ee*R.ENG_DIST_BONUS} hexes and raises the DC.`:" Power the ENGINE in ENG to fly further."}`;
+      p="NAVIGATION · SET COURSE"; sub=`Choose speed and turn, or tap a lit hex.${ee?` Engine +${ee}: you can fly up to ${reach(s)} hexes.`:" Power the ENGINE in ENG to fly further."} DC = 8 + hexes + turn.`;
       const can=L.length>0;
-      rows.push(`<div class="btnrow"><span class="lab">SPEED</span>${Array.from({length:maxSpeed(s)},(_,i)=>i+1).map(v=>`<button data-ui="speed" data-v="${v}" id="ui-speed-${v}" class="${UI.speed===v?"sel":""}" ${can&&sides(s).some(d=>navOption(s,v,d))?"":"disabled"}>${v}</button>`).join("")}</div>`);
+      rows.push(`<div class="btnrow"><span class="lab">SPEED</span>${Array.from({length:reach(s)},(_,i)=>i+1).map(v=>`<button data-ui="speed" data-v="${v}" id="ui-speed-${v}" class="${UI.speed===v?"sel":""}" ${can&&sides(s).some(d=>navOption(s,v,d))?"":"disabled"}>${v}</button>`).join("")}</div>`);
       rows.push(`<div class="btnrow"><span class="lab">TURN</span>${sides(s).map(v=>`<button data-ui="side" data-v="${v}" id="ui-side-${v}" class="${UI.side===v?"sel":""}" ${can&&navOption(s,UI.speed,v)?"":"disabled"}>${v>0?"+":""}${v}</button>`).join("")}</div>`);
       const bm=o?`B:${o.speed}:${o.side>0?"+":""}${o.side}`:"B:none";
       rows.push(`<div class="btnrow">${btn(bm,o?(s.autoBoost?"Afterburn ▸":`Roll boost · DC ${o.dc}`):"No open course","nav",L)}${L.includes("PIVOT:L")?btn("PIVOT:L","Pivot left","",L)+btn("PIVOT:R","Pivot right","",L):""}${btn("END","Skip move","",L)}</div>`);
