@@ -10,10 +10,14 @@ const SAVE_KEY="tethys.v2";
 const P_COLORS=["#ffcf4a","#5fd0ff"];
 const ST_COLOR={NAV:"var(--nav)",ATK:"var(--atk)",ENG:"var(--eng)",ANY:"var(--any)"};
 // 16x16 crew portraits, one template per faction (lowercase = colour from the crew palette).
-// Nomads: wastelanders with cowboy hats, sunglasses, bandanas, leather jackets.
-// Scrappers: helmets, smoke, painted faces, piercings.  Drifters: bedouin wraps, face scarves and
+// Vesti: wastelanders with cowboy hats, sunglasses, bandanas, leather jackets.
+// Mirdun: helmets, smoke, painted faces, piercings.  Yol: bedouin wraps, face scarves and
 // mouth amplifiers that send a deep bass against the wind.
-const PORTRAITS={"HEART": ["....hhhhhhhh....","...hhhhhhhhhh...","...hhHHHHHHhh...","hhhhhhhhhhhhhhhh",".hhhhhhhhhhhhhh.","....ssssssss....","...sggggggggs...","...sgGgssgGgs...","....ssssnsss....","....sssssss.....",".....snnnns.....","....bbbbbbbb....","..uubbbbbbbbuu..",".uuuUUbbbbUUuuu.","uuuuuuUbbUuuuuuu","uuuuuuuUUuuuuuuu"],"MACHINE": [".....mmmmmm...k.","....mhhhhhhm.k..","...mhhhhhhhhm.k.","...mHhhhhhhHm..k","...mmmmmmmmmm.k.","...ssssssssss...","...sppppppppsk..","...speppppeps...","...sppppppppsi..","....ssssnssss...","....sspsspssk...",".....siaaaiswk..","......ssssss....","..uuuuuUUuuuuu..",".uuuummuummuuuu.","uuuuuuuuuuuuuuuu"],"WIND": ["....hhhhhhhh....","...hhhhhhhhhh...","..hhhHHHHHHhhh..","..hhHssssssHhh..","..hhseesseeshh..","..hhssssssssh...","..huuuuuuuuuuha.","..huuUmaamUuuh.a","..huuumGGmuuuh.a","..huuuuaauuuuh.a","...uuuuuuuuuu.a.","..huuuuuuuuuuh..",".hhuuuUUUUuuuhh.","hhhuuuuuuuuuuhhh","hhuuuuuuuuuuuuhh","huuuuuuuuuuuuuuh"]};
+// Portraits (16x16). Each faction keeps one original look (MACHINE goggles, HEART hat, WIND wrap); the others
+// were added for variety: crested helm, forge mask, mohawk raider; headband, headscarf, mouth cloth, braid;
+// hood, flight goggles, lens, plumed helm.
+const PORTRAITS={"MACHINE":[".....mmmmmm...k.","....mhhhhhhm.k..","...mhhhhhhhhm.k.","...mHhhhhhhHm..k","...mmmmmmmmmm.k.","...ssssssssss...","...sppppppppsk..","...speppppeps...","...sppppppppsi..","....ssssnssss...","....sspsspssk...",".....siaaaiswk..","......ssssss....","..uuuuuUUuuuuu..",".uuuummuummuuuu.","uuuuuuuuuuuuuuuu"],"HEART":["....hhhhhhhh....","...hhhhhhhhhh...","...hhHHHHHHhh...","hhhhhhhhhhhhhhhh",".hhhhhhhhhhhhhh.","....ssssssss....","...sggggggggs...","...sgGgssgGgs...","....ssssnsss....","....sssssss.....",".....snnnns.....","....bbbbbbbb....","..uubbbbbbbbuu..",".uuuUUbbbbUUuuu.","uuuuuuUbbUuuuuuu","uuuuuuuUUuuuuuuu"],"WIND":["....hhhhhhhh....","...hhhhhhhhhh...","..hhhHHHHHHhhh..","..hhHssssssHhh..","..hhseesseeshh..","..hhssssssssh...","..huuuuuuuuuuha.","..huuUmaamUuuh.a","..huuumGGmuuuh.a","..huuuuaauuuuh.a","...uuuuuuuuuu.a.","..huuuuuuuuuuh..",".hhuuuUUUUuuuhh.","hhhuuuuuuuuuuhhh","hhuuuuuuuuuuuuhh","huuuuuuuuuuuuuuh"],"CREST":[".......aa.......","......aaaa......",".....aaaaaa.....","....hhhaahhh....","...hhhhhhhhhh...","..hhhhhhhhhhhh..","..hhHeehheeHhh..","..hhHsshhssHhh..","..hhhsshhsshhh..","..hhhssnnsshhh..","...hhsssssshh...","...hhssggsshh...","....h.ssss.h....","..uuuuussuuuuu..",".uuumUuuuuUmuuu.","uuuuuuuuuuuuuuuu"],"FORGE":["....mmmmmmmm....","...mmGGGGGGmm...","...mmmmmmmmmm...","....ssssssss....","...ssssssssss...","...sseesseess...","...ssssnnssss...","...ssssssssss...","...shhhhhhhhs...","...hhhggggggh...","....hhhhhhhh....",".....hhhhhh.....","..UUUUUssUUUUU..",".UUUUaUUUUaUUUU.","UUUUUUUUUUUUUUUU","UUUUUUUUUUUUUUUU"],"MOHAWK":[".......hh.......","......hhhh......","......hhhh......","....sshhhhss....","...ssssHHssss...","...ssssssssss...","...aaeeaaeeaa...","...aaaaaaaaaa...","...ssssnnssss...","...ssssisssss...","....ssggggss....",".....ssssss.....","...k..ssss..k...","..uuuuuuuuuuuu..",".umuuuuuuuuuumu.","uuuuuuuuuuuuuuuu"],"BAND":["....hhhhhhhh....","...hhhhhhhhhh...","..hhaaaaaaaaahh.","..hhssssssssshh.","..hhseesseesshh.","..hhssssnsssshh.","..hhsssnnssssh..","..hhshhhhhhshh..","..hhhhggggghhh..","..hhhhhhhhhhhh..","...hh.hhhhh.hh..","...h..hhhh..h...","..uuuuuaauuuuu..",".uuuUUuaauUUuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"SCARF":[".....hhhhhh.....","...hhhhhhhhhh...","..hhHHHHHHHHhh..","..hhHssssssHhh..","..hhsseesseshh..","..hhsssssssshhh.",".ahhssssnsssshha",".ahhssssssssshha","..hhhsssggsshhh.","..hhhhssssshhh..","...hhhhhhhhhh...","....hhhhhhhh....","..uuuuuuuuuuuu..",".uuuuaauuaauuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"MASK":["....hhhhhhhh....","...hhhhhhhhhh...","..hhmGGmmGGmhh..","..hhmmmmmmmmhh..","..hhsssssssshhh.","..hhseesseessh..","..hhsssnnsssh...","..haaaaaaaaaah..","..aaaaaaaaaaaa..","...aaaaaaaaaa...","....aaaaaaaa....",".....ssssss.....","..uuuuuuuuuuuu..",".uuUUuuuuuuUUuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"BRAID":["....hhhhhhh.a...","...hhhhhhhhhha..","..hhhHHHHHHhha..","..hhHssssssHhh..","..hhsseesseshh..","..hhsssssssshh..","..hhssssnssshh..","..hhsssssssshh..","..hhhsseeesshhh.","..hh.ssssss.ha..","..hh..ssss..hh..","..a...........a.","..uuuuuuuuuuuu..",".uuuuuwwwwuuuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"],"HOOD":["....uuuuuuuu....","...uuuuuuuuuu...","..uuuhhhhhhuuu..","..uuhhssssshhu..","..uuhsseessehu..","..uuhsssssssuu..","..uuhssssnssuu..","..uuhssmaamsuu..","..uuhsssssssuu..","..uuhh.sss.huu..","..uuuh.....huu..","..uuuhh...hhuu..","..uuuuhhuuuuuu..",".uuUUuuhhuUUuuu.","uuuuuuuuhuuuuuuu","uuuuuuuuuuuuuuuu"],"FLIGHT":["....hhhhhhhh....","...hhhhhhhhhh...","..hhhhhhhhhhhh..","..hmmmmmmmmmmh..","..hmGGGmmGGGmh..","..hmGGGmmGGGmh..","..hhmmmssmmmhh..","..hhsssnnssshh..","...hsssssssh....","....sseeess.....",".....ssssss.....","..aaaaaaaaaaa...","..aaaaaaaaaaaaaa",".uuuuuuuuuu.aaa.","uuuuuuuuuuuuu.aa","uuuuuuuuuuuuuuu."],"LENS":[".....ssssss.....","....ssaassss....","...ssaassasss...","...ssssssasss...","...ssssssssss...","..mmmmsseesss...","..mGGGmssssss...","..mGiGmssssss...","..mGGGmsnssss...","..mmmmssssss....","....sseeesss....",".....ssssss.....","...uuuussuuuu...","..uuuuuuuuuuuu..",".uuUUuuuuuuUUuu.","uuuuuuuuuuuuuuuu"],"PLUME":["......aaaa......",".....aaaaaa.....","....aaaaaaaa....","....hhhhhhhh....","...hhhhhhhhhhh..","..hhhssssssshhh.","..hhsseesseeshhh","..hhssssssssshh.","..hhsssnnsssshh.","...hsssssssssh..","....ssseeessh...",".....ssssss.HH..","..uuuuuuuuuuHH..",".uuuummuummuuuu.","uuuuuuuuuuuuuuuu","uuuuuuuuuuuuuuuu"]};
+const FACE={"IRONCAPT":"CREST","FORGE":"FORGE","HARPOON":"MOHAWK","MECHANIC":"MACHINE","TECH":"MACHINE","QM":"MOHAWK","CAPTAIN":"BAND","ELDER":"SCARF","GUNNER":"MASK","BULWARK":"HEART","ECO":"BRAID","MEDIC":"MASK","WINDCAPT":"HOOD","STORMCAPT":"PLUME","ACE":"FLIGHT","DRIFTER":"WIND","SPOTTER":"LENS","JAMMER":"WIND"};
 const HP_LOW=0.4;
 const reduceMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sleep=ms=>new Promise(r=>setTimeout(r,reduceMotion()?Math.min(ms,60):ms));
@@ -162,10 +166,13 @@ async function importCode(text){
 const W=384,H=264,HS=11,SQ3=Math.sqrt(3);
 const hexPx=(q,r)=>[HS*1.5*q, HS*(SQ3/2*q+SQ3*r)];
 let cv,ctx,img,qBuf,rBuf,cam={x:0,y:0},hover=null,dust=[],parts=[],floats=[],shake=0,shots=[],disp={},terrainKey="";
+// Old letters, bleached on wrecks of the old world (3x5): Σ Λ Π Δ Ξ Φ
+const GLYPHS=[["###","#..",".#.","#..","###"],[".#.","#.#","#.#","#.#","#.#"],["###","#.#","#.#","#.#","#.#"],
+  [".#.",".#.","#.#","#.#","###"],["###","...","###","...","###"],[".#.","###","#.#","###",".#."]];
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
 function hash2(x,y){ let h=(x*374761393+y*668265263)|0; h=(h^(h>>>13))*1274126177|0; return ((h^(h>>>16))>>>0)/4294967295; }
 const PAL={sandA:[196,170,118],sandB:[180,154,104],
-  o1:[[62,68,84],[92,100,118],[40,44,56]],o2:[[132,76,44],[170,106,64],[92,50,30]],o3:[[26,24,34],[52,48,72],[12,10,16]],fog:[13,11,20]};
+  o1:[[62,68,84],[92,100,118],[40,44,56]],o2:[[132,76,44],[170,106,64],[92,50,30]],o3:[[26,24,34],[52,48,72],[12,10,16]],fog:[20,13,8]};
 function initCanvas(el){
   cv=el; ctx=cv.getContext("2d"); ctx.imageSmoothingEnabled=false; terrainKey="";
   img=ctx.createImageData(W,H); qBuf=new Int32Array(W*H); rBuf=new Int32Array(W*H);
@@ -246,7 +253,9 @@ function drawTerrain(cs){
         const rip=Math.sin(wx*0.35+wy*0.9+((q*7+r*13)%5))*0.5+0.5;
         if(rip>0.82&&b<0.5) c=[c[0]+12,c[1]+10,c[2]+8];
         else if(n>0.93) c=[c[0]-22,c[1]-22,c[2]-20];
-        if(t===4){ const [hx,hy]=hexPx(q,r), dd=Math.hypot(wx-hx,wy-hy);
+        if(t===4){ const [hx,hy]=hexPx(q,r), dd=Math.hypot(wx-hx,wy-hy), gl=GLYPHS[((q*7+r*13)%GLYPHS.length+GLYPHS.length)%GLYPHS.length],
+            gx=Math.floor(wx-hx)+9, gy=Math.floor(wy-hy)+2;            // an old letter, bleached into the hull plate
+          if(gx>=0&&gx<3&&gy>=0&&gy<5&&gl[gy][gx]==="#") c=[c[0]*.45+236*.55,c[1]*.45+224*.55,c[2]*.45+196*.55];
           if(!looted.has(q+","+r)){ if(dd<6&&n>0.45) c=n>0.8?[200,120,60]:n>0.62?[120,110,104]:[70,58,52]; }
           else if(dd<6&&n>0.88) c=[96,84,70]; }
         if(t===2){ const rb=hash2(wx>>2,wy>>2), rs=hash2(wx>>1,wy>>1), p=((q*5+r*3)&3)<2?PAL.o1:PAL.o2;   // scree: grey or brown rubble over the whole hex
@@ -267,12 +276,12 @@ function drawTerrain(cs){
     } }
   ctx.putImageData(img,0,0);
 }
-// Ships, seen from above with the bow up. Skiff: regatta catamaran. Hauler and Dreadnought: Chinese junks
-// with battened sails. Construct: an old-world manta ray. They hover over the dune sea (shadow + glow).
+// Ships, seen from above with the bow up. Lembo: regatta catamaran. Hulk and Trem: Chinese junks
+// with battened sails. Toma: an old-world manta ray. They hover over the dune sea (shadow + glow).
 // A = player colour, S = sail in the faction's colours, F = faction stripe.
-const SHIP_ART={"SKIFF": ["..o.....o..", ".oAo...oAo.", ".oAo...oAo.", ".oAo.S.oAo.", ".oAooSooAo.", ".oAotStoAo.", ".oAotmtoAo.", ".oAotStoAo.", ".oAooSooAo.", ".oAo.F.oAo.", ".osAo.oAso.", ".oso...oso.", "..g.....g.."], "HAULER": [".K......oooo......K.", ".K.....oAAAAo.....K.", ".K....oAwwwwAo....K.", ".K...oAwwwwwwAo...K.", ".K..oAwSSSSSSwAo..K.", ".K..oAwrrrrrrwAo..K.", ".K.oAwwSSSSSSwwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwrrrrrrrrwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwwxxmmxxwwAo.K.", ".K.oAwwxxwwxxwwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwrrrrrrrrwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAddddddddddAo.K.", ".K.oAdFFFFFFFFdAo.K.", ".K.oAAAAAAAAAAAAo.K.", ".K..oooooooooooo..K.", ".....g..g..g..g....."], "DREAD": ["........oo........", ".......oAAo.......", ".......omdo.......", "......oAmmAo......", ".....oAwwwwAo.....", "....oAwSSSSwAo....", "...moAwrrrrwAom...", "....oAwSSSSwAo....", "....oAwwmmwwAo....", "...moAwSSSSwAom...", "....oAwrrrrwAo....", "....oAwwxxwwAo....", "...moAwwxxwwAom...", "....oAddddddAo....", "....oAdFFFFdAo....", "....oAAAAAAAAo....", ".....oooooooo.....", "........K.........", "......g...g......."], "RELIC": ["...oo...oo...", "...oAo.oAo...", "....oAoAo....", "..ooAGGGAoo..", ".oAAGFFFGAAo.", "oAAsAGGGAsAAo", "oAssAAAAAssAo", ".oo.oAAAo.oo.", ".....oAo.....", "......o......", "......o......", "......g......"]};
+const SHIP_ART={"SKIFF": ["..o.....o..", ".oAo...oAo.", ".oEo...oEo.", ".oAo.S.oAo.", ".oAooSooAo.", ".oAotStoAo.", ".oAotmtoAo.", ".oAotStoAo.", ".oAooSooAo.", ".oAo.F.oAo.", ".osAo.oAso.", ".oso...oso.", "..g.....g.."], "HAULER": [".K......oooo......K.", ".K.....oAAAAo.....K.", ".K....oEwwwwEo....K.", ".K...oAwwwwwwAo...K.", ".K..oAwSSSSSSwAo..K.", ".K..oAwrrrrrrwAo..K.", ".K.oAwwSSSSSSwwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwrrrrrrrrwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwwxxmmxxwwAo.K.", ".K.oAwwxxwwxxwwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwrrrrrrrrwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAddddddddddAo.K.", ".K.oAdFFFFFFFFdAo.K.", ".K.oAAAAAAAAAAAAo.K.", ".K..oooooooooooo..K.", ".....g..g..g..g....."], "DREAD": ["........oo........", ".......oAAo.......", ".......omdo.......", "......oEmmEo......", ".....oAwwwwAo.....", "....oAwSSSSwAo....", "...moAwrrrrwAom...", "....oAwSSSSwAo....", "....oAwwmmwwAo....", "...moAwSSSSwAom...", "....oAwrrrrwAo....", "....oAwwxxwwAo....", "...moAwwxxwwAom...", "....oAddddddAo....", "....oAdFFFFdAo....", "....oAAAAAAAAo....", ".....oooooooo.....", "........K.........", "......g...g......."], "RELIC": ["...oo...oo...", "...oAo.oAo...", "....oAoAo....", "..ooAGGGAoo..", ".oAAGFFFGAAo.", "oAAsAGGGAsAAo", "oAssAAAAAssAo", ".oo.oAAAo.oo.", ".....oAo.....", "......o......", "......o......", "......g......"]};
 // Side views for the ship choice (bow to the right).
-const SHIP_SIDE={"SKIFF": ["..........o...........", "..........oSo.........", "..........oSSo........", "..........oSrSo.......", "..........oSSSSo......", "..........oSSrSSo.....", "..........oSSSSSSo....", "..........oSSSrSSSo...", "..........ommmmmmmmo..", "....ooooooooooooooooo.", "..ooAAAAAAAAAAAAAAAAoo", "...oAAFFFFAAAAAAAAoo..", "....ossssssssssssoo...", ".....oooooooooooo.....", "......m.......m...K...", "....KKKKKKKKKKKKKKK...", "......g.......g.......", ".....kkkkkkkkkkkkk....", "..y........y.......y.."], "HAULER": ["..................zz.............", "........oo.......zz..oo..........", "........oSoo....zz...oSoo........", ".......oSSSSoo...zz.oSSSSoo......", ".......orrrrrro..xx.orrrrrro..oo.", ".......oSSSSSSo..xx.oSSSSSSo.oSo.", "......oSSSSSSSo..xxoSSSSSSSooSSo.", "......orrrrrrro..xxorrrrrrroorro.", "......oSSSSSSSo..xxoSSSSSSSooSSo.", ".....oSSSSSSSSo..xoSSSSSSSSooSSo.", ".....orrrrrrrro..xorrrrrrrroorro.", ".....ooooooooom..xooooooooomoooo.", "..oooo.......m...x.........m..m..", "..oddo.......m...x.........m..m..", "..oddddooooooooooooooooooooooooo.", "..oddddwwwwwwwwwwwwwwwwwwwwwwwwo.", "..oAAAAAAAAAAAAAAAAAAAAAAAAAAAo..", "..oAAFFFFFFFFFFFFFFFFFFFFFAAAo...", "...osssssssssssssssssssssssso....", "....oooooooooooooooooooooooo.....", "......m.........m.........m.K....", "...dKKKKKKKKKKKKKKKKKKKKKKKKK....", "....KKKKKKKKKKKKKKKKKKKKKKKKK.K..", "......g.....g.....g.....g........", ".....kkkkkkkkkkkkkkkkkkkkkkkk....", "..y.........y.........y.......y.."], "DREAD": ["...................zz..........", "..........oo......zz..oo.......", "..........oSoo...zz...oSoo.....", ".........oSSSSoo..zz.oSSSSoo...", ".........orrrrrro.xx.orrrrrro..", ".........oSSSSSSo.xx.oSSSSSSo..", "........oSSSSSSSo.xxoSSSSSSSo..", "........orrrrrrro.xxorrrrrrro..", "........oSSSSSSSo.xxoSSSSSSSo..", "........oooooooom.xxoooooooom..", "...ooo..........m.xx........m..", "...odo..........m.xx........m..", "...oddoooooooooooooooooooooo...", "...oddwwwwwwwwwwwwwwwwwwwwwwmmm", "...oAAAAAAAAAAAAAAAAAAAAAAAAoo.", "...oAmAAAmAAAmAAAmAAAmAAAAAAAoo", "...oAAFFFFFFFFFFFFFFFFFFFAAoo..", "....ossssssssssssssssssssoo....", ".....oooooooooooooooooooooo....", ".......m.........m.......m.K...", ".....KKKKKKKKKKKKKKKKKKKKKKK...", ".......g......g......g.........", "......kkkkkkkkkkkkkkkkkkkkk....", "..y.........y........y.......y."], "RELIC": ["......oooooo..........", "....ooAAAAAAoo........", "..ooAAAGGGAAAAoo....oo", ".oAAAsAGFGAAsAAAoooAAo", "oAAAAssAGAAssAAAAAAAAo", ".ooAAAAAAAAAAAAAAAoo.o", "...oooAAAAAAAAAooo....", "o.....ooooooooo.......", ".oGo......m...........", "..oGGo..KKKKKK.K......", "..........g...........", "......kkkkkkkkkk......", "..y........y.......y.."]};
+const SHIP_SIDE={"SKIFF": ["..........o...........", "..........oSo.........", "..........oSSo........", "..........oSrSo.......", "..........oSSSSo......", "..........oSSrSSo.....", "..........oSSSSSSo....", "..........oSSSrSSSo...", "..........ommmmmmmmo..", "....ooooooooooooooooo.", "..ooAAAAAAAAAAAAAEoAoo", "...oAAFFFFAAAAAAAAoo..", "....ossssssssssssoo...", ".....oooooooooooo.....", "......m.......m...K...", "....KKKKKKKKKKKKKKK...", "......g.......g.......", ".....kkkkkkkkkkkkk....", "..y........y.......y.."], "HAULER": ["..................zz.............", "........oo.......zz..oo..........", "........oSoo....zz...oSoo........", ".......oSSSSoo...zz.oSSSSoo......", ".......orrrrrro..xx.orrrrrro..oo.", ".......oSSSSSSo..xx.oSSSSSSo.oSo.", "......oSSSSSSSo..xxoSSSSSSSooSSo.", "......orrrrrrro..xxorrrrrrroorro.", "......oSSSSSSSo..xxoSSSSSSSooSSo.", ".....oSSSSSSSSo..xoSSSSSSSSooSSo.", ".....orrrrrrrro..xorrrrrrrroorro.", ".....ooooooooom..xooooooooomoooo.", "..oooo.......m...x.........m..m..", "..oddo.......m...x.........m..m..", "..oddddooooooooooooooooooooooooo.", "..oddddwwwwwwwwwwwwwwwwwwwwwwwwo.", "..oAAAAAAAAAAAAAAAAAAAAAAAEoAAo..", "..oAAFFFFFFFFFFFFFFFFFFFFFAAAo...", "...osssssssssssssssssssssssso....", "....oooooooooooooooooooooooo.....", "......m.........m.........m.K....", "...dKKKKKKKKKKKKKKKKKKKKKKKKK....", "....KKKKKKKKKKKKKKKKKKKKKKKKK.K..", "......g.....g.....g.....g........", ".....kkkkkkkkkkkkkkkkkkkkkkkk....", "..y.........y.........y.......y.."], "DREAD": ["...................zz..........", "..........oo......zz..oo.......", "..........oSoo...zz...oSoo.....", ".........oSSSSoo..zz.oSSSSoo...", ".........orrrrrro.xx.orrrrrro..", ".........oSSSSSSo.xx.oSSSSSSo..", "........oSSSSSSSo.xxoSSSSSSSo..", "........orrrrrrro.xxorrrrrrro..", "........oSSSSSSSo.xxoSSSSSSSo..", "........oooooooom.xxoooooooom..", "...ooo..........m.xx........m..", "...odo..........m.xx........m..", "...oddoooooooooooooooooooooo...", "...oddwwwwwwwwwwwwwwwwwwwwwwmmm", "...oAAAAAAAAAAAAAAAAAAAAEoAAoo.", "...oAmAAAmAAAmAAAmAAAmAAAAAAAoo", "...oAAFFFFFFFFFFFFFFFFFFFAAoo..", "....ossssssssssssssssssssoo....", ".....oooooooooooooooooooooo....", ".......m.........m.......m.K...", ".....KKKKKKKKKKKKKKKKKKKKKKK...", ".......g......g......g.........", "......kkkkkkkkkkkkkkkkkkkkk....", "..y.........y........y.......y."], "RELIC": ["......oooooo..........", "....ooAAAAAAoo........", "..ooAAAGGGAAAAoo....oo", ".oAAAsAGFGAAsAAAoooAAo", "oAAAAssAGAAssAAAAAAAAo", ".ooAAAAAAAAAAAAAAAoo.o", "...oooAAAAAAAAAooo....", "o.....ooooooooo.......", ".oGo......m...........", "..oGGo..KKKKKK.K......", "..........g...........", "......kkkkkkkkkk......", "..y........y.......y.."]};
 const STACKS={HAULER:[[7,10],[12,10]],DREAD:[[8,11]]};   // smokestack pixels (x,y) in the map sprites
 const SAILS={MACHINE:["#9a4a24"],HEART:["#d8402c","#2f9fb0","#e8b830"],WIND:["#ecdcb4"]};
 const shipSprites={};
@@ -281,7 +290,7 @@ function artColors(color,fac,frame){
   const fc=(FACTIONS[fac]||{color:"#c0a070"}).color;
   return {o:"#120e18",A:color,s:shade(color,-0.45),c:"#7fe8ff",m:"#8a909c",d:"#5a3a24",w:"#a8865a",t:"#3a3028",
     F:fc,g:frame?"#ffd890":"#c08a40",G:frame?"#e0ffff":"#a0f0ff",k:"rgba(40,22,10,.35)",y:"#e8d0a0",
-    K:"#5a5a66",x:"#2a2622",z:"rgba(96,90,96,.8)"};
+    K:"#5a5a66",x:"#2a2622",z:"rgba(96,90,96,.8)",E:"#efe4c8"};   // E: the eye painted on the bow
 }
 function sailColor(fac,y){ const c=SAILS[fac]||["#d8c8a0"]; return c[Math.floor(y/2)%c.length]; }
 function paintArt(x,art,map,fac,ox=0,oy=0,scale=1){
@@ -330,7 +339,7 @@ const fx={
   text(pid,t,c){ const p=shipPos(G.ships[pid-1]), [x,y]=hexPx(p.q,p.r); floats.push({x,y:y-10,t,c,l:70}); },
 };
 function drawX(x,y,c){ ctx.fillStyle=c; for(let k=-4;k<=4;k++){ ctx.fillRect(x+k,y+k,1,1); ctx.fillRect(x+k,y-k,1,1);} }
-// Relic Race: the relic (a glowing old-world shard) and, once it is taken, one gate per team.
+// Gilt Fleece: the relic (a glowing old-world shard) and, once it is taken, one gate per team.
 function drawRelicRace(now){
   if(!G.relic) return;
   const pulse=(Math.sin(now/200)+1)/2;
@@ -463,7 +472,7 @@ function paintFaces(){
     const [skin,head,cloth,acc]=d.pal;
     const m={s:skin,n:shade(skin,-0.18),e:"#101018",h:head,H:shade(head,-0.35),u:cloth,U:shade(cloth,-0.35),a:acc,b:acc,p:acc,
       g:"#0c0c12",G:"#e8f4ff",m:"#9aa0a8",i:"#f0f0f8",k:"#8a8a90",w:"#f8e8c8"};
-    PORTRAITS[d.f].forEach((row,yy)=>[...row].forEach((ch,xx)=>{ if(m[ch]){ x.fillStyle=m[ch]; x.fillRect(xx,yy,1,1);} }));
+    PORTRAITS[FACE[d.key]||d.f].forEach((row,yy)=>[...row].forEach((ch,xx)=>{ if(m[ch]){ x.fillStyle=m[ch]; x.fillRect(xx,yy,1,1);} }));
   });
 }
 function header(){
@@ -478,12 +487,12 @@ function header(){
   const seatChip=G&&MODE.mode==="online"&&MODE.seat!==null?`<span class="turnchip" style="color:${P_COLORS[MODE.seat]}">YOU ARE P${MODE.seat+1}</span>`:"";
   return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}</div>`;
 }
-const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew, Hauler 4). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
-  ["var(--any)","2 · Plan the turn","Choose the order of NAV, ATK and ENG. Player 1 picks the map and mode (Duel or Relic Race); Player 2 picks the weather."],
+const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew; Hulk 4, Toma 2). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
+  ["var(--any)","2 · Plan the turn","Choose the order of NAV, ATK and ENG. Player 1 picks the map and mode (Duel or Gilt Fleece); Player 2 picks the weather."],
   ["var(--nav)","NAV","Pick speed and turn. Roll BOOST to reach the hex, then DRIFT to hold your heading."],
-  ["var(--atk)","ATK","Target a ship in your front arc. Lock on to cripple a system or stun crew, then fire."],
+  ["var(--atk)","ATK","Target a ship in your firing arc (lit red; it differs per ship). Lock on to cripple a system or stun crew, then fire."],
   ["var(--eng)","ENG","Spend energy on ENGINE, BOOST, DRIFT, WEAPONS. Repair with spare parts (d4 hull each)."],
-  ["#c9a0ff","Online","Each turn becomes a short move code. Send it to your friend; their game replays your moves."]];
+  ["#6fbfa4","Online","Each turn becomes a short move code. Send it to your friend; their game replays your moves."]];
 function render(){
   if(UI.screen==="title"||!G) return renderTitle();
   if(G.st==="draft") return renderDraft();
@@ -526,7 +535,7 @@ function inFrontArc(s,t){ const d=hexDist(t.q-s.q,t.r-s.r); return d>=1&&d<=3&&i
 function paintMaps(){
   document.querySelectorAll("canvas[data-map]").forEach(c=>{
     const x=c.getContext("2d"), R0=17, map=c.dataset.map, keep=[G.seed,G.cfg?G.cfg.map:"WASTE"];
-    setTerrain(G.seed,map); x.fillStyle="#0d0b14"; x.fillRect(0,0,c.width,c.height);
+    setTerrain(G.seed,map); x.fillStyle="#140d08"; x.fillRect(0,0,c.width,c.height);
     for(let q=-R0;q<=R0;q++) for(let r=-R0;r<=R0;r++){ if(hexDist(q,r)>R0) continue;
       const px=Math.round(c.width/2+q*1.5*1.6), py=Math.round(c.height/2+(q/2+r)*1.75*1.6), t=terrain(q,r);
       x.fillStyle=t===0?((q+r)&1?"#c4a470":"#b89660"):t===4?"#7a5a40":t===2?"#8a7060":t===5?"#e0c48a":t===1?"#4a5060":"#8a4a2a"; x.fillRect(px-1,py-1,3,3); }
@@ -539,13 +548,13 @@ function setupBody(pi){
   return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 1: CHOOSE THE BATTLEFIELD<span class="sub">Pick a map and a game mode. Then choose your ship. Player 2 will pick the weather.</span></div>
     <div class="classes facs">${Object.entries(MAPS).map(([k,mp])=>`<button class="cls ${m===k?"picked":""}" data-ui="selmap" data-v="${k}" id="sel-map-${k}" aria-pressed="${m===k}">
       <canvas class="mapimg" width="110" height="110" data-map="${k}" aria-hidden="true"></canvas><span class="nm">${mp.name.toUpperCase()}</span><span>${esc(mp.text)}</span></button>`).join("")}</div>
-    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Relic Race","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine. Or sink the other ship."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
-    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${md==="RELIC"?"Relic Race":"Duel"} ▸</button></div>`;
+    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine. Or sink the other ship."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
+    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${md==="RELIC"?"Gilt Fleece":"Duel"} ▸</button></div>`;
 }
 function weatherBody(pi){
   const st=UI.pickStorm||"CALM";
-  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${G.cfg.mode==="RELIC"?"Relic Race":"Duel"}. You decide whether a storm rises. Then choose your ship.</span></div>
-    <div class="classes">${[["CALM","Calm","No wind."],["STORM","Storm","The wind turns every two rounds. Into the wind DC +2, with the wind DC −1 and drag; shots without a lock −2. Haulers ignore drag but turn worse."]].map(([k,n,t])=>`<button class="cls ${st===k?"picked":""}" data-ui="selstorm" data-v="${k}" id="sel-storm-${k}" aria-pressed="${st===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
+  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${G.cfg.mode==="RELIC"?"Gilt Fleece":"Duel"}. You decide whether a storm rises. Then choose your ship.</span></div>
+    <div class="classes">${[["CALM","Calm","No wind."],["STORM","Storm · Sidon's Breath","The wind turns every two rounds. Into the wind DC +2, with the wind DC −1 and drag; shots without a lock −2. Hulks ignore drag but turn worse."]].map(([k,n,t])=>`<button class="cls ${st===k?"picked":""}" data-ui="selstorm" data-v="${k}" id="sel-storm-${k}" aria-pressed="${st===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
     <div class="btnrow"><button class="go" data-m="WX:${st}" id="m-confirm-weather">Confirm: ${st==="STORM"?"storm":"calm"} ▸</button></div>`;
 }
 const facChip=f=>f?`<span class="fchip" style="--fc:${FACTIONS[f].color}">${FACTIONS[f].name.toUpperCase()}</span>`:"";
@@ -562,7 +571,7 @@ function renderDraft(){
     <div class="classes">${Object.entries(CLASSES).map(([k,c])=>`<button class="cls ${cl===k?"picked":""} ${fa&&!shipAllowed(k,fa)?"taken":""}" data-ui="selcls" data-v="${k}" id="sel-${k}" aria-pressed="${cl===k}" ${fa&&!shipAllowed(k,fa)?"disabled":""}>
       ${sideCanvas(k,s.pid,fa)}<span class="clshead">${shipCanvas(k,s.pid,fa,"big")}<span class="nm">${c.name.toUpperCase()}<em>${c.role.toUpperCase()} · ${c.size.toUpperCase()}</em></span></span>
       <span class="row"><span>HULL ${c.hull}</span><span>ENERGY ${c.energy}</span><span>PARTS ${c.parts}</span></span><span>${esc(c.text)}</span><span class="dim">${esc(c.lore)}</span></button>`).join("")}</div>
-    <div class="prompt">FACTION<span class="sub">Each crew member of your faction adds +${KINDRED_HULL} hull. Scrappers won't sail the Construct; Drifters won't sail the Dreadnought.</span></div>
+    <div class="prompt">FACTION<span class="sub">Each crew member of your faction adds +${KINDRED_HULL} hull. Mirdun won't sail the Toma; Yol won't sail the Trem.</span></div>
     <div class="classes facs">${Object.entries(FACTIONS).map(([k,f])=>`<button class="cls fac ${fa===k?"picked":""} ${cl&&!shipAllowed(cl,k)?"taken":""}" style="--fc:${f.color}" data-ui="selfac" data-v="${k}" id="sel-${k}" aria-pressed="${fa===k}" ${cl&&!shipAllowed(cl,k)?"disabled":""}>
       <span class="nm" style="color:${f.color}">${f.name.toUpperCase()}<em>${esc(f.long.toUpperCase())}</em></span><span>${esc(f.perk)}</span><span class="dim">“${esc(f.creed)}”</span>
       <span class="dim">Crew: ${CREW.filter(c=>c.f===k).map(c=>c.name).join(", ")}</span></button>`).join("")}</div>
@@ -579,13 +588,14 @@ function renderDraft(){
     <div class="btnrow">${pk.length===slots?`<button class="go" data-m="CREW:${pk.join(",")}" id="m-confirm-crew">Sail with ${pk.map(k=>CREW_BY[k].name).join(", ")} ▸</button>`:`<button class="go" disabled>Choose ${slots-pk.length} more</button>`}<button data-ui="randpick" id="btn-rand">Fill randomly</button>${pk.length?`<button data-ui="clearcrew" id="btn-clear">Clear</button>`:""}${undo}</div>`;
   }
   app.innerHTML=header()+`<section class="full" style="border-color:${P_COLORS[pi]}">${storyHTML()}${body}
-    ${G.cfg?`<div class="picks"><div class="dim">${MAPS[G.cfg.map].name} · ${G.cfg.mode==="RELIC"?"Relic Race":"Duel"}${G.cfg.storm===null?"":G.cfg.storm?" · storm":" · calm"}</div></div>`:""}
+    ${G.cfg?`<div class="picks"><div class="dim">${MAPS[G.cfg.map].name} · ${G.cfg.mode==="RELIC"?"Gilt Fleece":"Duel"}${G.cfg.storm===null?"":G.cfg.storm?" · storm":" · calm"}</div></div>`:""}
     <div class="picks">${G.ships.map(sh=>`<div style="color:${P_COLORS[sh.pid-1]}">P${sh.pid}: ${sh.cls?CLASSES[sh.cls].name:"—"} ${facChip(sh.fac)} · ${sh.crew.map(c=>CREW_BY[c.key].name).join(", ")||"no crew yet"}</div>`).join("")}</div></section>`;
   paintFaces(); paintShips(); paintMaps();
 }
 function storyHTML(){
-  const st=G.story.slice(0,3);
-  return `<div class="story" id="story" aria-live="polite"><h4>THE CHRONICLE</h4>${st.map((t,i)=>`<p class="${i?"old":""}">${esc(t)}</p>`).join("")}</div>`;
+  // the whole chronicle (newest first); older lines scroll. Only the newest line is announced to screen readers.
+  const [now,...old]=G.story;
+  return `<div class="story" id="story"><h4>THE CHRONICLE</h4><p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
 }
 function paintStory(){ const el=document.getElementById("story"); if(el) el.outerHTML=storyHTML(); }
 function shipCard(s){
@@ -612,7 +622,7 @@ function shipCard(s){
     <h3><span class="shiphead">${shipCanvas(s.cls,s.pid,s.fac)}P${s.pid} · ${c?c.name.toUpperCase():""}${MODE.mode!=="local"&&MODE.seat===s.pid-1?" (YOU)":""}${MODE.mode==="ai"&&s.pid-1===AI_SEAT?" (COMPUTER)":""}</span><span>${s.hp}/${s.maxHp}</span></h3>
     <div class="flags">${facChip(s.fac)}<span class="flag" style="background:transparent;color:var(--dim)">${s.fac?esc(FACTIONS[s.fac].perk):""}${kindred(s)?` · KINDRED ${kindred(s)}`:""}</span></div>
     <div class="bar"><i class="${pct<HP_LOW?"lo":""}" style="width:${pct*100}%"></i></div>
-    <div class="stats"><div class="stat"><span>ENERGY</span>${used}/${cap}</div><div class="stat"><span>AMMO</span>${s.ammo}</div><div class="stat"><span>PARTS</span>${s.parts}</div><div class="stat"><span>HEAD</span>${DIR_NAMES[s.o]}</div>
+    <div class="stats"><div class="stat"><span>ENERGY</span>${used}/${cap}</div><div class="stat"><span>AC</span>${R.BASE_AC+(c.ac||0)}</div><div class="stat"><span>PARTS</span>${s.parts}</div><div class="stat"><span>HEAD</span>${DIR_NAMES[s.o]}</div>
     ${SYS.map(sysCell).join("")}</div>
     ${flags.length?`<div class="flags">${flags.map(f=>`<span class="flag ${f[1]}">${f[0]}</span>`).join("")}</div>`:""}
     <div class="crew">${crew}</div></section>`;
@@ -669,12 +679,12 @@ function actionsHTML(){
       break; }
     case "done": p="PHASE COMPLETE"; rows.push(`<div class="btnrow">${end()}</div>`); break;
     case "atk_acquire": { const t=other(G,s), ai=arcInfo(s,t);
-      p="COMBAT · ACQUIRE TARGET"; sub=ai?`P${t.pid} is in your firing arc at range ${ai.range}.`:rockBlocks(s,t)?`Rock blocks your shot at P${t.pid}. You can still reload.`:`No ship in your firing arc (lit red, range 1–3). You can still reload.`;
-      rows.push(`<div class="btnrow">${btn("TGT",`Target P${t.pid}`,"atk",L)}${btn("RLD","Reload","",L)}${end()}</div>`); break; }
+      p="COMBAT · ACQUIRE TARGET"; sub=ai?`P${t.pid} is in your firing arc at range ${ai.range}.`:rockBlocks(s,t)?`Rock blocks your shot at P${t.pid}.`:`No ship in your firing arc (lit red, range 1–3). You can still reload.`;
+      rows.push(`<div class="btnrow">${btn("TGT",`Target P${t.pid}`,"atk",L)}${end()}</div>`); break; }
     case "atk_menu": { const t=tgt(G), ai=arcInfo(s,t);
       p=`COMBAT · P${t.pid} AT RANGE ${ai?ai.range:"—"}`;
-      sub=`Lock on (needs a stable drift): +${R.LOCK_BONUS} to hit and a critical. Fire: d20 vs AC ${ai?R.BASE_AC+R.AC_DIST[ai.range-1]:"—"}.`;
-      rows.push(`<div class="btnrow">${btn("LOCK",s.f.drift?"Lock on":"Lock on (no drift)","",L)}${btn("RLD","Reload","",L)}${btn("FIRE",`Fire · ammo ${s.ammo}`,"atk",L)}${end()}</div>`); break; }
+      sub=`Lock on (needs a stable drift, no roll): +${R.LOCK_BONUS} to hit and a critical. Fire: d20 vs AC ${ai?R.BASE_AC+R.AC_DIST[ai.range-1]:"—"}.`;
+      rows.push(`<div class="btnrow">${btn("LOCK",s.f.drift?"Lock on":"Lock on (no drift)","",L)}${btn("FIRE","Fire","atk",L)}${end()}</div>`); break; }
     case "atk_debuff": p="COMBAT · PICK A SYSTEM TO CRIPPLE"; sub="Applied if your next shot hits. CREW stuns a random enemy crew member.";
       rows.push(`<div class="btnrow">${DEBUFFS.map(([k,l])=>btn("AIM:"+k,l,"atk",L)).join("")}</div>`); break;
     case "atk_dmg": p="COMBAT · HIT!"; rows.push(`<div class="btnrow">${btn("DMG","Roll damage · d6","atk",L)}</div>`); break;
@@ -717,29 +727,29 @@ function renderGame(){
       <details class="help" id="record-box"><summary>Game record</summary><div class="record" id="record"></div></details>
       <details class="help"><summary>How the computer plays</summary><ul>
       <li>As Player 2 it picks the weather first: d6 1–4 calm, 5–6 storm.</li>
-      <li>Setup: faction d6 1–2 Scrappers, 3–4 Nomads, 5–6 Drifters. Ship d6 1 Skiff, 2 Hauler, 3 Dreadnought, 4 Construct, 5–6 its faction's ship (Scrappers Dreadnought, Nomads Hauler, Drifters Skiff). Crew: a fixed list for its faction.</li>
+      <li>Setup: faction d6 1–2 Mirdun, 3–4 Vesti, 5–6 Yol. Ship d6 1 Lembo, 2 Hulk, 3 Trem, 4 Toma, 5–6 its faction's ship (Mirdun Trem, Vesti Hulk, Yol Lembo). Crew: a fixed list for its faction.</li>
       <li>Each turn it rolls two d6. Intent: engage on 2+ while its hull is at least half, on 4+ when below half; otherwise it escapes. Style: 1–3 easy (always the lowest DC), 4–6 risky (always the highest DC).</li>
       <li>Engage: NAV → ATK → ENG, flying to a hex 1–3 from you and turning to face you. Escape: ENG → NAV → ATK, flying as far away as it can and turning away.</li>
       <li>It never turns its bow straight into rock: if rock lies right ahead, it takes the nearest open direction. Boxed in, it pivots toward the side with fewer rocks and keeps turning that way. It lands where it hurts least: sand before dunes, dunes before scree.</li>
-      <li>Relic Race: while the relic is free it flies for it; carrying it, it flies for its exit.</li>
-      <li>It gives a crew order as soon as it is useful: KAEL's Double Tap after the first shot, RHO's Battle Stations for a second shot, IVO's Surge only if a roll is still coming, TASSA's All Hands only to call up someone resting, KESTREL's Ram! only when it can reach you (and then it rams), ANA at 3+ missing hull, DOV's Brace when you are close, HESK forges weapons first.</li>
-      <li>It targets you when you are in its arc, reloads when empty, locks on, then fires as often as it may. Critical aim d6: 1–3 weapons, 4–5 speed, 6 crew.</li>
+      <li>Gilt Fleece: while the relic is free it flies for it; carrying it, it flies for its exit.</li>
+      <li>It gives a crew order as soon as it is useful: PARRI's Double Tap after the first shot, EKTO's Battle Stations for a second shot, PANDRA's Surge only if a roll is still coming, KABBA's All Hands only to call up someone resting, THESSA's Ram! only when it can reach you (and then it rams), MAKAO at 3+ missing hull, NYAS's Brace when you are close, TALO forges weapons first.</li>
+      <li>It targets you when you are in its arc, locks on, then fires as often as it may. Critical aim d6: 1–3 weapons, 4–5 speed, 6 crew.</li>
       <li>Engineering: below half hull it repairs while it has parts, then powers up WPN, BST, DFT (escaping: ENGINE, BST, DFT).</li>
       <li>Its dice come from the game seed, so the same game always plays out the same way. You can run it with real dice using these rules.</li></ul></details>
       <details class="help"><summary>Rules quick reference</summary><ul>
-      <li>Skiff: hard to hit (+1 AC), speed 4. Hauler: 22 hull, 4 crew, straights fly 2 hexes further, turns at most 2 steps (+1 DC each), −1 AC. Dreadnought: broadside arc along both sides; twin guns, every shot rolls to hit twice, each hit does half damage. Construct: hovers (slides sideways, wide turns cost no DC), fires all round at range 1–2, only 12 hull. One captain per crew, of your own faction.</li>
+      <li>Lembo: hard to hit (+1 AC), speed 4. Hulk: 22 hull, 4 crew, flies like the Trem but never at speed 1, −1 AC. Trem: broadside arc along both sides; twin guns, every shot rolls to hit twice, each hit does half damage. Toma: hovers (slides sideways, wide turns cost no DC), fires all round at range 1–2, only 12 hull. One captain per crew, of your own faction.</li>
       <li>Natural 20: +3 to your next roll this turn. Natural 1: the roll fails and a mishap follows (d6): 1–2 turned around, 3–4 engine stall (a boost also overshoots 2×), 5 disaster on deck, 6 lucky second chance.</li>
       <li><b>Rock</b> (grey slate, brown mesa) blocks: courses must not cross it, and a failed boost bounces back off the first rock it hits (crash, 3 damage). <b>Scree</b> (loose rubble) and <b>dunes</b> (light sand stripes) can be flown over, but ending a move on them deals 2 (scree) or 1 (dunes) damage.</li>
-      <li>Relic Race: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win.</li>
+      <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win.</li>
       <li>Storm: the wind turns every two rounds. Into the wind DC +2; with the wind DC −1 and drag 1 hex; shots without a lock −2.</li>
       <li>Rolls: d20 + modifiers must meet the DC or AC.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
       <li>Rock blocks shots: no firing through it (scree and dunes don't block). The red arc shows only hexes you can see.</li>
       <li>Rock crashes and rams deal 3 damage, landing on scree 2, on dunes 1. Old-world wrecks give +1 spare part the first time a ship lands on them.</li>
       <li>The open flats are in the middle. Rock gets denser further out, and canyons lead back in.</li>
       <li>Under 40% hull your energy cap drops to 1; under 20% it drops to 0 and all rolls get −1.</li>
-      <li>Hit damage: d6 + 4 + WPN. A locked shot also cripples a system (−1 to its rolls) or stuns a crew member.</li>
-      <li>After an order, a crew member sits out your next 2 turns (Drifters: 1). Stunned crew lose their passive until the end of their next turn.</li>
-      <li>Factions: Scrappers +1 damage, epic orders after a hit. Nomads +1 to all rolls after a stable drift, epic orders after a stable drift. Drifters +1 boost and drift, every order rests only 1 turn. Each crew member of your faction adds +1 hull.</li></ul></details>
+      <li>Hit damage: d6 + 4 + WPN. A locked shot also cripples a system (−1 to its rolls) or stuns a crew member. One shot per ATK phase; no ammo. Lock-on needs a stable drift but no roll.</li>
+      <li>After an order, a crew member sits out your next 2 turns (Yol: 1). Stunned crew lose their passive until the end of their next turn.</li>
+      <li>Factions: Mirdun +1 damage, epic orders after a hit. Vesti +1 to all rolls after a stable drift, epic orders after a stable drift. Yol +1 boost and drift, every order rests only 1 turn. Each crew member of your faction adds +1 hull.</li></ul></details>
       </div><div class="col" id="side"></div></div>`;
     initCanvas(document.getElementById("map"));
   }

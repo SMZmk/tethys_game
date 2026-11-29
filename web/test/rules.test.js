@@ -27,10 +27,11 @@ function forceSeq(G, seq) {
   for (let r = 1; r < 2000000; r++) { const p = { rng: r }; if (seq.every(([s, v]) => L.rnd(p, s) === v)) { G.rng = r; return; } }
   throw new Error("could not force sequence");
 }
-// Drafted game: P1 Skiff + RHO/ORO/KAEL... with chosen crews.
+// Drafted game: P1 Lembo + EKTO/TIFS/PARRI... with chosen crews.
 function drafted({ c1 = "SKIFF", c2 = "SKIFF", f1 = "WIND", f2 = "WIND", crew1 = ["ACE", "GUNNER", "MECHANIC"], crew2, seed = 42, set = "WASTE:DUEL:CALM" } = {}) {
-  crew2 = crew2 || ["DRIFTER", "SPOTTER", "TECH", "QM"].slice(0, c2 === "HAULER" ? 4 : 3);
+  crew2 = crew2 || ["DRIFTER", "SPOTTER", "TECH", "QM"].slice(0, c2 === "HAULER" ? 4 : c2 === "RELIC" ? 2 : 3);
   if (c1 === "HAULER" && crew1.length < 4) crew1 = [...crew1, "QM"];
+  if (c1 === "RELIC") crew1 = crew1.slice(0, 2);
   const G = fresh(seed, set);
   L.apply(G, "C:" + c1 + ":" + f1); L.apply(G, "CREW:" + crew1.join(","));
   L.apply(G, "WX:" + G._wx); L.apply(G, "C:" + c2 + ":" + f2); L.apply(G, "CREW:" + crew2.join(","));
@@ -80,9 +81,9 @@ test("hauler: room for 4 crew", () => {
   assert.throws(() => L.apply(G, "CREW:CAPTAIN,GUNNER,MEDIC"), /Illegal/);
   L.apply(G, "CREW:CAPTAIN,GUNNER,MEDIC,BULWARK"); assert.strictEqual(G.ships[0].crew.length, 4);
 });
-test("draft: Quartermaster brings one extra spare part", () => {
+test("draft: TERSY (Scavenger) brings two extra spare parts", () => {
   const G = drafted({ crew1: ["QM", "ACE", "GUNNER"] });
-  assert.strictEqual(sh(G, 0).parts, L.CLASSES.SKIFF.parts + 1);
+  assert.strictEqual(sh(G, 0).parts, L.CLASSES.SKIFF.parts + 2);
 });
 
 // ---------- planning ----------
@@ -156,7 +157,7 @@ test("rock: scree can be flown over without damage", () => {
   force(G, 20, v => v >= 19); L.apply(G, `B:${op.speed}:${op.side > 0 ? "+" : ""}${op.side}`);
   assert.deepStrictEqual([s.q, s.r], [op.q, op.r]); assert.strictEqual(s.hp, hp);
 });
-test("rock: ending a move on scree deals 2 damage (FENN: 1)", () => {
+test("rock: ending a move on scree deals 2 damage (KASSA: 1)", () => {
   for (const [crew, dmg] of [[["GUNNER", "MECHANIC", "TECH"], 2], [["ECO", "MECHANIC", "TECH"], 1]]) {
     const G = drafted({ f1: "HEART", crew1: crew }); plan(G, "NAV", "ATK", "ENG"); const s = sh(G, 0);
     const op = findCourse(G, o => L.isScree(o.q, o.r)); assert.ok(op); const hp = s.hp;
@@ -234,9 +235,9 @@ function toAttack(opts) {
   force(G, 20, v => v >= 19); L.apply(G, "DRIFT"); L.apply(G, "H:N"); L.apply(G, "END");
   return G;
 }
-test("crew: KAEL's Double Tap is epic (needs a stable drift); passive +1 attack", () => {
+test("crew: PARRI's Double Tap is epic (needs a stable drift); passive +1 attack", () => {
   const G = toAttack({ f1: "HEART", crew1: ["GUNNER", "MECHANIC", "TECH"] }), s = sh(G, 0);   // drifted
-  L.apply(G, "TGT"); forceVal(G, 20, 2); L.apply(G, "FIRE"); assert.strictEqual(s.ammo, 0);
+  L.apply(G, "TGT"); forceVal(G, 20, 2); L.apply(G, "FIRE"); assert.ok(!L.legal(G).includes("FIRE"));
   assert.ok(L.legal(G).includes("O:1")); L.apply(G, "O:1"); assert.ok(L.legal(G).includes("FIRE"));
   assert.strictEqual(L.CREW_BY.GUNNER.epic, "DRIFT"); assert.strictEqual(L.CREW_BY.GUNNER.passive, "+1 attack rolls");
   const H = face(drafted({ f1: "HEART", crew1: ["GUNNER", "MECHANIC", "TECH"] })); plan(H, "ATK", "NAV", "ENG");  // no drift yet
@@ -260,10 +261,11 @@ test("combat: a miss wastes the lock and the aimed critical", () => {
   assert.ok(!s.f.locked); assert.strictEqual(s.f.debuff, null); assert.strictEqual(sh(G, 1).dmg.DRIFT, 0);
   assert.ok(!L.legal(G).includes("FIRE"));                    // one shot per phase
 });
-test("combat: no ammo, no shot; reload restores it", () => {
-  const G = toAttack(), s = sh(G, 0); s.ammo = 0;
-  L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("FIRE"));
-  L.apply(G, "RLD"); assert.strictEqual(s.ammo, 1); assert.ok(L.legal(G).includes("FIRE"));
+test("combat: one shot per ATK phase, no ammo and no reload; lock-on needs no roll", () => {
+  const G = toAttack(), s = sh(G, 0);
+  assert.ok(!L.legal(G).includes("RLD")); L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("RLD"));
+  const rng = G.rng; L.apply(G, "LOCK"); assert.strictEqual(G.rng, rng); assert.ok(s.f.locked);   // no dice used
+  L.apply(G, "AIM:WEAPONS"); forceVal(G, 20, 2); L.apply(G, "FIRE"); assert.ok(!L.legal(G).includes("FIRE"));
 });
 test("combat: target outside the front arc cannot be acquired", () => {
   const G = toAttack(); Object.assign(sh(G, 1), { q: 0, r: 3 });   // behind P1
@@ -298,7 +300,7 @@ test("energy: allocation capped; engine max 2", () => {
 });
 
 // ---------- crew orders ----------
-test("crew: Battle Stations (Nomad epic) needs a stable drift, then repeats the phase", () => {
+test("crew: Battle Stations (Vesti epic) needs a stable drift, then repeats the phase", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "TECH"] })); plan(G, "NAV", "ATK", "ENG");
   assert.ok(!L.legal(G).includes("O:1"));                                    // no drift yet
   stableDrift(G); L.apply(G, "O:1"); assert.deepStrictEqual(G.queue, ["NAV", "NAV", "ATK", "ENG"]);
@@ -359,6 +361,10 @@ test("crew: orders only in their station's phase", () => {
 
 
 // ---------- factions ----------
+test("ships: the Toma has room for 2 crew", () => {
+  const G = drafted({ c1: "RELIC", f1: "HEART", crew1: ["GUNNER", "MEDIC"] });
+  assert.strictEqual(G.ships[0].crew.length, 2); assert.strictEqual(L.crewSlots(G.ships[0]), 2);
+});
 test("faction: kindred crew add +1 hull each", () => {
   const G = drafted({ f1: "WIND", crew1: ["ACE", "DRIFTER", "MECHANIC"] });
   assert.strictEqual(L.kindred(sh(G, 0)), 2);
@@ -370,17 +376,17 @@ test("faction: every crew member and ship belongs to a faction", () => {
   for (const f in L.FACTIONS) assert.strictEqual(L.CREW.filter(c => c.f === f).length, 6, f);
   for (const f in L.FACTIONS) assert.strictEqual(L.CREW.filter(c => c.f === f && c.capt).length, 2, f + " captains");
 });
-test("faction: Drifters get +1 to boost and drift", () => {
+test("faction: Yol get +1 to boost and drift", () => {
   const G = face(drafted({ f1: "WIND", crew1: ["GUNNER", "MECHANIC", "TECH"] })); plan(G, "NAV", "ATK", "ENG");
   forceVal(G, 20, 10); L.apply(G, "B:1:0");
-  assert.ok(G.roll.mods.some(m => m[1] === "Drifters" && m[0] === 1));
+  assert.ok(G.roll.mods.some(m => m[1] === "Yol" && m[0] === 1));
 });
-test("faction: Scrappers deal +1 damage", () => {
+test("faction: Mirdun deal +1 damage", () => {
   const G = toAttack({ f1: "MACHINE", crew1: ["GUNNER", "ACE", "TECH"] }), t = sh(G, 1), hp = t.hp;
   L.apply(G, "TGT"); force(G, 20, v => v >= 19); L.apply(G, "FIRE"); forceVal(G, 6, 2); L.apply(G, "DMG");
   assert.strictEqual(t.hp, hp - (2 + 4 + 1));
 });
-test("faction: Drifter orders rest only 1 turn", () => {
+test("faction: Yol orders rest only 1 turn", () => {
   const G = face(drafted({ f1: "WIND", crew1: ["QM", "GUNNER", "TECH"] })); plan(G, "ENG", "NAV", "ATK");
   L.apply(G, "O:1"); assert.strictEqual(sh(G, 0).crew[0].rest, 2);
   ["END", "END", "END"].forEach(m => L.apply(G, m)); plan(G, "NAV", "ATK", "ENG"); ["END", "END", "END"].forEach(m => L.apply(G, m));
@@ -388,12 +394,12 @@ test("faction: Drifter orders rest only 1 turn", () => {
   plan(G, "NAV", "ATK", "ENG"); ["END", "END", "END"].forEach(m => L.apply(G, m)); plan(G, "NAV", "ATK", "ENG"); ["END", "END", "END"].forEach(m => L.apply(G, m));
   assert.strictEqual(sh(G, 0).crew[0].rest, 0);
 });
-test("faction: Nomads get +1 to all rolls after a stable drift", () => {
+test("faction: Vesti get +1 to all rolls after a stable drift", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["GUNNER", "ACE", "TECH"] })); plan(G, "NAV", "ATK", "ENG");
   stableDrift(G); L.apply(G, "END"); L.apply(G, "TGT"); forceVal(G, 20, 10); L.apply(G, "FIRE");
-  assert.ok(G.roll.mods.some(m => m[1] === "Nomads" && m[0] === 1));
+  assert.ok(G.roll.mods.some(m => m[1] === "Vesti" && m[0] === 1));
 });
-test("faction: Scrappers won't sail the Construct, Drifters won't sail the Dreadnought", () => {
+test("faction: Mirdun won't sail the Toma, Yol won't sail the Trem", () => {
   const G = fresh(3);
   assert.ok(!L.legal(G).includes("C:RELIC:MACHINE")); assert.ok(!L.legal(G).includes("C:DREAD:WIND")); assert.ok(L.legal(G).includes("C:HAULER:WIND"));
   assert.ok(L.legal(G).includes("C:RELIC:HEART")); assert.ok(L.legal(G).includes("C:HAULER:HEART"));
@@ -406,21 +412,21 @@ test("faction: the story speaks in the ship's voice", () => {
 });
 
 // ---------- new crew ----------
-test("crew: VOSS Knock Them Down! (Scrapper epic) stuns an enemy crew member after a hit, no lock", () => {
+test("crew: AYAS Knock Them Down! (Mirdun epic) stuns an enemy crew member after a hit, no lock", () => {
   const G = toAttack({ f1: "MACHINE", crew1: ["IRONCAPT", "GUNNER", "TECH"] }), t = sh(G, 1);
   L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("O:1"));                  // no hit yet
-  force(G, 20, v => v >= 19); L.apply(G, "FIRE"); assert.ok(G.roll.mods.some(m => m[1] === "VOSS"));
+  force(G, 20, v => v >= 19); L.apply(G, "FIRE"); assert.ok(G.roll.mods.some(m => m[1] === "AYAS"));
   L.apply(G, "DMG"); assert.ok(!sh(G, 0).f.locked); assert.ok(L.legal(G).includes("O:1"));
   L.apply(G, "O:1"); assert.strictEqual(t.crew.filter(c => c.stun).length, 1);
 });
-test("crew: GRIT Chain Shot (Scrapper epic) after a hit, no lock: d6 1-4 cripples a system", () => {
+test("crew: FILOK Chain Shot (Mirdun epic) after a hit, no lock: d6 1-4 cripples a system", () => {
   const G = toAttack({ f1: "MACHINE", crew1: ["HARPOON", "GUNNER", "TECH"] }), t = sh(G, 1), hp = t.hp;
   L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("O:1"));
   force(G, 20, v => v >= 19); L.apply(G, "FIRE"); forceVal(G, 6, 2); L.apply(G, "DMG");
-  assert.strictEqual(t.hp, hp - (2 + 4 + 1 + 1));                              // + GRIT + Scrappers
+  assert.strictEqual(t.hp, hp - (2 + 4 + 1 + 1));                              // + FILOK + Mirdun
   forceVal(G, 6, 4); L.apply(G, "O:1"); assert.strictEqual(t.dmg.WEAPONS, 1);
 });
-test("crew: GRIT Chain Shot d6 5-6: fire in the engines, enemy loses NAV or ENG", () => {
+test("crew: FILOK Chain Shot d6 5-6: fire in the engines, enemy loses NAV or ENG", () => {
   const G = toAttack({ f1: "MACHINE", crew1: ["HARPOON", "GUNNER", "TECH"] }), t = sh(G, 1);
   L.apply(G, "TGT"); force(G, 20, v => v >= 19); L.apply(G, "FIRE"); L.apply(G, "DMG");
   // first d6 must be 5-6, second decides NAV (1-3) or ENG (4-6)
@@ -429,13 +435,13 @@ test("crew: GRIT Chain Shot d6 5-6: fire in the engines, enemy loses NAV or ENG"
   L.apply(G, "END"); L.apply(G, "END");
   assert.strictEqual(L.slotsAllowed(G), 2); assert.ok(!L.legal(G).includes("Q:NAV"));
 });
-test("crew: DOV −1 to enemy attacks; Brace −3 damage taken", () => {
+test("crew: NYAS −1 to enemy attacks; Brace −3 damage taken", () => {
   const G = toAttack({ crew2: ["BULWARK", "SPOTTER", "QM"] }), t = sh(G, 1), hp = t.hp; t.brace = true;
   L.apply(G, "TGT"); force(G, 20, v => v >= 19); L.apply(G, "FIRE");
-  assert.ok(G.roll.mods.some(m => m[1] === "DOV" && m[0] === -1));
+  assert.ok(G.roll.mods.some(m => m[1] === "NYAS" && m[0] === -1));
   forceVal(G, 6, 4); L.apply(G, "DMG"); assert.strictEqual(t.hp, hp - (4 + 4 - 3));
 });
-test("crew: FENN Sandstorm (Nomad epic) needs a stable drift; enemy −2 to all rolls next turn", () => {
+test("crew: KASSA Sandstorm (Vesti epic) needs a stable drift; enemy −2 to all rolls next turn", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["ECO", "GUNNER", "TECH"] })); plan(G, "NAV", "ATK", "ENG");
   assert.ok(!L.legal(G).includes("O:1")); stableDrift(G);
   L.apply(G, "O:1"); assert.ok(sh(G, 1).storm);
@@ -443,7 +449,7 @@ test("crew: FENN Sandstorm (Nomad epic) needs a stable drift; enemy −2 to all 
   plan(G, "NAV", "ATK", "ENG"); forceVal(G, 20, 10); L.apply(G, L.legal(G).find(m => m.startsWith("B:")));
   assert.ok(G.roll.mods.some(m => m[1] === "sandstorm" && m[0] === -2));
 });
-test("crew: ANA Patch Up (Nomad epic) heals 3 after a stable drift; stunned crew recover", () => {
+test("crew: MAKAO Patch Up (Vesti epic) heals 3 after a stable drift; stunned crew recover", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["MEDIC", "GUNNER", "TECH"] })); const s = sh(G, 0); s.hp -= 10;
   plan(G, "NAV", "ENG", "ATK"); stableDrift(G); L.apply(G, "END");
   const hp = s.hp; L.apply(G, "O:1"); assert.strictEqual(s.hp, hp + 3);
@@ -452,17 +458,17 @@ test("crew: ANA Patch Up (Nomad epic) heals 3 after a stable drift; stunned crew
   plan(G, "NAV", "ATK", "ENG"); ["END", "END", "END"].forEach(m => L.apply(G, m));
   assert.ok(!s.crew[1].stun);
 });
-test("crew: SELA keeps the helm: a failed drift still lets you set the heading (no lock)", () => {
+test("crew: KALI keeps the helm: a failed drift still lets you set the heading (no lock)", () => {
   const G = face(drafted({ crew1: ["WINDCAPT", "GUNNER", "TECH"] })); plan(G, "NAV", "ATK", "ENG");
   force(G, 20, v => v >= 19); L.apply(G, "B:1:0"); forceVal(G, 20, 2); L.apply(G, "DRIFT");
   assert.strictEqual(G.st, "nav_heading"); assert.ok(!sh(G, 0).f.drift);
 });
-test("crew: SELA Tailwind lowers boost DC by 4", () => {
+test("crew: KALI Tailwind lowers boost DC by 4", () => {
   const G = face(drafted({ crew1: ["WINDCAPT", "GUNNER", "TECH"] })); plan(G, "NAV", "ATK", "ENG");
   const dc = L.navOption(sh(G, 0), 1, 0).dc; L.apply(G, "O:1");
   assert.strictEqual(L.navOption(sh(G, 0), 1, 0).dc, dc - 4);
 });
-test("crew: SELA Song of the Wind (passive epic) below half hull: engine adds no DC, +2 boost", () => {
+test("crew: KALI Song of the Wind (passive epic) below half hull: engine adds no DC, +2 boost", () => {
   const G = face(drafted({ crew1: ["WINDCAPT", "GUNNER", "TECH"] })); const s = sh(G, 0);
   s.sys.eng = 2; const hard = L.navOption(s, 1, 0).dc;
   s.hp = Math.floor(s.maxHp / 2) - 1; assert.ok(L.songOfWind(s));
@@ -473,10 +479,9 @@ test("crew: SELA Song of the Wind (passive epic) below half hull: engine adds no
 });
 test("dreadnought: one shot rolls to hit twice, each hit half damage (+1 before halving)", () => {
   const G = toAttack({ c1: "DREAD", f1: "HEART", crew1: ["SPOTTER", "ACE", "TECH"] }), t = sh(G, 1), s = sh(G, 0);
-  assert.strictEqual(s.ammo, 1);
   L.apply(G, "TGT"); const hp = t.hp;
   force(G, 20, v => v >= 19); L.apply(G, "FIRE");
-  assert.strictEqual(s.ammo, 0); assert.ok(!L.legal(G).includes("FIRE"));          // one shot per phase
+  assert.ok(!L.legal(G).includes("FIRE"));                                          // one shot per phase
   const hits = G.hits; assert.ok(hits >= 1 && hits <= 2);
   L.apply(G, "DMG"); const dealt = hp - t.hp;
   assert.ok(dealt >= hits * Math.ceil((1 + 4 + 1) / 2) && dealt <= hits * Math.ceil((6 + 4 + 1) / 2), "dealt " + dealt);
@@ -532,14 +537,14 @@ test("computer: after a drift it does not face straight into rock", () => {
     } }
   L.setTerrain(1, "WASTE"); assert.ok(checked > 100);
 });
-test("computer: IVO's Surge only with a NAV or ATK phase still to come", () => {
+test("computer: PANDRA's Surge only with a NAV or ATK phase still to come", () => {
   const G = face(drafted({ f1: "MACHINE", c1: "DREAD", crew1: ["TECH", "MECHANIC", "QM"] })); const s = sh(G, 0);
   plan(G, "NAV", "ATK", "ENG"); L.apply(G, "END"); L.apply(G, "END");          // skip NAV and ATK: ENG is last
   assert.strictEqual(G.phase, "ENG"); assert.ok(L.legal(G).includes("O:1")); assert.notStrictEqual(L.aiMove(G), "O:1");
   const H = face(drafted({ f1: "MACHINE", c1: "DREAD", crew1: ["TECH", "MECHANIC", "QM"] }));
   plan(H, "ENG", "NAV", "ATK"); assert.strictEqual(L.aiMove(H), "O:1");
 });
-test("computer: KESTREL's Ram! only with a course onto the enemy, and then it rams", () => {
+test("computer: THESSA's Ram! only with a course onto the enemy, and then it rams", () => {
   const G = face(drafted({ crew1: ["STORMCAPT", "MECHANIC", "TECH"] })); const [s, o] = G.ships; plan(G, "NAV", "ATK", "ENG");
   Object.assign(o, { q: 6, r: -6 }); assert.ok(L.legal(G).includes("O:1")); assert.ok(!L.aiMove(G).startsWith("O:"));
   const op = L.allNavOptions(s)[0]; Object.assign(o, { q: op.q, r: op.r });
@@ -547,7 +552,7 @@ test("computer: KESTREL's Ram! only with a course onto the enemy, and then it ra
   const m = L.aiMove(G); assert.ok(m.startsWith("B:")); const hp = o.hp; force(G, 20, v => v >= 19); L.apply(G, m);
   assert.strictEqual(o.hp, hp - 6);
 });
-test("computer: TASSA's All Hands only when a resting crew member could act", () => {
+test("computer: KABBA's All Hands only when a resting crew member could act", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["ELDER", "MECHANIC", "QM"] })); const s = sh(G, 0);
   plan(G, "NAV", "ATK", "ENG"); s.f.drift = true;
   assert.ok(L.legal(G).includes("O:1")); assert.notStrictEqual(L.aiMove(G), "O:1");     // nobody resting
@@ -567,9 +572,9 @@ test("skiff: less hull, but speed 4, repairs +2 and double salvage", () => {
   const G = face(drafted({ c1: "SKIFF", c2: "HAULER", f2: "HEART", crew1: ["GUNNER", "ACE", "TECH"] }));
   assert.strictEqual(L.maxSpeed(sh(G, 0)), 4); assert.strictEqual(L.maxSpeed(sh(G, 1)), 3);
   plan(G, "ENG", "NAV", "ATK"); const s = sh(G, 0); s.hp = 4;
-  forceVal(G, 4, 1); L.apply(G, "REP"); assert.strictEqual(s.hp, 4 + 1 + 2);       // d4 + Skiff 2
+  forceVal(G, 4, 1); L.apply(G, "REP"); assert.strictEqual(s.hp, 4 + 1 + 2);       // d4 + Lembo 2
 });
-test("skiff: an old-world wreck gives the Skiff 2 parts", () => {
+test("skiff: an old-world wreck gives the Lembo 2 parts", () => {
   const G = face(drafted({ c1: "SKIFF" })); plan(G, "NAV", "ATK", "ENG");
   L.setTerrainSeed(G.seed); const s = sh(G, 0); let spot = null;
   for (let q = -9; q <= 9 && !spot; q++) for (let r = -9; r <= 9 && !spot; r++) if (L.terrain(q, r) === 4) spot = [q, r];
@@ -580,24 +585,21 @@ test("skiff: an old-world wreck gives the Skiff 2 parts", () => {
 
 // ---------- fight length ----------
 // ---------- ship handling ----------
-test("ships: the Hauler flies 2 hexes further on straights, turns at most 2 steps (+1 DC each), −1 AC", () => {
-  const G = face(drafted({ c1: "HAULER", f1: "HEART" })); const s = sh(G, 0), k = { ...s, cls: "SKIFF" };
-  const h1 = L.navOption(s, 1, 0), k1 = L.navOption({ ...s, cls: "DREAD" }, 1, 0);
-  assert.strictEqual(L.hexDist(h1.q - s.q, h1.r - s.r), 3); assert.strictEqual(L.hexDist(k1.q - s.q, k1.r - s.r), 1);
-  assert.strictEqual(h1.dc, k1.dc);                                                  // the extra 2 hexes are free
-  assert.ok(!L.allNavOptions(s).some(o => Math.abs(o.side) > 2));
-  const h2 = L.navOption(s, 3, 2), d2 = L.navOption({ ...s, cls: "DREAD" }, 3, 2);
-  assert.ok(h2 && d2); assert.strictEqual(h2.dc, d2.dc + 2);
+test("ships: the Hulk flies like the Trem but never at speed 1; −1 AC", () => {
+  const G = face(drafted({ c1: "HAULER", f1: "HEART" })); const s = sh(G, 0), d = { ...s, cls: "DREAD" };
+  assert.ok(!L.allNavOptions(s).some(o => o.speed === 1)); assert.ok(L.allNavOptions(d).some(o => o.speed === 1));
+  const strip = o => o.map(x => [x.speed, x.side, x.q, x.r, x.dc].join()).sort();
+  assert.deepStrictEqual(strip(L.allNavOptions(s)), strip(L.allNavOptions(d).filter(o => o.speed > 1)));
   assert.strictEqual(L.CLASSES.HAULER.ac, -1); assert.strictEqual(L.CLASSES.HAULER.hull, 22);
 });
-test("ships: the Construct hovers: wide turns cost no DC, it may slide sideways and turn up to 4 steps", () => {
+test("ships: the Toma hovers: wide turns cost no DC, it may slide sideways and turn up to 4 steps", () => {
   const G = face(drafted({ c1: "RELIC", f1: "HEART" })); const s = sh(G, 0), d = { ...s, cls: "DREAD" };
   const c = L.navOption(s, 1, 1), n = L.navOption(d, 1, 1);
   assert.ok(c && n); assert.strictEqual(c.dc, n.dc - 1);                              // 60° turn over 1 hex: no extra DC
   assert.ok(L.navOption(s, 1, 2) && !L.navOption(d, 1, 2));                           // 120° slide over 1 hex
   assert.ok(L.allNavOptions(s).some(o => Math.abs(o.side) === 4) && !L.allNavOptions(d).some(o => Math.abs(o.side) === 4));
 });
-test("ships: firing arcs: Construct all round at range 1-2, Dreadnought broadsides, others front ±3", () => {
+test("ships: firing arcs: Toma all round at range 1-2, Trem broadsides, others front ±3", () => {
   const G = face(drafted()); const s = sh(G, 0);                                     // facing N
   const behind2 = [0, 2], side3 = [3, -1];                                             // straight behind at range 2; abeam at range 3
   for (const [cls, b2, s3] of [["SKIFF", false, false], ["RELIC", true, false], ["DREAD", false, true], ["HAULER", false, false]]) {
@@ -607,8 +609,8 @@ test("ships: firing arcs: Construct all round at range 1-2, Dreadnought broadsid
   }
   assert.ok(L.arcHexes({ ...s, cls: "DREAD" }).length > L.arcHexes(s).length);
 });
-test("fight length: every ship goes down to 2-3 average hits (the Hauler, a tank, to 4)", () => {
-  const avgHit = 3.5 + L.R.DMG_BONUS, maxHit = 6 + L.R.DMG_BONUS + 1;   // d6 + 4 (+1 Dreadnought)
+test("fight length: every ship goes down to 2-3 average hits (the Hulk, a tank, to 4)", () => {
+  const avgHit = 3.5 + L.R.DMG_BONUS, maxHit = 6 + L.R.DMG_BONUS + 1;   // d6 + 4 (+1 Trem)
   for (const [k, c] of Object.entries(L.CLASSES)) {
     const toughest = c.hull + (c.crew || 3), most = k === "HAULER" ? 4 : 3;   // all crew kindred
     assert.ok(toughest / avgHit <= most, `${k}: ${toughest} hull needs ${(toughest / avgHit).toFixed(1)} average hits`);
@@ -622,7 +624,7 @@ test("setup: Player 1 picks map and mode, Player 2 picks the weather", () => {
   const G = L.newGame(11);
   assert.ok(L.legal(G).every(m => /^SET:\w+:(DUEL|RELIC)$/.test(m)));
   L.apply(G, "SET:CANYON:RELIC"); assert.strictEqual(G.cfg.storm, null);
-  L.apply(G, "C:SKIFF:WIND"); L.apply(G, "CREW:SELA,ACE,DRIFTER".replace("SELA", "WINDCAPT"));
+  L.apply(G, "C:SKIFF:WIND"); L.apply(G, "CREW:KALI,ACE,DRIFTER".replace("KALI", "WINDCAPT"));
   assert.strictEqual(L.actor(G), 1); assert.deepStrictEqual(L.legal(G), ["WX:CALM", "WX:STORM"]);
   assert.throws(() => L.apply(G, "C:DREAD:HEART"), /Illegal/);                   // weather first
   L.apply(G, "WX:STORM"); assert.strictEqual(G.cfg.storm, true);
@@ -674,7 +676,7 @@ test("crit: mishap 6 is a lucky second chance", () => {
   forceSeq(G, [[20, 1], [6, 6], [20, 19]]); L.apply(G, "FIRE");
   assert.strictEqual(G.st, "atk_dmg");
 });
-test("crit: KESTREL rerolls a natural 1", () => {
+test("crit: THESSA rerolls a natural 1", () => {
   const G = toAttack({ crew1: ["STORMCAPT", "GUNNER", "TECH"] }); L.apply(G, "TGT");
   forceSeq(G, [[20, 1], [20, 19]]); L.apply(G, "FIRE");
   assert.strictEqual(G.st, "atk_dmg");
@@ -683,31 +685,31 @@ test("crit: KESTREL rerolls a natural 1", () => {
 // ---------- captains ----------
 test("captains: only your own faction's captain, and only one", () => {
   const G = fresh(7); L.apply(G, "C:SKIFF:WIND");
-  assert.throws(() => L.apply(G, "CREW:CAPTAIN,ACE,DRIFTER"), /Illegal/);     // Nomad captain on a Drifter ship
+  assert.throws(() => L.apply(G, "CREW:CAPTAIN,ACE,DRIFTER"), /Illegal/);     // Vesti captain on a Yol ship
   assert.throws(() => L.apply(G, "CREW:WINDCAPT,STORMCAPT,ACE"), /Illegal/);  // two captains
   L.apply(G, "CREW:STORMCAPT,ACE,DRIFTER");
 });
-test("captains: HESK forges a permanent upgrade after a hit (1 part, each stat once)", () => {
+test("captains: TALO forges a permanent upgrade after a hit (1 part, each stat once)", () => {
   const G = toAttack({ c1: "DREAD", f1: "MACHINE", crew1: ["FORGE", "GUNNER", "TECH"] }); const s = sh(G, 0);
-  assert.strictEqual(s.parts, L.CLASSES.DREAD.parts + 1);                    // HESK brings a part
+  assert.strictEqual(s.parts, L.CLASSES.DREAD.parts + 1);                    // TALO brings a part
   L.apply(G, "TGT"); force(G, 20, v => v >= 19); L.apply(G, "FIRE"); L.apply(G, "DMG"); L.apply(G, "END");
   assert.ok(L.legal(G).includes("O:1:WPN")); const parts = s.parts;
   L.apply(G, "O:1:WPN"); assert.strictEqual(s.upg.wpn, 1); assert.strictEqual(s.parts, parts - 1);
   assert.ok(!L.legal(G).some(m => m.startsWith("O:1")));                     // resting now
 });
-test("captains: TASSA keeps the crew standing while her drift holds; All Hands ignores rest once", () => {
+test("captains: KABBA keeps the crew standing while her drift holds; All Hands ignores rest once", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["ELDER", "GUNNER", "MEDIC"] })); const s = sh(G, 0);
   plan(G, "NAV", "ATK", "ENG"); stableDrift(G);
-  s.crew[1].rest = 2;                                                       // KAEL resting
+  s.crew[1].rest = 2;                                                       // PARRI resting
   L.apply(G, "O:1"); assert.ok(s.allHands);
-  L.apply(G, "END"); L.apply(G, "TGT"); assert.ok(L.legal(G).includes("O:2"));  // KAEL despite rest
+  L.apply(G, "END"); L.apply(G, "TGT"); assert.ok(L.legal(G).includes("O:2"));  // PARRI despite rest
   L.apply(G, "O:2"); assert.ok(!s.allHands);
   L.apply(G, "END"); L.apply(G, "END");                                     // enemy turn: try to stun
-  plan(G, "ATK", "NAV", "ENG"); L.apply(G, "TGT"); L.apply(G, "O:2");        // P2's NYX: auto-lock
+  plan(G, "ATK", "NAV", "ENG"); L.apply(G, "TGT"); L.apply(G, "O:2");        // P2's ARGI: auto-lock
   L.apply(G, "AIM:CREW"); force(G, 20, v => v >= 19); L.apply(G, "FIRE"); L.apply(G, "DMG");
   assert.strictEqual(s.crew.filter(c => c.stun).length, 0);
 });
-test("captains: KESTREL rams: enemy takes 6, she takes 1", () => {
+test("captains: THESSA rams: enemy takes 6, she takes 1", () => {
   const G = face(drafted({ crew1: ["STORMCAPT", "GUNNER", "TECH"] })); plan(G, "NAV", "ATK", "ENG");
   const [a, b] = G.ships, opt = L.navOption(a, 1, 0); b.q = opt.q; b.r = opt.r;
   const ha = a.hp, hb = b.hp; L.apply(G, "O:1");
@@ -760,7 +762,7 @@ test("maps: the canyon is narrow, the labyrinth in between", () => {
   assert.ok(c < 0.4 && l < w && l > c, `waste ${w.toFixed(2)} canyon ${c.toFixed(2)} labyrinth ${l.toFixed(2)}`);
 });
 
-// ---------- Relic Race ----------
+// ---------- Gilt Fleece ----------
 test("relic: pick it up at the centre (−1 engine), bring it to your own exit to win", () => {
   const G = face(drafted({ set: "WASTE:RELIC:CALM" })); const s = sh(G, 0);
   assert.deepStrictEqual([G.relic.q, G.relic.r], [0, 0]); assert.strictEqual(G.exits, null);
@@ -779,14 +781,14 @@ test("storm: wind turns one step clockwise every two rounds", () => {
   for (let i = 0; i < 8; i++) { seen.push(L.windNow(G)); L.apply(G, "Q:NAV"); L.apply(G, "Q:ATK"); L.apply(G, "Q:ENG"); ["END", "END", "END"].forEach(m => L.apply(G, m)); }
   assert.deepStrictEqual(seen, [0, 0, 0, 0, 1, 1, 1, 1].map(k => (w0 + k) % 6));  // turns 1..8 = rounds 1..4
 });
-test("storm: into the wind DC +2, with the wind DC −1 plus drag; Hauler turns are harder", () => {
+test("storm: into the wind DC +2, with the wind DC −1 plus drag; Hulk turns are harder", () => {
   const G = face(drafted({ set: "WASTE:DUEL:STORM" })); const s = sh(G, 0);
   s.windFrom = 0;                                                            // wind from the north, ship faces north
   const calm = Object.assign({}, s, { windFrom: null });
   assert.strictEqual(L.navOption(s, 1, 0).dc, L.navOption(calm, 1, 0).dc + 2);
   s.o = 3; calm.o = 3; assert.strictEqual(L.navOption(s, 1, 0).dc, L.navOption(calm, 1, 0).dc - 1);
   const h = Object.assign({}, s, { cls: "HAULER", o: 1 }), hc = Object.assign({}, h, { windFrom: null });
-  assert.strictEqual(L.navOption(h, 1, 1).dc, L.navOption(hc, 1, 1).dc + 1);
+  assert.strictEqual(L.navOption(h, 2, 1).dc, L.navOption(hc, 2, 1).dc + 1);
 });
 test("storm: shots without a lock get −2", () => {
   const G = toAttack(); G.cfg.storm = true; G.windStart = 0;               // storm rises once the ships are in position

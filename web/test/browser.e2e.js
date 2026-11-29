@@ -110,7 +110,7 @@ const BOT=`window.botMove=function(){
     assert.deepStrictEqual(await p.evaluate(() => [G.cfg.map, G.cfg.mode]), ["CANYON", "RELIC"]);
     await p.click("#sel-HAULER"); await p.click("#sel-HEART"); await p.click("#m-confirm-ship");
     for (const k of ["CAPTAIN", "GUNNER", "MEDIC"]) await p.click("#sel-" + k);
-    assert.ok(!(await p.$("#m-confirm-crew")), "Hauler needs 4 crew before confirming");
+    assert.ok(!(await p.$("#m-confirm-crew")), "Hulk needs 4 crew before confirming");
     await p.click("#sel-BULWARK"); await p.click("#m-confirm-crew");
     await p.waitForFunction(() => G.st !== "draft" && !aiRunning, null, { timeout: 20000 });
     assert.strictEqual(await p.evaluate(() => G.ships[1].crew.length > 0), true, "computer picked a crew");
