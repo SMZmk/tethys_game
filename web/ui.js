@@ -10,8 +10,8 @@ const SAVE_KEY="tethys.v2";
 const P_COLORS=["#ffcf4a","#5fd0ff"];
 const ST_COLOR={NAV:"var(--nav)",ATK:"var(--atk)",ENG:"var(--eng)",ANY:"var(--any)"};
 // 16x16 crew portraits, one template per faction (lowercase = colour from the crew palette).
-// Nomads: wastelanders with cowboy hats, sunglasses, bandanas, leather jackets.
-// Scrappers: helmets, smoke, painted faces, piercings.  Drifters: bedouin wraps, face scarves and
+// Vesti: wastelanders with cowboy hats, sunglasses, bandanas, leather jackets.
+// Mirdun: helmets, smoke, painted faces, piercings.  Yol: bedouin wraps, face scarves and
 // mouth amplifiers that send a deep bass against the wind.
 const PORTRAITS={"HEART": ["....hhhhhhhh....","...hhhhhhhhhh...","...hhHHHHHHhh...","hhhhhhhhhhhhhhhh",".hhhhhhhhhhhhhh.","....ssssssss....","...sggggggggs...","...sgGgssgGgs...","....ssssnsss....","....sssssss.....",".....snnnns.....","....bbbbbbbb....","..uubbbbbbbbuu..",".uuuUUbbbbUUuuu.","uuuuuuUbbUuuuuuu","uuuuuuuUUuuuuuuu"],"MACHINE": [".....mmmmmm...k.","....mhhhhhhm.k..","...mhhhhhhhhm.k.","...mHhhhhhhHm..k","...mmmmmmmmmm.k.","...ssssssssss...","...sppppppppsk..","...speppppeps...","...sppppppppsi..","....ssssnssss...","....sspsspssk...",".....siaaaiswk..","......ssssss....","..uuuuuUUuuuuu..",".uuuummuummuuuu.","uuuuuuuuuuuuuuuu"],"WIND": ["....hhhhhhhh....","...hhhhhhhhhh...","..hhhHHHHHHhhh..","..hhHssssssHhh..","..hhseesseeshh..","..hhssssssssh...","..huuuuuuuuuuha.","..huuUmaamUuuh.a","..huuumGGmuuuh.a","..huuuuaauuuuh.a","...uuuuuuuuuu.a.","..huuuuuuuuuuh..",".hhuuuUUUUuuuhh.","hhhuuuuuuuuuuhhh","hhuuuuuuuuuuuuhh","huuuuuuuuuuuuuuh"]};
 const HP_LOW=0.4;
@@ -267,8 +267,8 @@ function drawTerrain(cs){
     } }
   ctx.putImageData(img,0,0);
 }
-// Ships, seen from above with the bow up. Skiff: regatta catamaran. Hauler and Dreadnought: Chinese junks
-// with battened sails. Construct: an old-world manta ray. They hover over the dune sea (shadow + glow).
+// Ships, seen from above with the bow up. Lembo: regatta catamaran. Hulk and Trem: Chinese junks
+// with battened sails. Toma: an old-world manta ray. They hover over the dune sea (shadow + glow).
 // A = player colour, S = sail in the faction's colours, F = faction stripe.
 const SHIP_ART={"SKIFF": ["..o.....o..", ".oAo...oAo.", ".oAo...oAo.", ".oAo.S.oAo.", ".oAooSooAo.", ".oAotStoAo.", ".oAotmtoAo.", ".oAotStoAo.", ".oAooSooAo.", ".oAo.F.oAo.", ".osAo.oAso.", ".oso...oso.", "..g.....g.."], "HAULER": [".K......oooo......K.", ".K.....oAAAAo.....K.", ".K....oAwwwwAo....K.", ".K...oAwwwwwwAo...K.", ".K..oAwSSSSSSwAo..K.", ".K..oAwrrrrrrwAo..K.", ".K.oAwwSSSSSSwwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwrrrrrrrrwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwwxxmmxxwwAo.K.", ".K.oAwwxxwwxxwwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwrrrrrrrrwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAddddddddddAo.K.", ".K.oAdFFFFFFFFdAo.K.", ".K.oAAAAAAAAAAAAo.K.", ".K..oooooooooooo..K.", ".....g..g..g..g....."], "DREAD": ["........oo........", ".......oAAo.......", ".......omdo.......", "......oAmmAo......", ".....oAwwwwAo.....", "....oAwSSSSwAo....", "...moAwrrrrwAom...", "....oAwSSSSwAo....", "....oAwwmmwwAo....", "...moAwSSSSwAom...", "....oAwrrrrwAo....", "....oAwwxxwwAo....", "...moAwwxxwwAom...", "....oAddddddAo....", "....oAdFFFFdAo....", "....oAAAAAAAAo....", ".....oooooooo.....", "........K.........", "......g...g......."], "RELIC": ["...oo...oo...", "...oAo.oAo...", "....oAoAo....", "..ooAGGGAoo..", ".oAAGFFFGAAo.", "oAAsAGGGAsAAo", "oAssAAAAAssAo", ".oo.oAAAo.oo.", ".....oAo.....", "......o......", "......o......", "......g......"]};
 // Side views for the ship choice (bow to the right).
@@ -330,7 +330,7 @@ const fx={
   text(pid,t,c){ const p=shipPos(G.ships[pid-1]), [x,y]=hexPx(p.q,p.r); floats.push({x,y:y-10,t,c,l:70}); },
 };
 function drawX(x,y,c){ ctx.fillStyle=c; for(let k=-4;k<=4;k++){ ctx.fillRect(x+k,y+k,1,1); ctx.fillRect(x+k,y-k,1,1);} }
-// Relic Race: the relic (a glowing old-world shard) and, once it is taken, one gate per team.
+// Gilt Fleece: the relic (a glowing old-world shard) and, once it is taken, one gate per team.
 function drawRelicRace(now){
   if(!G.relic) return;
   const pulse=(Math.sin(now/200)+1)/2;
@@ -478,8 +478,8 @@ function header(){
   const seatChip=G&&MODE.mode==="online"&&MODE.seat!==null?`<span class="turnchip" style="color:${P_COLORS[MODE.seat]}">YOU ARE P${MODE.seat+1}</span>`:"";
   return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}</div>`;
 }
-const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew, Hauler 4). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
-  ["var(--any)","2 · Plan the turn","Choose the order of NAV, ATK and ENG. Player 1 picks the map and mode (Duel or Relic Race); Player 2 picks the weather."],
+const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew, Hulk 4). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
+  ["var(--any)","2 · Plan the turn","Choose the order of NAV, ATK and ENG. Player 1 picks the map and mode (Duel or Gilt Fleece); Player 2 picks the weather."],
   ["var(--nav)","NAV","Pick speed and turn. Roll BOOST to reach the hex, then DRIFT to hold your heading."],
   ["var(--atk)","ATK","Target a ship in your front arc. Lock on to cripple a system or stun crew, then fire."],
   ["var(--eng)","ENG","Spend energy on ENGINE, BOOST, DRIFT, WEAPONS. Repair with spare parts (d4 hull each)."],
@@ -539,13 +539,13 @@ function setupBody(pi){
   return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 1: CHOOSE THE BATTLEFIELD<span class="sub">Pick a map and a game mode. Then choose your ship. Player 2 will pick the weather.</span></div>
     <div class="classes facs">${Object.entries(MAPS).map(([k,mp])=>`<button class="cls ${m===k?"picked":""}" data-ui="selmap" data-v="${k}" id="sel-map-${k}" aria-pressed="${m===k}">
       <canvas class="mapimg" width="110" height="110" data-map="${k}" aria-hidden="true"></canvas><span class="nm">${mp.name.toUpperCase()}</span><span>${esc(mp.text)}</span></button>`).join("")}</div>
-    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Relic Race","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine. Or sink the other ship."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
-    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${md==="RELIC"?"Relic Race":"Duel"} ▸</button></div>`;
+    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine. Or sink the other ship."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
+    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${md==="RELIC"?"Gilt Fleece":"Duel"} ▸</button></div>`;
 }
 function weatherBody(pi){
   const st=UI.pickStorm||"CALM";
-  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${G.cfg.mode==="RELIC"?"Relic Race":"Duel"}. You decide whether a storm rises. Then choose your ship.</span></div>
-    <div class="classes">${[["CALM","Calm","No wind."],["STORM","Storm","The wind turns every two rounds. Into the wind DC +2, with the wind DC −1 and drag; shots without a lock −2. Haulers ignore drag but turn worse."]].map(([k,n,t])=>`<button class="cls ${st===k?"picked":""}" data-ui="selstorm" data-v="${k}" id="sel-storm-${k}" aria-pressed="${st===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
+  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${G.cfg.mode==="RELIC"?"Gilt Fleece":"Duel"}. You decide whether a storm rises. Then choose your ship.</span></div>
+    <div class="classes">${[["CALM","Calm","No wind."],["STORM","Storm · Sidon's Breath","The wind turns every two rounds. Into the wind DC +2, with the wind DC −1 and drag; shots without a lock −2. Hulks ignore drag but turn worse."]].map(([k,n,t])=>`<button class="cls ${st===k?"picked":""}" data-ui="selstorm" data-v="${k}" id="sel-storm-${k}" aria-pressed="${st===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
     <div class="btnrow"><button class="go" data-m="WX:${st}" id="m-confirm-weather">Confirm: ${st==="STORM"?"storm":"calm"} ▸</button></div>`;
 }
 const facChip=f=>f?`<span class="fchip" style="--fc:${FACTIONS[f].color}">${FACTIONS[f].name.toUpperCase()}</span>`:"";
@@ -562,7 +562,7 @@ function renderDraft(){
     <div class="classes">${Object.entries(CLASSES).map(([k,c])=>`<button class="cls ${cl===k?"picked":""} ${fa&&!shipAllowed(k,fa)?"taken":""}" data-ui="selcls" data-v="${k}" id="sel-${k}" aria-pressed="${cl===k}" ${fa&&!shipAllowed(k,fa)?"disabled":""}>
       ${sideCanvas(k,s.pid,fa)}<span class="clshead">${shipCanvas(k,s.pid,fa,"big")}<span class="nm">${c.name.toUpperCase()}<em>${c.role.toUpperCase()} · ${c.size.toUpperCase()}</em></span></span>
       <span class="row"><span>HULL ${c.hull}</span><span>ENERGY ${c.energy}</span><span>PARTS ${c.parts}</span></span><span>${esc(c.text)}</span><span class="dim">${esc(c.lore)}</span></button>`).join("")}</div>
-    <div class="prompt">FACTION<span class="sub">Each crew member of your faction adds +${KINDRED_HULL} hull. Scrappers won't sail the Construct; Drifters won't sail the Dreadnought.</span></div>
+    <div class="prompt">FACTION<span class="sub">Each crew member of your faction adds +${KINDRED_HULL} hull. Mirdun won't sail the Toma; Yol won't sail the Trem.</span></div>
     <div class="classes facs">${Object.entries(FACTIONS).map(([k,f])=>`<button class="cls fac ${fa===k?"picked":""} ${cl&&!shipAllowed(cl,k)?"taken":""}" style="--fc:${f.color}" data-ui="selfac" data-v="${k}" id="sel-${k}" aria-pressed="${fa===k}" ${cl&&!shipAllowed(cl,k)?"disabled":""}>
       <span class="nm" style="color:${f.color}">${f.name.toUpperCase()}<em>${esc(f.long.toUpperCase())}</em></span><span>${esc(f.perk)}</span><span class="dim">“${esc(f.creed)}”</span>
       <span class="dim">Crew: ${CREW.filter(c=>c.f===k).map(c=>c.name).join(", ")}</span></button>`).join("")}</div>
@@ -579,7 +579,7 @@ function renderDraft(){
     <div class="btnrow">${pk.length===slots?`<button class="go" data-m="CREW:${pk.join(",")}" id="m-confirm-crew">Sail with ${pk.map(k=>CREW_BY[k].name).join(", ")} ▸</button>`:`<button class="go" disabled>Choose ${slots-pk.length} more</button>`}<button data-ui="randpick" id="btn-rand">Fill randomly</button>${pk.length?`<button data-ui="clearcrew" id="btn-clear">Clear</button>`:""}${undo}</div>`;
   }
   app.innerHTML=header()+`<section class="full" style="border-color:${P_COLORS[pi]}">${storyHTML()}${body}
-    ${G.cfg?`<div class="picks"><div class="dim">${MAPS[G.cfg.map].name} · ${G.cfg.mode==="RELIC"?"Relic Race":"Duel"}${G.cfg.storm===null?"":G.cfg.storm?" · storm":" · calm"}</div></div>`:""}
+    ${G.cfg?`<div class="picks"><div class="dim">${MAPS[G.cfg.map].name} · ${G.cfg.mode==="RELIC"?"Gilt Fleece":"Duel"}${G.cfg.storm===null?"":G.cfg.storm?" · storm":" · calm"}</div></div>`:""}
     <div class="picks">${G.ships.map(sh=>`<div style="color:${P_COLORS[sh.pid-1]}">P${sh.pid}: ${sh.cls?CLASSES[sh.cls].name:"—"} ${facChip(sh.fac)} · ${sh.crew.map(c=>CREW_BY[c.key].name).join(", ")||"no crew yet"}</div>`).join("")}</div></section>`;
   paintFaces(); paintShips(); paintMaps();
 }
@@ -717,20 +717,20 @@ function renderGame(){
       <details class="help" id="record-box"><summary>Game record</summary><div class="record" id="record"></div></details>
       <details class="help"><summary>How the computer plays</summary><ul>
       <li>As Player 2 it picks the weather first: d6 1–4 calm, 5–6 storm.</li>
-      <li>Setup: faction d6 1–2 Scrappers, 3–4 Nomads, 5–6 Drifters. Ship d6 1 Skiff, 2 Hauler, 3 Dreadnought, 4 Construct, 5–6 its faction's ship (Scrappers Dreadnought, Nomads Hauler, Drifters Skiff). Crew: a fixed list for its faction.</li>
+      <li>Setup: faction d6 1–2 Mirdun, 3–4 Vesti, 5–6 Yol. Ship d6 1 Lembo, 2 Hulk, 3 Trem, 4 Toma, 5–6 its faction's ship (Mirdun Trem, Vesti Hulk, Yol Lembo). Crew: a fixed list for its faction.</li>
       <li>Each turn it rolls two d6. Intent: engage on 2+ while its hull is at least half, on 4+ when below half; otherwise it escapes. Style: 1–3 easy (always the lowest DC), 4–6 risky (always the highest DC).</li>
       <li>Engage: NAV → ATK → ENG, flying to a hex 1–3 from you and turning to face you. Escape: ENG → NAV → ATK, flying as far away as it can and turning away.</li>
       <li>It never turns its bow straight into rock: if rock lies right ahead, it takes the nearest open direction. Boxed in, it pivots toward the side with fewer rocks and keeps turning that way. It lands where it hurts least: sand before dunes, dunes before scree.</li>
-      <li>Relic Race: while the relic is free it flies for it; carrying it, it flies for its exit.</li>
-      <li>It gives a crew order as soon as it is useful: KAEL's Double Tap after the first shot, RHO's Battle Stations for a second shot, IVO's Surge only if a roll is still coming, TASSA's All Hands only to call up someone resting, KESTREL's Ram! only when it can reach you (and then it rams), ANA at 3+ missing hull, DOV's Brace when you are close, HESK forges weapons first.</li>
+      <li>Gilt Fleece: while the relic is free it flies for it; carrying it, it flies for its exit.</li>
+      <li>It gives a crew order as soon as it is useful: PARRI's Double Tap after the first shot, EKTO's Battle Stations for a second shot, PANDRA's Surge only if a roll is still coming, KABBA's All Hands only to call up someone resting, THESSA's Ram! only when it can reach you (and then it rams), MAKAO at 3+ missing hull, NYAS's Brace when you are close, TALO forges weapons first.</li>
       <li>It targets you when you are in its arc, reloads when empty, locks on, then fires as often as it may. Critical aim d6: 1–3 weapons, 4–5 speed, 6 crew.</li>
       <li>Engineering: below half hull it repairs while it has parts, then powers up WPN, BST, DFT (escaping: ENGINE, BST, DFT).</li>
       <li>Its dice come from the game seed, so the same game always plays out the same way. You can run it with real dice using these rules.</li></ul></details>
       <details class="help"><summary>Rules quick reference</summary><ul>
-      <li>Skiff: hard to hit (+1 AC), speed 4. Hauler: 22 hull, 4 crew, straights fly 2 hexes further, turns at most 2 steps (+1 DC each), −1 AC. Dreadnought: broadside arc along both sides; twin guns, every shot rolls to hit twice, each hit does half damage. Construct: hovers (slides sideways, wide turns cost no DC), fires all round at range 1–2, only 12 hull. One captain per crew, of your own faction.</li>
+      <li>Lembo: hard to hit (+1 AC), speed 4. Hulk: 22 hull, 4 crew, straights fly 2 hexes further, turns at most 2 steps (+1 DC each), −1 AC. Trem: broadside arc along both sides; twin guns, every shot rolls to hit twice, each hit does half damage. Toma: hovers (slides sideways, wide turns cost no DC), fires all round at range 1–2, only 12 hull. One captain per crew, of your own faction.</li>
       <li>Natural 20: +3 to your next roll this turn. Natural 1: the roll fails and a mishap follows (d6): 1–2 turned around, 3–4 engine stall (a boost also overshoots 2×), 5 disaster on deck, 6 lucky second chance.</li>
       <li><b>Rock</b> (grey slate, brown mesa) blocks: courses must not cross it, and a failed boost bounces back off the first rock it hits (crash, 3 damage). <b>Scree</b> (loose rubble) and <b>dunes</b> (light sand stripes) can be flown over, but ending a move on them deals 2 (scree) or 1 (dunes) damage.</li>
-      <li>Relic Race: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win.</li>
+      <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win.</li>
       <li>Storm: the wind turns every two rounds. Into the wind DC +2; with the wind DC −1 and drag 1 hex; shots without a lock −2.</li>
       <li>Rolls: d20 + modifiers must meet the DC or AC.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
       <li>Rock blocks shots: no firing through it (scree and dunes don't block). The red arc shows only hexes you can see.</li>
@@ -738,8 +738,8 @@ function renderGame(){
       <li>The open flats are in the middle. Rock gets denser further out, and canyons lead back in.</li>
       <li>Under 40% hull your energy cap drops to 1; under 20% it drops to 0 and all rolls get −1.</li>
       <li>Hit damage: d6 + 4 + WPN. A locked shot also cripples a system (−1 to its rolls) or stuns a crew member.</li>
-      <li>After an order, a crew member sits out your next 2 turns (Drifters: 1). Stunned crew lose their passive until the end of their next turn.</li>
-      <li>Factions: Scrappers +1 damage, epic orders after a hit. Nomads +1 to all rolls after a stable drift, epic orders after a stable drift. Drifters +1 boost and drift, every order rests only 1 turn. Each crew member of your faction adds +1 hull.</li></ul></details>
+      <li>After an order, a crew member sits out your next 2 turns (Yol: 1). Stunned crew lose their passive until the end of their next turn.</li>
+      <li>Factions: Mirdun +1 damage, epic orders after a hit. Vesti +1 to all rolls after a stable drift, epic orders after a stable drift. Yol +1 boost and drift, every order rests only 1 turn. Each crew member of your faction adds +1 hull.</li></ul></details>
       </div><div class="col" id="side"></div></div>`;
     initCanvas(document.getElementById("map"));
   }

@@ -246,12 +246,12 @@ function relInfo(q,r,dir){
 // back toward the centre. Salvage wrecks lie in the flats. Nothing stops you
 // leaving — the desert just makes coming back the easy way.
 const SPAWNS=[[0,5,0],[0,-5,3]];
-// Relic Race exits: behind each team's start, 12 hexes from the centre (always open ground).
+// Gilt Fleece exits: behind each team's start, 12 hexes from the centre (always open ground).
 const EXITS=[[0,12],[0,-12]];
 const MAPS={
-  WASTE:{name:"Wastelands",text:"Open flats in the middle, rock thickening outward, winding canyons leading back in."},
-  CANYON:{name:"Canyon",text:"One wide gorge between the starts. Open for a few hexes, then mountains: fight or evade at full speed."},
-  LABYRINTH:{name:"Labyrinth",text:"Swiss cheese: rock riddled with caves, linked by tight tunnels and a few wider passages."},
+  WASTE:{name:"Ilyan Flats",text:"Open flats in the middle, rock thickening outward, winding canyons leading back in."},
+  CANYON:{name:"Skillathroat",text:"One wide gorge between the starts. Open for a few hexes, then mountains: fight or evade at full speed."},
+  LABYRINTH:{name:"Labrint",text:"Swiss cheese: rock riddled with caves, linked by tight tunnels and a few wider passages."},
 };
 let T_SEED=1, T_MAP="WASTE", T_CACHE=new Map(), T_PULL=true;
 function setPull(v){ T_PULL=v; T_CACHE=new Map(); }
@@ -277,7 +277,7 @@ function dune(q,r,so){
 function ground(q,r,so,d,sc){ if(d<3) return 0; if(dune(q,r,so)) return 5; return scree(q,r,so,sc)?2:0; }
 // scree lies in patches (3x3-hex cells) on open ground
 function scree(q,r,so,dens){ return noise(Math.floor((q+60)/3),Math.floor((r+60)/3),1,11.11+so)>1-dens&&noise(q,r,1,22.2+so)>0.35; }
-// Labyrinth layout: caves (round holes) linked by tunnels 1 or 3 hexes wide. Built once per seed.
+// Labrint layout: caves (round holes) linked by tunnels 1 or 3 hexes wide. Built once per seed.
 let LAB=null;
 function labLayout(){
   if(LAB&&LAB.seed===T_SEED) return LAB;
@@ -357,7 +357,7 @@ const isObstacle=(q,r)=>{ const t=terrain(q,r); return t===1||t===3; };
 const isScree=(q,r)=>terrain(q,r)===2;
 const isDune=(q,r)=>terrain(q,r)===5;
 const landDmg=(s,t)=>t===2?(has(s,"ECO")?1:R.SCREE_DMG):t===5?R.DUNE_DMG:0;   // damage for ending a move here
-// How sharp a course is for its length. The Construct hovers: wide turns cost nothing, and it may slide
+// How sharp a course is for its length. The Toma hovers: wide turns cost nothing, and it may slide
 // sideways and slightly back (deviation up to 2).
 function angleDifficulty(dir,tq,tr,sq,sr,c){
   if(isObstacle(sq+tq,sr+tr)) return [0,false];
@@ -376,50 +376,50 @@ const sides=s=>{ const n=maxSide(s), o=[]; for(let d=-n;d<=n;d++) o.push(d); ret
 // Every ship sails under a faction; every crew member belongs to one.
 // Kindred: each crew member who shares the ship's faction adds +2 hull.
 const FACTIONS = {
-  MACHINE:{name:"Scrappers",long:"Followers of the Machine",color:"#c4622c",
+  MACHINE:{name:"Mirdun",long:"Followers of the Machine",color:"#c4622c",
     perk:"+1 damage on hits. Epic orders after a hit",creed:"The ship is the living body. Mercy is for the weak."},
-  HEART:{name:"Nomads",long:"Followers of the Heart",color:"#3fb0a0",
+  HEART:{name:"Vesti",long:"Followers of the Heart",color:"#3fb0a0",
     perk:"After a stable drift: +1 to all rolls. Epic orders after a stable drift",creed:"When the wind is right, crew and ship move as one."},
-  WIND:{name:"Drifters",long:"Followers of the Wind",color:"#e2c27a",
+  WIND:{name:"Yol",long:"Followers of the Wind",color:"#e2c27a",
     perk:"+1 to boost and drift rolls. Every order rests only 1 turn",creed:"Born to fly and fight. Owned by no one, lost never."},
 };
 const KINDRED_HULL=1;
-// Hulls a faction will not sail: Scrappers distrust the old-world relic, Drifters scorn the war junk.
+// Hulls a faction will not sail: Mirdun distrust the old-world relic, Yol scorn the war junk.
 const FORBIDDEN={MACHINE:["RELIC"],WIND:["DREAD"]};
 const shipAllowed=(cls,fac)=>!(FORBIDDEN[fac]||[]).includes(cls);
 const CLASSES = {
-  SKIFF:{name:"Skiff",role:"Runner",size:"Small",hull:13,energy:3,parts:3,bst:1,dft:2,atk:0,dmg:0,rep:2,ac:1,speed:4,salvage:2,
+  SKIFF:{name:"Lembo",role:"Runner",size:"Small",hull:13,energy:3,parts:3,bst:1,dft:2,atk:0,dmg:0,rep:2,ac:1,speed:4,salvage:2,
     text:"Small, easy to fly, easy to patch. Only 13 hull, but hard to hit (+1 AC), speed up to 4, +1 boost, +2 drift, 3 parts, repairs +2, wrecks give 2 parts.",lore:"A regatta catamaran of the dune sea: two knife hulls that skim like skis, a tall wing sail, no armour."},
-  HAULER:{name:"Hauler",role:"Fortress",size:"Huge",hull:22,energy:2,parts:2,bst:-1,dft:0,atk:0,dmg:0,rep:0,crew:4,ac:-1,maxSide:2,straight:2,turnDC:1,
+  HAULER:{name:"Hulk",role:"Fortress",size:"Huge",hull:22,energy:2,parts:2,bst:-1,dft:0,atk:0,dmg:0,rep:0,crew:4,ac:-1,maxSide:2,straight:2,turnDC:1,
     text:"Mobile fortress: 22 hull and room for 4 crew. Straight courses fly 2 hexes further at no cost, but it turns at most 2 steps (+1 DC per step), is a big target (−1 AC), has only 2 energy and −1 to boost rolls.",lore:"A great junk with battened sails and two smokestacks, riding on a fluke at each side. It carries a whole camp on its back."},
-  DREAD:{name:"Dreadnought",role:"Ripper",size:"Large",hull:17,energy:3,parts:1,bst:0,dft:0,atk:1,dmg:1,rep:0,twin:true,half:true,arc:"broadside",
+  DREAD:{name:"Trem",role:"Ripper",size:"Large",hull:17,energy:3,parts:1,bst:0,dft:0,atk:1,dmg:1,rep:0,twin:true,half:true,arc:"broadside",
     text:"Twin guns: every shot rolls to hit twice, each hit does half damage (+1 before halving). Steadier damage, fewer clean misses. Broadside cannons: a wide firing arc along both sides. +1 attack, one fewer part.",lore:"A war junk on a single fluke: a ram at the bow, cannons along both rails and a stack that never stops smoking."},
-  RELIC:{name:"Construct",role:"Relic",size:"Small",hull:12,energy:5,maxSide:4,hover:true,arc:"round",parts:2,bst:0,dft:0,atk:0,dmg:0,rep:0,
+  RELIC:{name:"Toma",role:"Relic",size:"Small",hull:12,energy:5,maxSide:4,hover:true,arc:"round",parts:2,bst:0,dft:0,atk:0,dmg:0,rep:0,
     text:"Old-world tech that hovers: it slides sideways (turns up to 4 steps, no extra DC for wide turns) and fires all round at range 1–2. 5 energy, but only 12 hull.",lore:"A small manta ray of old-world metal on one glowing fluke. Nobody knows who built it. It hums when the wind dies."},
 };
 // f = faction, st = station (phase where the order works)
 const CREW = [
-  // Followers of the Machine — Scrappers
-  {key:"IRONCAPT",capt:true,f:"MACHINE",name:"VOSS",role:"Iron Captain",st:"ATK",epic:"HIT",passive:"+1 attack rolls",order:"Knock Them Down!",text:"After a hit: stun a random enemy crew member (no lock needed)",pal:["#c08a68","#7a3a1c","#3a2418","#e8dcc8"]},
-  {key:"FORGE",capt:true,f:"MACHINE",name:"HESK",role:"Forge-Master",st:"ENG",epic:"HIT",passive:"+1 spare part at the start; repairs +1",order:"Forge",text:"Spend 1 part: +1 BOOST, DRIFT or WEAPONS, or +2 hull, for the rest of the game (each once)",pal:["#b88a68","#5a3420","#3a2418","#e8a040"]},
-  {key:"HARPOON",f:"MACHINE",name:"GRIT",role:"Harpooner",st:"ATK",epic:"HIT",passive:"+1 damage on hits",order:"Chain Shot",text:"After a hit, no lock needed: d6 1 speed, 2 boost, 3 drift, 4 weapons −1; 5–6 fire in the engines (enemy loses NAV or ENG next turn)",pal:["#a87050","#a4502a","#4a2c1c","#2a1a14"]},
-  {key:"MECHANIC",f:"MACHINE",name:"BRAKK",role:"Engineer",st:"ENG",passive:"Repair heals +1",order:"Field Fix",text:"All system damage −1",pal:["#c89068","#c06a28","#5a3a24","#e8dcc8"]},
-  {key:"TECH",f:"MACHINE",name:"IVO",role:"Reactor Tech",st:"ENG",passive:"+1 energy cap",order:"Surge",text:"Next roll this turn +5",pal:["#d8a888","#8a5a3a","#3a2a22","#5ab8b0"]},
-  {key:"QM",f:"MACHINE",name:"SAL",role:"Scavenger",st:"ENG",passive:"+1 part; reload gives 2 ammo",order:"Salvage",text:"+2 spare parts",pal:["#b88860","#6a4a30","#7a4a28","#c83c28"]},
-  // Followers of the Heart — Nomads
-  {key:"CAPTAIN",capt:true,f:"HEART",name:"RHO",role:"Captain",st:"ANY",epic:"DRIFT",passive:"+1 to all rolls",order:"Battle Stations",text:"Repeat this phase once",pal:["#e0b088","#e8d8b8","#7a4a2a","#2f8fb0"]},
-  {key:"ELDER",capt:true,f:"HEART",name:"TASSA",role:"Caravan Mother",st:"ANY",epic:"DRIFT",passive:"While your drift holds, your crew can't be stunned",order:"All Hands",text:"Your next order this turn ignores rest",pal:["#c89a78","#d8c8a0","#6a3a24","#e85a30"]},
-  {key:"GUNNER",f:"HEART",name:"KAEL",role:"Soldier",st:"ATK",epic:"DRIFT",passive:"+1 attack rolls",order:"Double Tap",text:"+1 ammo, fire again",pal:["#d09870","#5a3a24","#6a4024","#d8402c"]},
-  {key:"BULWARK",f:"HEART",name:"DOV",role:"Bulwark",st:"ATK",passive:"Enemy attacks on you −1",order:"Brace",text:"Damage you take −3 until your next turn",pal:["#8a5a40","#b08048","#4a3020","#e8b830"]},
-  {key:"ECO",f:"HEART",name:"FENN",role:"Ecologist",st:"NAV",epic:"DRIFT",passive:"Rock crashes and scree deal only 1 damage",order:"Sandstorm",text:"Enemy −2 to all rolls on their next turn",pal:["#c8a078","#7a8a3a","#6a4a30","#3ab89a"]},
-  {key:"MEDIC",f:"HEART",name:"ANA",role:"Medic",st:"ENG",epic:"DRIFT",passive:"Your stunned crew recover at the start of your turn",order:"Patch Up",text:"Heal 3 hull, no parts needed",pal:["#f0c8a8","#a04a2a","#7a3a28","#c84a9a"]},
-  // Followers of the Wind — Drifters
-  {key:"WINDCAPT",capt:true,f:"WIND",name:"SELA",role:"Wind Captain",st:"NAV",passive:"A failed drift still lets you set your heading. Epic, Song of the Wind: below half hull, engine power adds no DC and +2 to boost rolls",order:"Tailwind",text:"Next boost this turn: DC −4",pal:["#d8b090","#f0e6cc","#d8c08a","#5ad8e8"]},
-  {key:"STORMCAPT",capt:true,f:"WIND",name:"KESTREL",role:"Storm Rider",st:"NAV",passive:"Ignores natural 1s (one reroll) and storm drag",order:"Ram!",text:"End this move on the enemy's hex: they take 6, you take 1",pal:["#c89070","#e0c890","#b89058","#f0d040"]},
-  {key:"ACE",f:"WIND",name:"VEX",role:"Ace Pilot",st:"NAV",passive:"+2 boost rolls",order:"Afterburn",text:"Next boost auto-succeeds",pal:["#f0c098","#e0b860","#c8a060","#f0a040"]},
-  {key:"DRIFTER",f:"WIND",name:"ORO",role:"Wayfinder",st:"NAV",passive:"+2 drift rolls",order:"Evasive",text:"Enemy attacks −3 until your next turn",pal:["#b07850","#c8a878","#e0cc9a","#6ae0c8"]},
-  {key:"SPOTTER",f:"WIND",name:"NYX",role:"Spotter",st:"ATK",passive:"+3 lock rolls",order:"Auto-Lock",text:"Instant lock, no roll",pal:["#f0d0b0","#e8d8a8","#b89058","#e86a8a"]},
-  {key:"JAMMER",f:"WIND",name:"ZED",role:"Jammer",st:"ATK",passive:"Enemy locks on you −2",order:"Jam Weapons",text:"Enemy −2 to lock and attack rolls on their next turn",pal:["#986848","#a08858","#d4b878","#a0e860"]},
+  // Followers of the Machine — Mirdun
+  {key:"IRONCAPT",capt:true,f:"MACHINE",name:"AYAS",role:"Iron Captain",st:"ATK",epic:"HIT",passive:"+1 attack rolls",order:"Knock Them Down!",text:"After a hit: stun a random enemy crew member (no lock needed)",pal:["#c08a68","#7a3a1c","#3a2418","#e8dcc8"]},
+  {key:"FORGE",capt:true,f:"MACHINE",name:"TALO",role:"Forge-Master",st:"ENG",epic:"HIT",passive:"+1 spare part at the start; repairs +1",order:"Forge",text:"Spend 1 part: +1 BOOST, DRIFT or WEAPONS, or +2 hull, for the rest of the game (each once)",pal:["#b88a68","#5a3420","#3a2418","#e8a040"]},
+  {key:"HARPOON",f:"MACHINE",name:"FILOK",role:"Harpooner",st:"ATK",epic:"HIT",passive:"+1 damage on hits",order:"Chain Shot",text:"After a hit, no lock needed: d6 1 speed, 2 boost, 3 drift, 4 weapons −1; 5–6 fire in the engines (enemy loses NAV or ENG next turn)",pal:["#a87050","#a4502a","#4a2c1c","#2a1a14"]},
+  {key:"MECHANIC",f:"MACHINE",name:"PEYO",role:"Engineer",st:"ENG",passive:"Repair heals +1",order:"Field Fix",text:"All system damage −1",pal:["#c89068","#c06a28","#5a3a24","#e8dcc8"]},
+  {key:"TECH",f:"MACHINE",name:"PANDRA",role:"Reactor Tech",st:"ENG",passive:"+1 energy cap",order:"Surge",text:"Next roll this turn +5",pal:["#d8a888","#8a5a3a","#3a2a22","#5ab8b0"]},
+  {key:"QM",f:"MACHINE",name:"TERSY",role:"Scavenger",st:"ENG",passive:"+1 part; reload gives 2 ammo",order:"Salvage",text:"+2 spare parts",pal:["#b88860","#6a4a30","#7a4a28","#c83c28"]},
+  // Followers of the Heart — Vesti
+  {key:"CAPTAIN",capt:true,f:"HEART",name:"EKTO",role:"Captain",st:"ANY",epic:"DRIFT",passive:"+1 to all rolls",order:"Battle Stations",text:"Repeat this phase once",pal:["#e0b088","#e8d8b8","#7a4a2a","#2f8fb0"]},
+  {key:"ELDER",capt:true,f:"HEART",name:"KABBA",role:"Caravan Mother",st:"ANY",epic:"DRIFT",passive:"While your drift holds, your crew can't be stunned",order:"All Hands",text:"Your next order this turn ignores rest",pal:["#c89a78","#d8c8a0","#6a3a24","#e85a30"]},
+  {key:"GUNNER",f:"HEART",name:"PARRI",role:"Soldier",st:"ATK",epic:"DRIFT",passive:"+1 attack rolls",order:"Double Tap",text:"+1 ammo, fire again",pal:["#d09870","#5a3a24","#6a4024","#d8402c"]},
+  {key:"BULWARK",f:"HEART",name:"NYAS",role:"Bulwark",st:"ATK",passive:"Enemy attacks on you −1",order:"Brace",text:"Damage you take −3 until your next turn",pal:["#8a5a40","#b08048","#4a3020","#e8b830"]},
+  {key:"ECO",f:"HEART",name:"KASSA",role:"Ecologist",st:"NAV",epic:"DRIFT",passive:"Rock crashes and scree deal only 1 damage",order:"Sandstorm",text:"Enemy −2 to all rolls on their next turn",pal:["#c8a078","#7a8a3a","#6a4a30","#3ab89a"]},
+  {key:"MEDIC",f:"HEART",name:"MAKAO",role:"Medic",st:"ENG",epic:"DRIFT",passive:"Your stunned crew recover at the start of your turn",order:"Patch Up",text:"Heal 3 hull, no parts needed",pal:["#f0c8a8","#a04a2a","#7a3a28","#c84a9a"]},
+  // Followers of the Wind — Yol
+  {key:"WINDCAPT",capt:true,f:"WIND",name:"KALI",role:"Wind Captain",st:"NAV",passive:"A failed drift still lets you set your heading. Epic, Song of the Wind: below half hull, engine power adds no DC and +2 to boost rolls",order:"Tailwind",text:"Next boost this turn: DC −4",pal:["#d8b090","#f0e6cc","#d8c08a","#5ad8e8"]},
+  {key:"STORMCAPT",capt:true,f:"WIND",name:"THESSA",role:"Storm Rider",st:"NAV",passive:"Ignores natural 1s (one reroll) and storm drag",order:"Ram!",text:"End this move on the enemy's hex: they take 6, you take 1",pal:["#c89070","#e0c890","#b89058","#f0d040"]},
+  {key:"ACE",f:"WIND",name:"IKKAR",role:"Ace Pilot",st:"NAV",passive:"+2 boost rolls",order:"Afterburn",text:"Next boost auto-succeeds",pal:["#f0c098","#e0b860","#c8a060","#f0a040"]},
+  {key:"DRIFTER",f:"WIND",name:"TIFS",role:"Wayfinder",st:"NAV",passive:"+2 drift rolls",order:"Evasive",text:"Enemy attacks −3 until your next turn",pal:["#b07850","#c8a878","#e0cc9a","#6ae0c8"]},
+  {key:"SPOTTER",f:"WIND",name:"ARGI",role:"Spotter",st:"ATK",passive:"+3 lock rolls",order:"Auto-Lock",text:"Instant lock, no roll",pal:["#f0d0b0","#e8d8a8","#b89058","#e86a8a"]},
+  {key:"JAMMER",f:"WIND",name:"LIJA",role:"Jammer",st:"ATK",passive:"Enemy locks on you −2",order:"Jam Weapons",text:"Enemy −2 to lock and attack rolls on their next turn",pal:["#986848","#a08858","#d4b878","#a0e860"]},
 ];
 const CREW_BY = Object.fromEntries(CREW.map(c=>[c.key,c]));
 
@@ -481,17 +481,17 @@ function integrity(G,s){
 }
 function crewMods(s,kind,target,consume){
   const m=[];
-  if(has(s,"CAPTAIN")) m.push([1,"RHO"]);
-  if(kind==="ATK"&&has(s,"IRONCAPT")) m.push([1,"VOSS"]);
-  if((kind==="BOOST"||kind==="DRIFT")&&s.fac==="WIND") m.push([1,"Drifters"]);
-  if(s.fac==="HEART"&&s.f&&s.f.drift) m.push([1,"Nomads"]);
+  if(has(s,"CAPTAIN")) m.push([1,"EKTO"]);
+  if(kind==="ATK"&&has(s,"IRONCAPT")) m.push([1,"AYAS"]);
+  if((kind==="BOOST"||kind==="DRIFT")&&s.fac==="WIND") m.push([1,"Yol"]);
+  if(s.fac==="HEART"&&s.f&&s.f.drift) m.push([1,"Vesti"]);
   if((kind==="LOCK"||kind==="ATK")&&s.jamW) m.push([-2,"jammed"]);
   if(s.storm) m.push([-2,"sandstorm"]);
-  if(kind==="BOOST"&&has(s,"ACE")) m.push([2,"VEX"]);
+  if(kind==="BOOST"&&has(s,"ACE")) m.push([2,"IKKAR"]);
   if(kind==="BOOST"&&songOfWind(s)) m.push([2,"Song of the Wind"]);
-  if(kind==="DRIFT"&&has(s,"DRIFTER")) m.push([2,"ORO"]);
-  if(kind==="ATK"&&has(s,"GUNNER")) m.push([1,"KAEL"]);
-  if(kind==="LOCK"&&has(s,"SPOTTER")) m.push([3,"NYX"]);
+  if(kind==="DRIFT"&&has(s,"DRIFTER")) m.push([2,"TIFS"]);
+  if(kind==="ATK"&&has(s,"GUNNER")) m.push([1,"PARRI"]);
+  if(kind==="LOCK"&&has(s,"SPOTTER")) m.push([3,"ARGI"]);
   if(s.surge>0){ m.push([s.surge,"surge"]); if(consume) s.surge=0; }
   if(s.momentum>0){ m.push([s.momentum,"natural 20"]); if(consume) s.momentum=0; }
   if(s.upg){ if(kind==="BOOST"&&s.upg.bst) m.push([s.upg.bst,"forged"]); if(kind==="DRIFT"&&s.upg.dft) m.push([s.upg.dft,"forged"]);
@@ -499,17 +499,17 @@ function crewMods(s,kind,target,consume){
   if(target){
     if(kind==="LOCK"&&has(target,"JAMMER")) m.push([-2,"jammer"]);
     if(kind==="ATK"&&target.evasive) m.push([-3,"evasive"]);
-    if(kind==="ATK"&&has(target,"BULWARK")) m.push([-1,"DOV"]);
+    if(kind==="ATK"&&has(target,"BULWARK")) m.push([-1,"NYAS"]);
   }
   return m;
 }
 // d20 checks. Natural 20: +3 to the next d20 roll this turn. Natural 1: the check fails and a mishap
 // (d6) follows: 1-2 turned around, 3-4 engine stall, 5 disaster on deck, 6 lucky second chance.
-// KESTREL rerolls a natural 1 once. Sets G.nat to 1 or 20 for callers (a natural-1 boost overshoots 2x).
+// THESSA rerolls a natural 1 once. Sets G.nat to 1 or 20 for callers (a natural-1 boost overshoots 2x).
 function rollCheck(G,label,sides,mods,vs,vsLabel,pid,second){
   const s=G.ships[pid-1];
   let v=rnd(G,sides);
-  if(sides===20&&v===1&&!second&&s&&has(s,"STORMCAPT")){ log(G,"KESTREL laughs off the bad luck: reroll.","crew"); v=rnd(G,sides); }
+  if(sides===20&&v===1&&!second&&s&&has(s,"STORMCAPT")){ log(G,"THESSA laughs off the bad luck: reroll.","crew"); v=rnd(G,sides); }
   const m=mods.filter(x=>x[0]!==0), total=v+m.reduce((a,x)=>a+x[0],0);
   const nat=sides===20&&(v===1||v===20)?v:0, ok=nat===1?false:total>=vs;
   G.roll={label,sides,die:v,mods:m,total,vs:`${vsLabel} ${vs}`,ok,pid,nat};
@@ -536,8 +536,12 @@ function rollCheck(G,label,sides,mods,vs,vsLabel,pid,second){
 const TALES={
   open:["The bazaar burns behind you. Somewhere past the dunes lies Europa, and only one of these ships will carry the tale.",
         "Two hulls drift across the salt-flats of Tethys. The old roads to Europa are wide enough for one.",
-        "Wind scours the bones of the old world. Two crews have heard the same rumour of a relic, and neither will share it."],
-  turnFar:["{p} scans the horizon. A dust plume, far off, betrays the enemy.","The badlands swallow sound. {p}'s lookout swears the enemy is still out there."],
+        "Wind scours the bones of the old world. Two crews have heard the same rumour of a relic, and neither will share it.",
+        "The old songs say a city once burned for ten years over one prize. The songs say a lot of things."],
+  turnFar:["{p} scans the horizon. A dust plume, far off, betrays the enemy.",
+           "Rust-fingered dawn spreads over the dunes. {p} is already moving.",
+           "{p}'s lookout hums an old song about a man who took ten years to sail home. Nobody knows the end.",
+           "The old songs tell of a horse full of men. {p}'s crew laughs at that one, then checks the cargo.","The badlands swallow sound. {p}'s lookout swears the enemy is still out there."],
   turnNear:["{p} can see the enemy's crew on deck now. Nobody speaks.","Close enough to hear their engines. {p} readies for a fight."],
   boostOk:["{p}'s engines roar and the hull leaps across the sand."],
   boostFail:["{p}'s boost kicks too hard. The ship skates far past the mark."],
@@ -555,17 +559,18 @@ const TALES={
   win:["{p} stands alone on the sand. The road to Europa is theirs, for now."],
   fire:["Fire in the engines! Flames lick through {t}'s {s}."],
   mishap:["Everything goes wrong at once on {p}.","A bad gust, a snapped line, a scream: {p} is in trouble."],
-  relic:["{p} hauls the relic aboard. It hums. Somewhere, two gates in the dunes light up."],
+  relic:["{p} hauls the relic aboard: a hide of gilded thread, older than anyone's grandmother's songs. It hums. Somewhere, two gates in the dunes light up."],
   escape:["{p} carries the relic through the gate. The road to Europa opens for them alone."],
   // the battlefield (Player 1's choice) and the weather (Player 2's)
-  mapWASTE:["The Wastelands: open flats ringed by broken stone. Canyons wind back toward the middle, and every crew knows them.",
-            "Salt flats, then rubble, then mountains. In the Wastelands you can run, but the desert always brings you back."],
-  mapCANYON:["The Canyon: one gorge, walls of slate and rust on both sides. There is no going around. Only through.",
-             "Somewhere above the gorge, birds circle. Down in the Canyon, two ships can already hear each other's engines."],
-  mapLABYRINTH:["The Labyrinth: a mountain eaten hollow. Caves open into caves, linked by tunnels barely wider than a hull.",
+  mapWASTE:["The Ilyan Flats: open flats ringed by broken stone. Canyons wind back toward the middle, and every crew knows them.",
+            "Salt flats, then rubble, then mountains. In the Ilyan Flats you can run, but the desert always brings you back."],
+  mapCANYON:["The Skillathroat: one gorge, walls of slate and rust on both sides. There is no going around. Only through.",
+             "Somewhere above the gorge, birds circle. Down in the Skillathroat, two ships can already hear each other's engines."],
+  mapLABYRINTH:["The Labrint: a mountain eaten hollow. Caves open into caves, linked by tunnels barely wider than a hull.",
                 "Old miners called it the Cheese. Nobody who calls it that has ever flown through it at speed."],
   calm:["The air is still. Dust hangs over the dunes like breath on glass.","No wind today. Every engine can be heard for miles."],
-  storm:["A wall of sand rises on the horizon. The storm will turn, and keep turning, until one of you is gone.",
+  storm:["Sidon's Breath, the old crews call it. A wall of sand rises on the horizon, and the wind begins to turn.",
+         "A wall of sand rises on the horizon. The storm will turn, and keep turning, until one of you is gone.",
          "The sky goes brown at noon. Grit hisses against the hulls. Fly with the wind, or fight it."],
   windTurn:["The storm swings round. The sand that pushed {p} now pushes against it.","A howl from a new direction: the wind has turned."],
   turnHidden:["{p} can hear the enemy behind the rock, but cannot see it. Stone takes no sides.",
@@ -574,90 +579,90 @@ const TALES={
   dune:["{p} ploughs into a dune. Sand bursts over the deck and into every seam."],
   nat20:["Everything lines up on {p}: wind, hands, steel. For a moment the ship cannot fail."],
   lucky:["Disaster was one breath away. {p} gets a second chance and takes it."],
-  ramKestrel:["KESTREL laughs into the storm and drives {p}'s bow straight into the enemy hull."],
+  ramKestrel:["THESSA laughs into the storm and drives {p}'s bow straight into the enemy hull."],
 };
 // Orders, in the crew member's own voice. {p} = their ship, {t} = the enemy.
 const CREW_TALES={
-  IRONCAPT:["VOSS on {p}: \"Knock them down! I want them crawling!\"","VOSS strikes the rail with a fist of iron. \"Their crew. Now.\""],
-  FORGE:["HESK fires the forge on {p}'s deck. Sparks fly; the ship comes out harder than it went in.","\"Metal remembers every blow,\" says HESK, and hammers {p} into a better shape."],
-  HARPOON:["GRIT swings the chain gun round. \"Hold still, {t}.\"","GRIT spits, aims, and lets the chains fly."],
-  MECHANIC:["BRAKK dives into {p}'s engine room with a wrench in each hand.","\"She's not dying on my watch,\" BRAKK growls, welding as {p} shakes."],
-  TECH:["IVO pulls a lever marked DON'T. {p}'s reactor screams with joy.","IVO pours raw power into {p}'s cables until they glow."],
-  QM:["SAL drags a crate of scrap out of nowhere. \"Told you we'd need it.\""],
-  CAPTAIN:["RHO stands at {p}'s bow. \"Battle stations! Again, together!\"","RHO's voice carries over the engines. Every Nomad on {p} moves at once."],
-  ELDER:["TASSA raises her staff. \"All hands!\" Even the children on {p} grab a rope.","The Caravan Mother speaks once. Everyone on {p} listens."],
-  GUNNER:["KAEL fires twice before the first shell lands.","KAEL breathes out, slow. Then {p}'s gun barks twice."],
-  BULWARK:["DOV plants his feet on {p}'s deck. \"Brace! Let them come.\""],
-  ECO:["FENN reads the dunes and kicks the sand loose. A sandstorm swallows {t}.","FENN whispers to the desert. The desert answers, around {t}."],
-  MEDIC:["ANA moves from wound to wound across {p}'s deck. Nobody is left lying.","ANA's hands are red to the elbow. {p}'s crew get back up."],
-  WINDCAPT:["SELA sings one long note. The wind bends behind {p}'s sails.","SELA lifts her scarf to the gust. \"Tailwind, now.\""],
-  STORMCAPT:["KESTREL grins at {t}. \"Ram them. All the way through.\"","KESTREL takes the helm of {p} herself and aims for the enemy's heart."],
-  ACE:["VEX slams the throttle past the stop. {p} leaps like a startled animal.","\"Afterburn!\" VEX is laughing; nobody else on {p} is."],
-  DRIFTER:["ORO reads the ripples and steers {p} into a dance {t} cannot follow."],
-  SPOTTER:["NYX doesn't blink. \"Got them.\" {p}'s guns are already locked on {t}."],
-  JAMMER:["ZED's mouth-amp drops into a bass so deep that {t}'s targeting glass cracks.","ZED hums. On {t}, every screen fills with static."],
+  IRONCAPT:["AYAS on {p}: \"Knock them down! I want them crawling!\"","AYAS strikes the rail with a fist of iron. \"Their crew. Now.\""],
+  FORGE:["TALO fires the forge on {p}'s deck. Sparks fly; the ship comes out harder than it went in.","\"Metal remembers every blow,\" says TALO, and hammers {p} into a better shape."],
+  HARPOON:["FILOK swings the chain gun round. \"Hold still, {t}.\"","FILOK spits, aims, and lets the chains fly."],
+  MECHANIC:["PEYO dives into {p}'s engine room with a wrench in each hand.","\"She's not dying on my watch,\" PEYO growls, welding as {p} shakes."],
+  TECH:["PANDRA pulls a lever marked DON'T. {p}'s reactor screams with joy.","PANDRA pours raw power into {p}'s cables until they glow."],
+  QM:["TERSY drags a crate of scrap out of nowhere. \"Told you we'd need it.\""],
+  CAPTAIN:["EKTO stands at {p}'s bow. \"Battle stations! Again, together!\"","EKTO's voice carries over the engines. Every Vesti on {p} moves at once."],
+  ELDER:["KABBA raises her staff. \"All hands!\" Even the children on {p} grab a rope.","The Caravan Mother speaks once. Everyone on {p} listens."],
+  GUNNER:["PARRI fires twice before the first shell lands.","PARRI breathes out, slow. Then {p}'s gun barks twice."],
+  BULWARK:["NYAS plants his feet on {p}'s deck. \"Brace! Let them come.\""],
+  ECO:["KASSA reads the dunes and kicks the sand loose. A sandstorm swallows {t}.","KASSA whispers to the desert. The desert answers, around {t}."],
+  MEDIC:["MAKAO moves from wound to wound across {p}'s deck. Nobody is left lying.","MAKAO's hands are red to the elbow. {p}'s crew get back up."],
+  WINDCAPT:["KALI sings one long note. The wind bends behind {p}'s sails.","KALI lifts her scarf to the gust. \"Tailwind, now.\""],
+  STORMCAPT:["THESSA grins at {t}. \"Ram them. All the way through.\"","THESSA takes the helm of {p} herself and aims for the enemy's heart."],
+  ACE:["IKKAR slams the throttle past the stop. {p} leaps like a startled animal.","\"Afterburn!\" IKKAR is laughing; nobody else on {p} is."],
+  DRIFTER:["TIFS reads the ripples and steers {p} into a dance {t} cannot follow."],
+  SPOTTER:["ARGI doesn't blink. \"Got them.\" {p}'s guns are already locked on {t}."],
+  JAMMER:["LIJA's mouth-amp drops into a bass so deep that {t}'s targeting glass cracks.","LIJA hums. On {t}, every screen fills with static."],
 };
 const FACTION_TALES={
   MACHINE:{
-    turnFar:["{p} sniffs the wind for diesel. The engine purrs like a hungry animal.","The Scrappers of {p} press their ears to the hull and listen for the enemy's engine."],
-    turnNear:["{p}'s Scrappers bang wrenches on the rails. The ship wants a fight.","{p}'s Scrappers flick away their smokes, slap fresh paint on their faces and pull down their helmets."],
-    boostOk:["{p} bellows black smoke and lunges forward. The Scrappers howl with it."],
+    turnFar:["{p} sniffs the wind for diesel. The engine purrs like a hungry animal.","The Mirdun of {p} press their ears to the hull and listen for the enemy's engine."],
+    turnNear:["{p}'s Mirdun bang wrenches on the rails. The ship wants a fight.","{p}'s Mirdun flick away their smokes, slap fresh paint on their faces and pull down their helmets."],
+    boostOk:["{p} bellows black smoke and lunges forward. The Mirdun howl with it."],
     boostFail:["{p}'s pistons scream past the redline and the ship careens on. The crew curse the engine, then apologise to it."],
-    driftOk:["{p} drifts, chains rattling, and the Scrappers bang the hull in praise."],
-    driftFail:["{p} lurches sideways. Somewhere below, a Scrapper whispers sorry to the gearbox."],
-    crash:["{p} tears its plating on the rocks. The Scrappers wail as if they were the ones bleeding."],
+    driftOk:["{p} drifts, chains rattling, and the Mirdun bang the hull in praise."],
+    driftFail:["{p} lurches sideways. Somewhere below, a Mirdun whispers sorry to the gearbox."],
+    crash:["{p} tears its plating on the rocks. The Mirdun wail as if they were the ones bleeding."],
     hit:["Scrap-iron arrows hiss from {p}'s launchers and bite deep into {t}.","{p}'s rivet guns hammer {t}. Bolts and splinters fly."],
-    miss:["{p}'s metal arrows clatter off the stones. The Scrappers spit and reload."],
-    stun:["{c} of {t} goes down and {p}'s Scrappers cheer, hammering the rails."],
-    crit:["{t}'s Scrappers cry out as if wounded themselves: their {s} is hurt."],
-    repair:["{p}'s Scrappers stitch the hull with scrap and sing to the engine while they work."],
+    miss:["{p}'s metal arrows clatter off the stones. The Mirdun spit and reload."],
+    stun:["{c} of {t} goes down and {p}'s Mirdun cheer, hammering the rails."],
+    crit:["{t}'s Mirdun cry out as if wounded themselves: their {s} is hurt."],
+    repair:["{p}'s Mirdun stitch the hull with scrap and sing to the engine while they work."],
     win:["{p} rolls over the wreck, already stripping it. The Machine is fed. Europa waits."],
-    fire:["\"Fire in the engines!\" {p}'s Scrappers howl as flames gut {t}'s {s}. They want it to burn."],
-    relic:["{p}'s Scrappers drag the relic aboard and bolt it to the deck. Nobody asks what it is. It is theirs."],
+    fire:["\"Fire in the engines!\" {p}'s Mirdun howl as flames gut {t}'s {s}. They want it to burn."],
+    relic:["{p}'s Mirdun drag the relic aboard and bolt it to the deck. Nobody asks what it is. It is theirs."],
     escape:["{p} smashes through the gate, relic chained to the deck. The Machine has fed well today."],
-    windTurn:["The storm turns. {p}'s Scrappers lean into it and gun the engine. Wind is just another enemy."],
-    nat20:["{p}'s engine hits a note the Scrappers have only dreamed of. They weep, then howl."],
-    scree:["{p} grinds onto scree. The Scrappers feel every stone in their own bones."],
+    windTurn:["The storm turns. {p}'s Mirdun lean into it and gun the engine. Wind is just another enemy."],
+    nat20:["{p}'s engine hits a note the Mirdun have only dreamed of. They weep, then howl."],
+    scree:["{p} grinds onto scree. The Mirdun feel every stone in their own bones."],
   },
   HEART:{
-    turnFar:["{p}'s Nomads share the last of the water and watch the dunes together.","Around a small stove on {p}'s deck, the Nomads tell stories of Europa while the lookout watches."],
-    turnNear:["{p}'s Nomads clasp hands before the fight. Nobody will be left behind.","The enemy is close. {p}'s Nomads pull up their bandanas, push their sunglasses up and tip their hats to each other."],
+    turnFar:["{p}'s Vesti share the last of the water and watch the dunes together.","Around a small stove on {p}'s deck, the Vesti tell stories of Europa while the lookout watches."],
+    turnNear:["{p}'s Vesti clasp hands before the fight. Nobody will be left behind.","The enemy is close. {p}'s Vesti pull up their bandanas, push their sunglasses up and tip their hats to each other."],
     boostOk:["{p} surges ahead as one: every hand on a rope, every voice in the chant."],
-    boostFail:["{p} overshoots. The Nomads laugh it off and count heads. Everyone is still aboard."],
+    boostFail:["{p} overshoots. The Vesti laugh it off and count heads. Everyone is still aboard."],
     driftOk:["{p} swings round with the grace of a caravan that has done this a thousand times."],
-    driftFail:["{p} spins out. The Nomads grab each other until the deck stops moving."],
-    crash:["{p} strikes rock. The Nomads rush below, first to check on each other, then on the ship."],
-    hit:["{p}'s old longrifles crack in unison. The shots strike {t} true.","The Nomads of {p} fire the family guns, and {t} shudders."],
+    driftFail:["{p} spins out. The Vesti grab each other until the deck stops moving."],
+    crash:["{p} strikes rock. The Vesti rush below, first to check on each other, then on the ship."],
+    hit:["{p}'s old longrifles crack in unison. The shots strike {t} true.","The Vesti of {p} fire the family guns, and {t} shudders."],
     miss:["{p}'s volley falls short. The elders shake their heads: patience."],
-    stun:["{c} of {t} falls. On {p}, the Nomads lower their eyes for a moment before reloading."],
-    crit:["{t}'s Nomads call to each other over the noise: the {s} is hurt, but everyone is alive."],
-    repair:["{p}'s Nomads patch the hull together, passing tools hand to hand."],
-    win:["{p}'s Nomads stand on deck, counting every face. All here. Now, Europa."],
-    relic:["{p}'s Nomads lift the relic aboard together, carefully, the way you carry a sleeping child."],
-    escape:["{p} passes the gate with the relic. The Nomads will tell this story for a hundred years."],
-    windTurn:["The storm turns. On {p}, the Nomads tie each other to the rails and keep going."],
-    nat20:["For one moment every Nomad on {p} moves as one body. Nothing can stop them."],
-    dune:["{p} ploughs into a dune. The Nomads dig her out by hand, laughing, sand in every hat."],
+    stun:["{c} of {t} falls. On {p}, the Vesti lower their eyes for a moment before reloading."],
+    crit:["{t}'s Vesti call to each other over the noise: the {s} is hurt, but everyone is alive."],
+    repair:["{p}'s Vesti patch the hull together, passing tools hand to hand."],
+    win:["{p}'s Vesti stand on deck, counting every face. All here. Now, Europa."],
+    relic:["{p}'s Vesti lift the relic aboard together, carefully, the way you carry a sleeping child."],
+    escape:["{p} passes the gate with the relic. The Vesti will tell this story for a hundred years."],
+    windTurn:["The storm turns. On {p}, the Vesti tie each other to the rails and keep going."],
+    nat20:["For one moment every Vesti on {p} moves as one body. Nothing can stop them."],
+    dune:["{p} ploughs into a dune. The Vesti dig her out by hand, laughing, sand in every hat."],
   },
   WIND:{
-    turnFar:["{p}'s sails catch a gust that smells of salt and somewhere else.","The Drifters on {p} pull their scarves tight and read the dune ripples like a map.","A low bass thrums from {p}'s deck, carried against the wind. Somewhere out there, other Drifters answer."],
-    turnNear:["{p}'s Drifters loosen the sails. Close enough to dance.","The enemy is near. Behind their scarves, {p}'s Drifters hum through their mouth-amps: a deep bass that rolls against the wind."],
+    turnFar:["{p}'s sails catch a gust that smells of salt and somewhere else.","The Yol on {p} pull their scarves tight and read the dune ripples like a map.","A low bass thrums from {p}'s deck, carried against the wind. Somewhere out there, other Yol answer."],
+    turnNear:["{p}'s Yol loosen the sails. Close enough to dance.","The enemy is near. Behind their scarves, {p}'s Yol hum through their mouth-amps: a deep bass that rolls against the wind."],
     boostOk:["{p} skims the dunes like a thrown stone."],
-    boostFail:["A rogue gust takes {p} too far. The Drifters only laugh: the wind decides."],
+    boostFail:["A rogue gust takes {p} too far. The Yol only laugh: the wind decides."],
     driftOk:["{p} slides around the turn, sails singing."],
-    driftFail:["{p} spins like a leaf. The Drifters hold on and wait for the wind to be kind."],
-    crash:["{p} clips a ridge. The Drifters curse the stone that would not move."],
+    driftFail:["{p} spins like a leaf. The Yol hold on and wait for the wind to be kind."],
+    crash:["{p} clips a ridge. The Yol curse the stone that would not move."],
     hit:["Glass-tipped bolts sing from {p}'s sail-bows and shatter on {t}.","{p} fires from the wind's blind side and {t} never sees it coming."],
     miss:["{p}'s bolts vanish into the sand. The wind was not with them."],
-    stun:["{c} of {t} drops. On {p}, a Drifter's mouth-amp drops to a slow, satisfied bass."],
-    crit:["{t}'s Drifters groan as their {s} sputters. The wind turns its back."],
-    repair:["{p}'s Drifters patch the sails and tie new knots, singing to the breeze."],
-    win:["{p}'s sails fill. The Drifters turn toward the horizon. Europa is a direction, not a place."],
-    relic:["{p} snatches the relic in passing. The Drifters' bass drops to a single, triumphant note."],
+    stun:["{c} of {t} drops. On {p}, a Yol's mouth-amp drops to a slow, satisfied bass."],
+    crit:["{t}'s Yol groan as their {s} sputters. The wind turns its back."],
+    repair:["{p}'s Yol patch the sails and tie new knots, singing to the breeze."],
+    win:["{p}'s sails fill. The Yol turn toward the horizon. Europa is a direction, not a place."],
+    relic:["{p} snatches the relic in passing. The Yol's bass drops to a single, triumphant note."],
     escape:["{p} slips through the gate like a breath of wind. The relic is gone, and so are they."],
-    windTurn:["The storm turns, and {p}'s Drifters turn with it, already humming the new song."],
-    nat20:["The wind and {p} want the same thing. The Drifters stop singing and simply fly."],
-    dune:["{p} skims a dune too low. The Drifters shake the sand from their scarves and pretend it was on purpose."],
+    windTurn:["The storm turns, and {p}'s Yol turn with it, already humming the new song."],
+    nat20:["The wind and {p} want the same thing. The Yol stop singing and simply fly."],
+    dune:["{p} skims a dune too low. The Yol shake the sand from their scarves and pretend it was on purpose."],
   },
 };
 function tell(G,key,vars,fac){
@@ -677,7 +682,7 @@ function startTurn(G,idx){
   const w=windNow(G); s.windFrom=w; if(w!==null&&G.turn>1&&w!==G.lastWind){ log(G,`The storm turns: wind from the ${DIR_NAMES[w]}.`,"bad"); tell(G,"windTurn",{p:cname(s)},s.fac); } G.lastWind=w;
   s.f={targeted:false,reloaded:false,shots:0,drift:false,locked:false,debuff:null};
   s.evasive=false; s.brace=false; s.crew.forEach(c=>{ if(c.rest>0) c.rest--; });
-  if(has(s,"MEDIC")&&s.crew.some(c=>c.stun)){ s.crew.forEach(c=>c.stun=false); log(G,`ANA tends the wounded: ${shipName(s)} crew back on their feet.`,"ok"); }
+  if(has(s,"MEDIC")&&s.crew.some(c=>c.stun)){ s.crew.forEach(c=>c.stun=false); log(G,`MAKAO tends the wounded: ${shipName(s)} crew back on their feet.`,"ok"); }
   G.repeated=false; G.phase="CMD"; G.queue=[]; G.qi=0; G.st="cmd"; G.target=null; G.roll=null; G.aim=null;
   log(G,`— Turn ${G.turn}: Player ${s.pid} —`,"p"+s.pid);
   if(s.lostPhase) log(G,`Fire in the engines! ${shipName(s)} cannot use ${s.lostPhase} this turn.`,"bad");
@@ -706,9 +711,9 @@ function endPhase(G){ if(G.qi+1<G.queue.length) beginPhase(G,G.qi+1); else endTu
 
 function navOption(s,speed,side){
   if(Math.abs(side)>maxSide(s)) return null;
-  const c=cls(s), ee=effEngine(s), free=side===0?(c.straight||0):0, total=speed+ee*R.ENG_DIST_BONUS;   // Hauler: straights fly further
+  const c=cls(s), ee=effEngine(s), free=side===0?(c.straight||0):0, total=speed+ee*R.ENG_DIST_BONUS;   // Hulk: straights fly further
   const [rq,rr]=navToCoords(s.o,side,total+free-1);
-  let [m,ok]=angleDifficulty(s.o,rq,rr,s.q,s.r,c); m+=Math.abs(side)*(c.turnDC||0);   // Hauler: +1 DC per turn step
+  let [m,ok]=angleDifficulty(s.o,rq,rr,s.q,s.r,c); m+=Math.abs(side)*(c.turnDC||0);   // Hulk: +1 DC per turn step
   if(!ok||!pathClear(s.q,s.r,s.q+rq,s.r+rr)) return null;            // path rule: no flying through rock
   const mult=songOfWind(s)?1:1+ee*R.ENG_DC_MULT;                     // Song of the Wind: engine power costs no DC
   let dc=Math.trunc((R.DC_BASE+total+m)*mult)-(s.tailwind?4:0), wind=null;
@@ -721,8 +726,8 @@ function navOption(s,speed,side){
 }
 function allNavOptions(s){ const o=[]; for(let sp=1;sp<=maxSpeed(s);sp++) for(const sd of sides(s)){ const x=navOption(s,sp,sd); if(x) o.push(x);} return o; }
 // Firing arcs (range 1–3): normally 3 steps either side of the bow (all round at range 1, about 210° at
-// range 2, 140° at range 3). Dreadnought broadsides: 2 steps per range (about 270° at range 2, 260° at 3).
-// Construct: all round at range 1–2, the normal front arc at range 3.
+// range 2, 140° at range 3). Trem broadsides: 2 steps per range (about 270° at range 2, 260° at 3).
+// Toma: all round at range 1–2, the normal front arc at range 3.
 function arcWidth(s,range){ const a=cls(s).arc; return a==="broadside"?Math.max(3,2*range):a==="round"&&range<=2?99:3; }
 const inArc=(s,dq,dr)=>{ const [side,sp]=relInfo(dq,dr,s.o); return side!==null&&sp>=0&&sp<=2&&Math.abs(side)<=arcWidth(s,sp+1); };
 function arcInfo(s,t){
@@ -750,7 +755,7 @@ function checkWin(G){
   return false;
 }
 function stunCrew(G,t,by){
-  if(has(t,"ELDER")&&t.f.drift){ log(G,`TASSA holds ${shipName(t)}'s crew together: nobody goes down.`,"ok"); return; }
+  if(has(t,"ELDER")&&t.f.drift){ log(G,`KABBA holds ${shipName(t)}'s crew together: nobody goes down.`,"ok"); return; }
   const pool=t.crew.filter(c=>!c.stun);
   if(!pool.length){ log(G,"No crew left to stun."); return; }
   const c=pool[rnd(G,pool.length)-1]; c.stun=true;
@@ -839,7 +844,7 @@ function legal(G){
   return L;
 }
 
-// Crew are picked in one move:  CREW:KEY1,KEY2,KEY3  (Hauler: 4).  Crew are not exclusive.
+// Crew are picked in one move:  CREW:KEY1,KEY2,KEY3  (Hulk: 4).  Crew are not exclusive.
 function validCrewMove(G,a){
   if(G.st!=="draft"||!a.startsWith("CREW:")) return false;
   const s=G.ships[actor(G)]; if(!s.cls) return false;
@@ -848,7 +853,7 @@ function validCrewMove(G,a){
   return keys.length===crewSlots(s)&&new Set(keys).size===keys.length&&keys.every(k=>CREW_BY[k])
     &&capts.length<=1&&capts.every(k=>CREW_BY[k].f===s.fac);              // one captain, of your own faction
 }
-// The computer's crew for each faction, in pick order (a Hauler takes the 4th as well).
+// The computer's crew for each faction, in pick order (a Hulk takes the 4th as well).
 const AI_CREW={MACHINE:["IRONCAPT","HARPOON","TECH","MECHANIC"],HEART:["CAPTAIN","GUNNER","MEDIC","BULWARK"],WIND:["WINDCAPT","ACE","SPOTTER","DRIFTER"]};
 function defaultCrewMove(s,f){ return "CREW:"+AI_CREW[f].slice(0,crewSlots(s)).join(","); }
 function isLegal(G,a){ return validCrewMove(G,a)||legal(G).includes(a); }
@@ -863,7 +868,7 @@ function apply(G,a){
     case "draft":
       if(head==="SET"){ G.cfg={map:arg,mode:arg2,storm:null}; setTerrain(G.seed,arg); tell(G,"map"+arg,{});
         if(arg2==="RELIC") G.relic={q:0,r:0,carrier:null};
-        log(G,`P1 picks the map: ${MAPS[arg].name}. Mode: ${arg2==="RELIC"?"Relic Race":"Duel"}.`); break; }
+        log(G,`P1 picks the map: ${MAPS[arg].name}. Mode: ${arg2==="RELIC"?"Gilt Fleece":"Duel"}.`); break; }
       if(head==="WX"){ G.cfg.storm=arg==="STORM"; tell(G,G.cfg.storm?"storm":"calm",{}); if(G.cfg.storm) G.windStart=hashStr("wind"+G.seed)%6;
         log(G,G.cfg.storm?"P2 calls up a storm.":"P2 picks calm weather."); break; }
       draftMove(G,head,arg,arg2); break;
@@ -941,12 +946,12 @@ function doBoost(G,speed,side){
   if(tt===4&&!G.looted.includes(k)){ const n=cls(s).salvage||1; G.looted.push(k); s.parts+=n; log(G,`${shipName(s)} salvages a wreck: +${n} spare part${n>1?"s":""}.`,"ok"); tell(G,"wreck",{p:cname(s)},s.fac); }
   const o=other(G,s);
   if(o.hp>0&&o.q===s.q&&o.r===s.r){
-    if(s.ram){ log(G,"Ram! KESTREL drives the bow straight into the enemy.","bad"); tell(G,"ramKestrel",{p:cname(s)}); damage(G,o,6); damage(G,s,1); }
+    if(s.ram){ log(G,"Ram! THESSA drives the bow straight into the enemy.","bad"); tell(G,"ramKestrel",{p:cname(s)}); damage(G,o,6); damage(G,s,1); }
     else { log(G,"Collision! Both ships rammed.","bad"); tell(G,"ram",{}); damage(G,s,R.CRASH_DMG); damage(G,o,R.CRASH_DMG); }
   }
   s.ram=false;
   if(checkWin(G)) return;
-  // Relic Race: pick the relic up by ending a move on it; bring it to your own exit to win
+  // Gilt Fleece: pick the relic up by ending a move on it; bring it to your own exit to win
   if(G.relic&&s.hp>0){
     if(!G.relic.carrier&&s.q===G.relic.q&&s.r===G.relic.r){ G.relic.carrier=s.pid; s.relic=true; G.exits=EXITS.map(e=>({q:e[0],r:e[1]}));
       log(G,`${shipName(s)} takes the relic! The exits open. The carrier gets −1 engine.`,"ok"); tell(G,"relic",{p:cname(s)},s.fac); }
@@ -961,7 +966,7 @@ function doDrift(G){
   if(G.st==="over"||checkWin(G)) return;
   s.f.drift=ok;
   if(ok){ log(G,"Drift stable. Set your heading.","ok"); G.st="nav_heading"; tell(G,"driftOk",{p:cname(s)},s.fac); }
-  else if(has(s,"WINDCAPT")){ log(G,"Drift failed, but SELA keeps the helm. Set your heading (no lock-on this turn).","bad"); tell(G,"driftFail",{p:cname(s)},s.fac); G.st="nav_heading"; }
+  else if(has(s,"WINDCAPT")){ log(G,"Drift failed, but KALI keeps the helm. Set your heading (no lock-on this turn).","bad"); tell(G,"driftFail",{p:cname(s)},s.fac); G.st="nav_heading"; }
   else { if(G.nat!==1) s.o=mod(s.o+(rnd(G,2)===1?-1:1),6); log(G,`Drift failed — spun out to ${DIR_NAMES[s.o]}.`,"bad"); tell(G,"driftFail",{p:cname(s)},s.fac); G.st="done"; }
 }
 function doLock(G){
@@ -975,7 +980,7 @@ function doFire(G){
   const s=S(G), t=tgt(G), ai=arcInfo(s,t);
   const ac=R.BASE_AC+R.AC_DIST[ai.range-1]+(cls(t).ac||0);            // small hulls are harder to hit
   s.ammo--; s.f.shots++;
-  // Twin guns (Dreadnought): one shot, two attack rolls; each hit does half damage.
+  // Twin guns (Trem): one shot, two attack rolls; each hit does half damage.
   const rolls=cls(s).twin?2:1; let hits=0;
   for(let i=0;i<rolls;i++){
     const stormPen=windNow(G)!==null&&!s.f.locked?-2:0;                 // storm: shots without a lock are harder
@@ -995,7 +1000,7 @@ function doDamage(G){
   tell(G,"hit",{p:cname(s),t:cname(t)},s.fac);
   for(let i=0;i<hits&&t.hp>0;i++){
     const v=rnd(G,6), mods=[[R.DMG_BONUS,"base"],[s.sys.wpn,"WPN"],[s.upg.wpn,"forged"],[cls(s).dmg,"hull class"],[-s.dmg.WEAPONS,"dmg"],
-      [has(s,"HARPOON")?1:0,"GRIT"],[s.fac==="MACHINE"?1:0,"Scrappers"],[t.brace?-3:0,"brace"]].filter(x=>x[0]!==0);
+      [has(s,"HARPOON")?1:0,"FILOK"],[s.fac==="MACHINE"?1:0,"Mirdun"],[t.brace?-3:0,"brace"]].filter(x=>x[0]!==0);
     const raw=Math.max(1,v+mods.reduce((a,x)=>a+x[0],0)), n=cls(s).half?Math.ceil(raw/2):raw;
     if(cls(s).half) mods.push([n-raw,"twin guns ½"]);
     G.roll={label:hits>1?`DAMAGE ${i+1}/${hits}`:"DAMAGE",sides:6,die:v,mods,total:n,dmg:true,pid:s.pid};
@@ -1040,10 +1045,10 @@ function useOrder(G,i,arg){
       break; }
     case "BULWARK": s.brace=true; break;
     case "ECO": other(G,s).storm=true; break;
-    case "MEDIC": { const h=Math.min(3,s.maxHp-s.hp); s.hp+=h; log(G,`ANA patches ${h} hull.`,"ok"); integrity(G,s); break; }
+    case "MEDIC": { const h=Math.min(3,s.maxHp-s.hp); s.hp+=h; log(G,`MAKAO patches ${h} hull.`,"ok"); integrity(G,s); break; }
     case "WINDCAPT": s.tailwind=true; break;
     case "FORGE": { const k=FORGE_STATS.find(x=>x[0]===arg)[1]; s.parts--; s.upg[k]=1;
-      if(k==="hull"){ s.maxHp+=2; s.hp+=2; } log(G,`HESK forges: ${arg==="HULL"?"+2 hull":"+1 "+arg} for the rest of the game.`,"ok"); break; }
+      if(k==="hull"){ s.maxHp+=2; s.hp+=2; } log(G,`TALO forges: ${arg==="HULL"?"+2 hull":"+1 "+arg} for the rest of the game.`,"ok"); break; }
     case "ELDER": s.allHands=true; break;
     case "STORMCAPT": s.ram=true; break;
   }
@@ -1061,22 +1066,22 @@ function useOrder(G,i,arg){
 // on a real table with real dice. Its dice come from the seed and the turn number
 // (not from the game's dice stream), so a replay always repeats its choices.
 //
-//  SETUP   Faction d6: 1–2 Scrappers, 3–4 Nomads, 5–6 Drifters.
-//          Ship d6: 1 Skiff, 2 Hauler, 3 Dreadnought, 4 Construct,
-//                   5–6 its faction's ship (Scrappers Dreadnought, Nomads Hauler, Drifters Skiff).
-//                   A ship its faction won't sail (Scrappers: Construct, Drifters: Dreadnought) becomes its faction's ship.
-//          Crew: its faction's list (AI_CREW below), captain first; a Hauler takes 4.
+//  SETUP   Faction d6: 1–2 Mirdun, 3–4 Vesti, 5–6 Yol.
+//          Ship d6: 1 Lembo, 2 Hulk, 3 Trem, 4 Toma,
+//                   5–6 its faction's ship (Mirdun Trem, Vesti Hulk, Yol Lembo).
+//                   A ship its faction won't sail (Mirdun: Toma, Yol: Trem) becomes its faction's ship.
+//          Crew: its faction's list (AI_CREW below), captain first; a Hulk takes 4.
 //          As Player 2 it picks the weather first: d6 1–4 calm, 5–6 storm.
 //  EACH TURN roll two d6:
 //          Intent: ENGAGE on 2+ while hull is at least half, on 4+ when below half; otherwise ESCAPE.
 //          Style:  1–3 EASY (always take the lowest DC), 4–6 RISKY (always take the highest DC).
 //  PLAN    Engage: NAV → ATK → ENG.   Escape: ENG → NAV → ATK.
 //  ORDERS  Give a crew order as soon as it is useful (first crew first):
-//          KAEL Double Tap after the first shot. RHO Battle Stations: engaging, repeat ATK after a shot with the
-//          enemy in arc; escaping, repeat NAV. IVO Surge only with a NAV or ATK phase still to come. TASSA All
-//          Hands only when someone is resting. KESTREL Ram! only with a course onto the enemy (then takes it).
-//          VEX, SELA only when a course is open. ANA when 3+ hull is missing. DOV Brace when the enemy is
-//          within 6 hexes. HESK forges weapons, then hull (escaping: hull first). Everything else: at once.
+//          PARRI Double Tap after the first shot. EKTO Battle Stations: engaging, repeat ATK after a shot with the
+//          enemy in arc; escaping, repeat NAV. PANDRA Surge only with a NAV or ATK phase still to come. KABBA All
+//          Hands only when someone is resting. THESSA Ram! only with a course onto the enemy (then takes it).
+//          IKKAR, KALI only when a course is open. MAKAO when 3+ hull is missing. NYAS Brace when the enemy is
+//          within 6 hexes. TALO forges weapons, then hull (escaping: hull first). Everything else: at once.
 //  NAV     Engage: a course ending 1–3 hexes from the enemy (none: the closest one).
 //          Escape: the course ending farthest from the enemy.
 //          Pick by Style (DC); ties: the straighter course, then the slower one.
@@ -1132,7 +1137,7 @@ function aiOrder(G,s,o,P,L){
   const ms=L.filter(m=>m.startsWith("O:")&&ok(s.crew[+m.split(":")[1]-1]));
   if(!ms.length) return undefined;
   const forge=ms.filter(m=>m.split(":").length===3);
-  if(forge.length&&ms[0].split(":").length===3){                                          // HESK: weapons and hull first
+  if(forge.length&&ms[0].split(":").length===3){                                          // TALO: weapons and hull first
     for(const k of P.engage?["WPN","HULL","BST","DFT"]:["HULL","BST","DFT","WPN"]){ const m=forge.find(x=>x.endsWith(":"+k)); if(m) return m; } }
   return ms[0];
 }
@@ -1151,7 +1156,7 @@ function aiMove(G){
   switch(G.st){
     case "cmd": { const plan=P.engage?["NAV","ATK","ENG"]:["ENG","NAV","ATK"]; return "Q:"+plan.find(p=>!G.queue.includes(p)&&p!==s.lostPhase); }
     case "nav_pick": {
-      if(s.ram){ const r=allNavOptions(s).find(x=>x.q===o.q&&x.r===o.r); if(r) return `B:${r.speed}:${r.side>0?"+":""}${r.side}`; }   // KESTREL: ram
+      if(s.ram){ const r=allNavOptions(s).find(x=>x.q===o.q&&x.r===o.r); if(r) return `B:${r.speed}:${r.side>0?"+":""}${r.side}`; }   // THESSA: ram
       const all=allNavOptions(s), hz=x=>landDmg(s,terrain(x.q,x.r)), low=Math.min(...all.map(hz)), opts=all.filter(x=>hz(x)===low);   // land where it hurts least
       if(!opts.length){
         if(s.aiTurnDir) return s.aiTurnDir;                               // keep turning the same way
@@ -1160,7 +1165,7 @@ function aiMove(G){
       }
       const dist=x=>hexDist(o.q-x.q,o.r-x.r);
       let pool;
-      // Relic Race: a free relic is the goal; the carrier heads for its exit
+      // Gilt Fleece: a free relic is the goal; the carrier heads for its exit
       const goal=G.relic&&!G.relic.carrier?G.relic:s.relic&&G.exits?G.exits[s.pid-1]:null;
       if(goal){ const gd=x=>hexDist(goal.q-x.q,goal.r-x.r), m=Math.min(...opts.map(gd)); pool=opts.filter(x=>gd(x)===m); }
       else if(P.engage){ pool=opts.filter(x=>dist(x)>=1&&dist(x)<=3); const seen=pool.filter(x=>lineOfSight(x.q,x.r,o.q,o.r)); if(seen.length) pool=seen; if(!pool.length){ const m=Math.min(...opts.map(dist)); pool=opts.filter(x=>dist(x)===m); } }
@@ -1218,8 +1223,8 @@ const SAVE_KEY="tethys.v2";
 const P_COLORS=["#ffcf4a","#5fd0ff"];
 const ST_COLOR={NAV:"var(--nav)",ATK:"var(--atk)",ENG:"var(--eng)",ANY:"var(--any)"};
 // 16x16 crew portraits, one template per faction (lowercase = colour from the crew palette).
-// Nomads: wastelanders with cowboy hats, sunglasses, bandanas, leather jackets.
-// Scrappers: helmets, smoke, painted faces, piercings.  Drifters: bedouin wraps, face scarves and
+// Vesti: wastelanders with cowboy hats, sunglasses, bandanas, leather jackets.
+// Mirdun: helmets, smoke, painted faces, piercings.  Yol: bedouin wraps, face scarves and
 // mouth amplifiers that send a deep bass against the wind.
 const PORTRAITS={"HEART": ["....hhhhhhhh....","...hhhhhhhhhh...","...hhHHHHHHhh...","hhhhhhhhhhhhhhhh",".hhhhhhhhhhhhhh.","....ssssssss....","...sggggggggs...","...sgGgssgGgs...","....ssssnsss....","....sssssss.....",".....snnnns.....","....bbbbbbbb....","..uubbbbbbbbuu..",".uuuUUbbbbUUuuu.","uuuuuuUbbUuuuuuu","uuuuuuuUUuuuuuuu"],"MACHINE": [".....mmmmmm...k.","....mhhhhhhm.k..","...mhhhhhhhhm.k.","...mHhhhhhhHm..k","...mmmmmmmmmm.k.","...ssssssssss...","...sppppppppsk..","...speppppeps...","...sppppppppsi..","....ssssnssss...","....sspsspssk...",".....siaaaiswk..","......ssssss....","..uuuuuUUuuuuu..",".uuuummuummuuuu.","uuuuuuuuuuuuuuuu"],"WIND": ["....hhhhhhhh....","...hhhhhhhhhh...","..hhhHHHHHHhhh..","..hhHssssssHhh..","..hhseesseeshh..","..hhssssssssh...","..huuuuuuuuuuha.","..huuUmaamUuuh.a","..huuumGGmuuuh.a","..huuuuaauuuuh.a","...uuuuuuuuuu.a.","..huuuuuuuuuuh..",".hhuuuUUUUuuuhh.","hhhuuuuuuuuuuhhh","hhuuuuuuuuuuuuhh","huuuuuuuuuuuuuuh"]};
 const HP_LOW=0.4;
@@ -1475,8 +1480,8 @@ function drawTerrain(cs){
     } }
   ctx.putImageData(img,0,0);
 }
-// Ships, seen from above with the bow up. Skiff: regatta catamaran. Hauler and Dreadnought: Chinese junks
-// with battened sails. Construct: an old-world manta ray. They hover over the dune sea (shadow + glow).
+// Ships, seen from above with the bow up. Lembo: regatta catamaran. Hulk and Trem: Chinese junks
+// with battened sails. Toma: an old-world manta ray. They hover over the dune sea (shadow + glow).
 // A = player colour, S = sail in the faction's colours, F = faction stripe.
 const SHIP_ART={"SKIFF": ["..o.....o..", ".oAo...oAo.", ".oAo...oAo.", ".oAo.S.oAo.", ".oAooSooAo.", ".oAotStoAo.", ".oAotmtoAo.", ".oAotStoAo.", ".oAooSooAo.", ".oAo.F.oAo.", ".osAo.oAso.", ".oso...oso.", "..g.....g.."], "HAULER": [".K......oooo......K.", ".K.....oAAAAo.....K.", ".K....oAwwwwAo....K.", ".K...oAwwwwwwAo...K.", ".K..oAwSSSSSSwAo..K.", ".K..oAwrrrrrrwAo..K.", ".K.oAwwSSSSSSwwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwrrrrrrrrwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwwxxmmxxwwAo.K.", ".K.oAwwxxwwxxwwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwrrrrrrrrwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAddddddddddAo.K.", ".K.oAdFFFFFFFFdAo.K.", ".K.oAAAAAAAAAAAAo.K.", ".K..oooooooooooo..K.", ".....g..g..g..g....."], "DREAD": ["........oo........", ".......oAAo.......", ".......omdo.......", "......oAmmAo......", ".....oAwwwwAo.....", "....oAwSSSSwAo....", "...moAwrrrrwAom...", "....oAwSSSSwAo....", "....oAwwmmwwAo....", "...moAwSSSSwAom...", "....oAwrrrrwAo....", "....oAwwxxwwAo....", "...moAwwxxwwAom...", "....oAddddddAo....", "....oAdFFFFdAo....", "....oAAAAAAAAo....", ".....oooooooo.....", "........K.........", "......g...g......."], "RELIC": ["...oo...oo...", "...oAo.oAo...", "....oAoAo....", "..ooAGGGAoo..", ".oAAGFFFGAAo.", "oAAsAGGGAsAAo", "oAssAAAAAssAo", ".oo.oAAAo.oo.", ".....oAo.....", "......o......", "......o......", "......g......"]};
 // Side views for the ship choice (bow to the right).
@@ -1538,7 +1543,7 @@ const fx={
   text(pid,t,c){ const p=shipPos(G.ships[pid-1]), [x,y]=hexPx(p.q,p.r); floats.push({x,y:y-10,t,c,l:70}); },
 };
 function drawX(x,y,c){ ctx.fillStyle=c; for(let k=-4;k<=4;k++){ ctx.fillRect(x+k,y+k,1,1); ctx.fillRect(x+k,y-k,1,1);} }
-// Relic Race: the relic (a glowing old-world shard) and, once it is taken, one gate per team.
+// Gilt Fleece: the relic (a glowing old-world shard) and, once it is taken, one gate per team.
 function drawRelicRace(now){
   if(!G.relic) return;
   const pulse=(Math.sin(now/200)+1)/2;
@@ -1686,8 +1691,8 @@ function header(){
   const seatChip=G&&MODE.mode==="online"&&MODE.seat!==null?`<span class="turnchip" style="color:${P_COLORS[MODE.seat]}">YOU ARE P${MODE.seat+1}</span>`:"";
   return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}</div>`;
 }
-const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew, Hauler 4). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
-  ["var(--any)","2 · Plan the turn","Choose the order of NAV, ATK and ENG. Player 1 picks the map and mode (Duel or Relic Race); Player 2 picks the weather."],
+const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew, Hulk 4). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
+  ["var(--any)","2 · Plan the turn","Choose the order of NAV, ATK and ENG. Player 1 picks the map and mode (Duel or Gilt Fleece); Player 2 picks the weather."],
   ["var(--nav)","NAV","Pick speed and turn. Roll BOOST to reach the hex, then DRIFT to hold your heading."],
   ["var(--atk)","ATK","Target a ship in your front arc. Lock on to cripple a system or stun crew, then fire."],
   ["var(--eng)","ENG","Spend energy on ENGINE, BOOST, DRIFT, WEAPONS. Repair with spare parts (d4 hull each)."],
@@ -1747,13 +1752,13 @@ function setupBody(pi){
   return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 1: CHOOSE THE BATTLEFIELD<span class="sub">Pick a map and a game mode. Then choose your ship. Player 2 will pick the weather.</span></div>
     <div class="classes facs">${Object.entries(MAPS).map(([k,mp])=>`<button class="cls ${m===k?"picked":""}" data-ui="selmap" data-v="${k}" id="sel-map-${k}" aria-pressed="${m===k}">
       <canvas class="mapimg" width="110" height="110" data-map="${k}" aria-hidden="true"></canvas><span class="nm">${mp.name.toUpperCase()}</span><span>${esc(mp.text)}</span></button>`).join("")}</div>
-    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Relic Race","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine. Or sink the other ship."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
-    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${md==="RELIC"?"Relic Race":"Duel"} ▸</button></div>`;
+    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine. Or sink the other ship."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
+    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${md==="RELIC"?"Gilt Fleece":"Duel"} ▸</button></div>`;
 }
 function weatherBody(pi){
   const st=UI.pickStorm||"CALM";
-  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${G.cfg.mode==="RELIC"?"Relic Race":"Duel"}. You decide whether a storm rises. Then choose your ship.</span></div>
-    <div class="classes">${[["CALM","Calm","No wind."],["STORM","Storm","The wind turns every two rounds. Into the wind DC +2, with the wind DC −1 and drag; shots without a lock −2. Haulers ignore drag but turn worse."]].map(([k,n,t])=>`<button class="cls ${st===k?"picked":""}" data-ui="selstorm" data-v="${k}" id="sel-storm-${k}" aria-pressed="${st===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
+  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${G.cfg.mode==="RELIC"?"Gilt Fleece":"Duel"}. You decide whether a storm rises. Then choose your ship.</span></div>
+    <div class="classes">${[["CALM","Calm","No wind."],["STORM","Storm · Sidon's Breath","The wind turns every two rounds. Into the wind DC +2, with the wind DC −1 and drag; shots without a lock −2. Hulks ignore drag but turn worse."]].map(([k,n,t])=>`<button class="cls ${st===k?"picked":""}" data-ui="selstorm" data-v="${k}" id="sel-storm-${k}" aria-pressed="${st===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
     <div class="btnrow"><button class="go" data-m="WX:${st}" id="m-confirm-weather">Confirm: ${st==="STORM"?"storm":"calm"} ▸</button></div>`;
 }
 const facChip=f=>f?`<span class="fchip" style="--fc:${FACTIONS[f].color}">${FACTIONS[f].name.toUpperCase()}</span>`:"";
@@ -1770,7 +1775,7 @@ function renderDraft(){
     <div class="classes">${Object.entries(CLASSES).map(([k,c])=>`<button class="cls ${cl===k?"picked":""} ${fa&&!shipAllowed(k,fa)?"taken":""}" data-ui="selcls" data-v="${k}" id="sel-${k}" aria-pressed="${cl===k}" ${fa&&!shipAllowed(k,fa)?"disabled":""}>
       ${sideCanvas(k,s.pid,fa)}<span class="clshead">${shipCanvas(k,s.pid,fa,"big")}<span class="nm">${c.name.toUpperCase()}<em>${c.role.toUpperCase()} · ${c.size.toUpperCase()}</em></span></span>
       <span class="row"><span>HULL ${c.hull}</span><span>ENERGY ${c.energy}</span><span>PARTS ${c.parts}</span></span><span>${esc(c.text)}</span><span class="dim">${esc(c.lore)}</span></button>`).join("")}</div>
-    <div class="prompt">FACTION<span class="sub">Each crew member of your faction adds +${KINDRED_HULL} hull. Scrappers won't sail the Construct; Drifters won't sail the Dreadnought.</span></div>
+    <div class="prompt">FACTION<span class="sub">Each crew member of your faction adds +${KINDRED_HULL} hull. Mirdun won't sail the Toma; Yol won't sail the Trem.</span></div>
     <div class="classes facs">${Object.entries(FACTIONS).map(([k,f])=>`<button class="cls fac ${fa===k?"picked":""} ${cl&&!shipAllowed(cl,k)?"taken":""}" style="--fc:${f.color}" data-ui="selfac" data-v="${k}" id="sel-${k}" aria-pressed="${fa===k}" ${cl&&!shipAllowed(cl,k)?"disabled":""}>
       <span class="nm" style="color:${f.color}">${f.name.toUpperCase()}<em>${esc(f.long.toUpperCase())}</em></span><span>${esc(f.perk)}</span><span class="dim">“${esc(f.creed)}”</span>
       <span class="dim">Crew: ${CREW.filter(c=>c.f===k).map(c=>c.name).join(", ")}</span></button>`).join("")}</div>
@@ -1787,7 +1792,7 @@ function renderDraft(){
     <div class="btnrow">${pk.length===slots?`<button class="go" data-m="CREW:${pk.join(",")}" id="m-confirm-crew">Sail with ${pk.map(k=>CREW_BY[k].name).join(", ")} ▸</button>`:`<button class="go" disabled>Choose ${slots-pk.length} more</button>`}<button data-ui="randpick" id="btn-rand">Fill randomly</button>${pk.length?`<button data-ui="clearcrew" id="btn-clear">Clear</button>`:""}${undo}</div>`;
   }
   app.innerHTML=header()+`<section class="full" style="border-color:${P_COLORS[pi]}">${storyHTML()}${body}
-    ${G.cfg?`<div class="picks"><div class="dim">${MAPS[G.cfg.map].name} · ${G.cfg.mode==="RELIC"?"Relic Race":"Duel"}${G.cfg.storm===null?"":G.cfg.storm?" · storm":" · calm"}</div></div>`:""}
+    ${G.cfg?`<div class="picks"><div class="dim">${MAPS[G.cfg.map].name} · ${G.cfg.mode==="RELIC"?"Gilt Fleece":"Duel"}${G.cfg.storm===null?"":G.cfg.storm?" · storm":" · calm"}</div></div>`:""}
     <div class="picks">${G.ships.map(sh=>`<div style="color:${P_COLORS[sh.pid-1]}">P${sh.pid}: ${sh.cls?CLASSES[sh.cls].name:"—"} ${facChip(sh.fac)} · ${sh.crew.map(c=>CREW_BY[c.key].name).join(", ")||"no crew yet"}</div>`).join("")}</div></section>`;
   paintFaces(); paintShips(); paintMaps();
 }
@@ -1925,20 +1930,20 @@ function renderGame(){
       <details class="help" id="record-box"><summary>Game record</summary><div class="record" id="record"></div></details>
       <details class="help"><summary>How the computer plays</summary><ul>
       <li>As Player 2 it picks the weather first: d6 1–4 calm, 5–6 storm.</li>
-      <li>Setup: faction d6 1–2 Scrappers, 3–4 Nomads, 5–6 Drifters. Ship d6 1 Skiff, 2 Hauler, 3 Dreadnought, 4 Construct, 5–6 its faction's ship (Scrappers Dreadnought, Nomads Hauler, Drifters Skiff). Crew: a fixed list for its faction.</li>
+      <li>Setup: faction d6 1–2 Mirdun, 3–4 Vesti, 5–6 Yol. Ship d6 1 Lembo, 2 Hulk, 3 Trem, 4 Toma, 5–6 its faction's ship (Mirdun Trem, Vesti Hulk, Yol Lembo). Crew: a fixed list for its faction.</li>
       <li>Each turn it rolls two d6. Intent: engage on 2+ while its hull is at least half, on 4+ when below half; otherwise it escapes. Style: 1–3 easy (always the lowest DC), 4–6 risky (always the highest DC).</li>
       <li>Engage: NAV → ATK → ENG, flying to a hex 1–3 from you and turning to face you. Escape: ENG → NAV → ATK, flying as far away as it can and turning away.</li>
       <li>It never turns its bow straight into rock: if rock lies right ahead, it takes the nearest open direction. Boxed in, it pivots toward the side with fewer rocks and keeps turning that way. It lands where it hurts least: sand before dunes, dunes before scree.</li>
-      <li>Relic Race: while the relic is free it flies for it; carrying it, it flies for its exit.</li>
-      <li>It gives a crew order as soon as it is useful: KAEL's Double Tap after the first shot, RHO's Battle Stations for a second shot, IVO's Surge only if a roll is still coming, TASSA's All Hands only to call up someone resting, KESTREL's Ram! only when it can reach you (and then it rams), ANA at 3+ missing hull, DOV's Brace when you are close, HESK forges weapons first.</li>
+      <li>Gilt Fleece: while the relic is free it flies for it; carrying it, it flies for its exit.</li>
+      <li>It gives a crew order as soon as it is useful: PARRI's Double Tap after the first shot, EKTO's Battle Stations for a second shot, PANDRA's Surge only if a roll is still coming, KABBA's All Hands only to call up someone resting, THESSA's Ram! only when it can reach you (and then it rams), MAKAO at 3+ missing hull, NYAS's Brace when you are close, TALO forges weapons first.</li>
       <li>It targets you when you are in its arc, reloads when empty, locks on, then fires as often as it may. Critical aim d6: 1–3 weapons, 4–5 speed, 6 crew.</li>
       <li>Engineering: below half hull it repairs while it has parts, then powers up WPN, BST, DFT (escaping: ENGINE, BST, DFT).</li>
       <li>Its dice come from the game seed, so the same game always plays out the same way. You can run it with real dice using these rules.</li></ul></details>
       <details class="help"><summary>Rules quick reference</summary><ul>
-      <li>Skiff: hard to hit (+1 AC), speed 4. Hauler: 22 hull, 4 crew, straights fly 2 hexes further, turns at most 2 steps (+1 DC each), −1 AC. Dreadnought: broadside arc along both sides; twin guns, every shot rolls to hit twice, each hit does half damage. Construct: hovers (slides sideways, wide turns cost no DC), fires all round at range 1–2, only 12 hull. One captain per crew, of your own faction.</li>
+      <li>Lembo: hard to hit (+1 AC), speed 4. Hulk: 22 hull, 4 crew, straights fly 2 hexes further, turns at most 2 steps (+1 DC each), −1 AC. Trem: broadside arc along both sides; twin guns, every shot rolls to hit twice, each hit does half damage. Toma: hovers (slides sideways, wide turns cost no DC), fires all round at range 1–2, only 12 hull. One captain per crew, of your own faction.</li>
       <li>Natural 20: +3 to your next roll this turn. Natural 1: the roll fails and a mishap follows (d6): 1–2 turned around, 3–4 engine stall (a boost also overshoots 2×), 5 disaster on deck, 6 lucky second chance.</li>
       <li><b>Rock</b> (grey slate, brown mesa) blocks: courses must not cross it, and a failed boost bounces back off the first rock it hits (crash, 3 damage). <b>Scree</b> (loose rubble) and <b>dunes</b> (light sand stripes) can be flown over, but ending a move on them deals 2 (scree) or 1 (dunes) damage.</li>
-      <li>Relic Race: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win.</li>
+      <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win.</li>
       <li>Storm: the wind turns every two rounds. Into the wind DC +2; with the wind DC −1 and drag 1 hex; shots without a lock −2.</li>
       <li>Rolls: d20 + modifiers must meet the DC or AC.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
       <li>Rock blocks shots: no firing through it (scree and dunes don't block). The red arc shows only hexes you can see.</li>
@@ -1946,8 +1951,8 @@ function renderGame(){
       <li>The open flats are in the middle. Rock gets denser further out, and canyons lead back in.</li>
       <li>Under 40% hull your energy cap drops to 1; under 20% it drops to 0 and all rolls get −1.</li>
       <li>Hit damage: d6 + 4 + WPN. A locked shot also cripples a system (−1 to its rolls) or stuns a crew member.</li>
-      <li>After an order, a crew member sits out your next 2 turns (Drifters: 1). Stunned crew lose their passive until the end of their next turn.</li>
-      <li>Factions: Scrappers +1 damage, epic orders after a hit. Nomads +1 to all rolls after a stable drift, epic orders after a stable drift. Drifters +1 boost and drift, every order rests only 1 turn. Each crew member of your faction adds +1 hull.</li></ul></details>
+      <li>After an order, a crew member sits out your next 2 turns (Yol: 1). Stunned crew lose their passive until the end of their next turn.</li>
+      <li>Factions: Mirdun +1 damage, epic orders after a hit. Vesti +1 to all rolls after a stable drift, epic orders after a stable drift. Yol +1 boost and drift, every order rests only 1 turn. Each crew member of your faction adds +1 hull.</li></ul></details>
       </div><div class="col" id="side"></div></div>`;
     initCanvas(document.getElementById("map"));
   }
