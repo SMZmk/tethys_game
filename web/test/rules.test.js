@@ -29,8 +29,9 @@ function forceSeq(G, seq) {
 }
 // Drafted game: P1 Lembo + EKTO/TIFS/PARRI... with chosen crews.
 function drafted({ c1 = "SKIFF", c2 = "SKIFF", f1 = "WIND", f2 = "WIND", crew1 = ["ACE", "GUNNER", "MECHANIC"], crew2, seed = 42, set = "WASTE:DUEL:CALM" } = {}) {
-  crew2 = crew2 || ["DRIFTER", "SPOTTER", "TECH", "QM"].slice(0, c2 === "HAULER" ? 4 : 3);
+  crew2 = crew2 || ["DRIFTER", "SPOTTER", "TECH", "QM"].slice(0, c2 === "HAULER" ? 4 : c2 === "RELIC" ? 2 : 3);
   if (c1 === "HAULER" && crew1.length < 4) crew1 = [...crew1, "QM"];
+  if (c1 === "RELIC") crew1 = crew1.slice(0, 2);
   const G = fresh(seed, set);
   L.apply(G, "C:" + c1 + ":" + f1); L.apply(G, "CREW:" + crew1.join(","));
   L.apply(G, "WX:" + G._wx); L.apply(G, "C:" + c2 + ":" + f2); L.apply(G, "CREW:" + crew2.join(","));
@@ -359,6 +360,10 @@ test("crew: orders only in their station's phase", () => {
 
 
 // ---------- factions ----------
+test("ships: the Toma has room for 2 crew", () => {
+  const G = drafted({ c1: "RELIC", f1: "HEART", crew1: ["GUNNER", "MEDIC"] });
+  assert.strictEqual(G.ships[0].crew.length, 2); assert.strictEqual(L.crewSlots(G.ships[0]), 2);
+});
 test("faction: kindred crew add +1 hull each", () => {
   const G = drafted({ f1: "WIND", crew1: ["ACE", "DRIFTER", "MECHANIC"] });
   assert.strictEqual(L.kindred(sh(G, 0)), 2);

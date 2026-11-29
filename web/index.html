@@ -397,8 +397,8 @@ const CLASSES = {
     text:"Mobile fortress: 22 hull and room for 4 crew. Straight courses fly 2 hexes further at no cost, but it turns at most 2 steps (+1 DC per step), is a big target (−1 AC), has only 2 energy and −1 to boost rolls.",lore:"A great junk with battened sails and two smokestacks, riding on a fluke at each side. It carries a whole camp on its back."},
   DREAD:{name:"Trem",role:"Ripper",size:"Large",hull:17,energy:3,parts:1,bst:0,dft:0,atk:1,dmg:1,rep:0,twin:true,half:true,arc:"broadside",
     text:"Twin guns: every shot rolls to hit twice, each hit does half damage (+1 before halving). Steadier damage, fewer clean misses. Broadside cannons: a wide firing arc along both sides. +1 attack, one fewer part.",lore:"A war junk on a single fluke: a ram at the bow, cannons along both rails and a stack that never stops smoking."},
-  RELIC:{name:"Toma",role:"Relic",size:"Small",hull:12,energy:5,maxSide:4,hover:true,arc:"round",parts:2,bst:0,dft:0,atk:0,dmg:0,rep:0,
-    text:"Old-world tech that hovers: it slides sideways (turns up to 4 steps, no extra DC for wide turns) and fires all round at range 1–2. 5 energy, but only 12 hull.",lore:"A small manta ray of old-world metal on one glowing fluke. Nobody knows who built it. It hums when the wind dies."},
+  RELIC:{name:"Toma",role:"Relic",size:"Small",hull:12,energy:5,crew:2,maxSide:4,hover:true,arc:"round",parts:2,bst:0,dft:0,atk:0,dmg:0,rep:0,
+    text:"Old-world tech that hovers: it slides sideways (turns up to 4 steps, no extra DC for wide turns) and fires all round at range 1–2. 5 energy, but only 12 hull and room for just 2 crew.",lore:"A small manta ray of old-world metal on one glowing fluke. Nobody knows who built it. It hums when the wind dies."},
 };
 // f = faction, st = station (phase where the order works)
 const CREW = [
@@ -1703,7 +1703,7 @@ function header(){
   const seatChip=G&&MODE.mode==="online"&&MODE.seat!==null?`<span class="turnchip" style="color:${P_COLORS[MODE.seat]}">YOU ARE P${MODE.seat+1}</span>`:"";
   return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}</div>`;
 }
-const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew, Hulk 4). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
+const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew; Hulk 4, Toma 2). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
   ["var(--any)","2 · Plan the turn","Choose the order of NAV, ATK and ENG. Player 1 picks the map and mode (Duel or Gilt Fleece); Player 2 picks the weather."],
   ["var(--nav)","NAV","Pick speed and turn. Roll BOOST to reach the hex, then DRIFT to hold your heading."],
   ["var(--atk)","ATK","Target a ship in your firing arc (lit red; it differs per ship). Lock on to cripple a system or stun crew, then fire."],

@@ -24,7 +24,7 @@ The browser game lives in `web/`. The original Pygame version is still in `TETHY
 1. **Battlefield.** Player 1 picks the map (Ilyan Flats, Skillathroat, Labrint) and the mode (Duel or Gilt Fleece).
    Player 2 picks the weather (calm or storm).
 2. **Ship and faction.** Each player picks a hull and a faction: Mirdun, Vesti or Yol.
-3. **Crew.** Pick 3 crew members (the Hulk takes 4), at most one captain, and only a captain of your own faction.
+3. **Crew.** Pick 3 crew members (the Hulk takes 4, the Toma 2), at most one captain, and only a captain of your own faction.
    Every crew member of your own faction adds +1 hull.
 4. **Fight.** Players take turns until one ship is lost (or, in the Gilt Fleece, the relic leaves the map).
 
@@ -85,7 +85,7 @@ Vesti count heads after every hit, Yol hum through their mouth-amps and trust th
 | Lembo | small regatta catamaran with a wing sail | 13 | 3 | 3 | **the runner**: hard to hit (+1 AC), speed up to 4, +1 boost, +2 drift, repairs +2, wrecks give 2 parts |
 | Hulk | huge Chinese junk, two smokestacks, a fluke at each side | 22 | 2 | 2 | **the tank**: straight courses fly 2 hexes further at no cost; turns at most 2 steps, +1 DC per step; big target (−1 AC); room for 4 crew; −1 boost rolls |
 | Trem | war junk with ram, cannons and a smokestack | 17 | 3 | 1 | **the gun platform**: broadside arc (wide along both sides); twin guns: each shot rolls to hit twice, each hit does half damage (+1 before halving); +1 attack |
-| Toma | small old-world manta ray | 12 | 5 | 2 | **the glass cannon**: hovers (slides sideways, turns up to 4 steps, no extra DC for wide turns); fires all round at range 1–2; 5 energy |
+| Toma | small old-world manta ray | 12 | 5 | 2 | **the glass cannon**: hovers (slides sideways, turns up to 4 steps, no extra DC for wide turns); fires all round at range 1–2; 5 energy; room for 2 crew |
 
 ## Crew
 
@@ -198,7 +198,7 @@ See `ROADMAP.md` for the design notes behind each change and what is planned nex
 - `web/page.html` (styles), `web/logic.js` (rules; no DOM, runs in Node too), `web/ui.js` (screen and online codes).
 - `web/build.sh` builds `web/index.html` (the standalone page) and `web/tethys.body.html`.
 - The root `index.html` redirects to `web/`, so the GitHub Pages address opens the game.
-- `node web/test/rules.test.js`: 98 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
+- `node web/test/rules.test.js`: 99 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
   natural 20s and 1s, every crew order, factions, ship classes, the computer's rule card, replay). No dependencies.
 - `node web/test/browser.e2e.js`: browser tests with Playwright: heading preview, a full online game between two
   browser profiles, bad codes, a full game against the computer, the map staying visible while you wait online,
