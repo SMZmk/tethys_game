@@ -215,7 +215,7 @@ const CREW = [
   {key:"QM",f:"MACHINE",name:"TERSY",role:"Scavenger",st:"ENG",passive:"+2 spare parts at the start",order:"Salvage",text:"+2 spare parts",pal:["#b88860","#6a4a30","#7a4a28","#c83c28"]},
   // Followers of the Heart — Vesti
   {key:"CAPTAIN",capt:true,f:"HEART",name:"EKTO",role:"Captain",st:"ANY",epic:"DRIFT",passive:"+1 to all rolls",order:"Battle Stations",text:"Repeat this phase once",pal:["#e0b088","#e8d8b8","#7a4a2a","#2f8fb0"]},
-  {key:"ELDER",capt:true,f:"HEART",name:"KABBA",role:"Caravan Mother",st:"ANY",epic:"DRIFT",passive:"While your drift holds, your crew can't be stunned",order:"All Hands",text:"Your next order this turn ignores rest",pal:["#c89a78","#d8c8a0","#6a3a24","#e85a30"]},
+  {key:"ELDER",capt:true,f:"HEART",name:"KABBA",role:"Caravan Mother",st:"ANY",epic:"DRIFT",passive:"While your drift holds, your crew can't be stunned",order:"All Hands",text:"Every other crew member is ready again: their rest resets",pal:["#c89a78","#d8c8a0","#6a3a24","#e85a30"]},
   {key:"GUNNER",f:"HEART",name:"PARRI",role:"Soldier",st:"ATK",epic:"DRIFT",passive:"+1 attack rolls",order:"Double Tap",text:"Fire again this phase",pal:["#d09870","#5a3a24","#6a4024","#d8402c"]},
   {key:"BULWARK",f:"HEART",name:"NYAS",role:"Bulwark",st:"ATK",passive:"Enemy attacks on you −1",order:"Brace",text:"Damage you take −3 until your next turn",pal:["#8a5a40","#b08048","#4a3020","#e8b830"]},
   {key:"ECO",f:"HEART",name:"KASSA",role:"Ecologist",st:"NAV",epic:"DRIFT",passive:"Rock crashes and scree deal only 1 damage",order:"Sandstorm",text:"Enemy −2 to all rolls on their next turn",pal:["#c8a078","#6a3020","#6a4a30","#3ab89a"]},
@@ -374,6 +374,7 @@ const TALES={
   mishap:["Everything goes wrong at once on {p}.","A bad gust, a snapped line, a scream: {p} is in trouble."],
   relic:["{p} hauls the relic aboard: a hide of gilded thread, older than anyone's grandmother's songs. It hums. Somewhere, two gates in the dunes light up."],
   escape:["{p} carries the relic through the gate. The road to Europa opens for them alone."],
+  relicLost:["The shot tears the gilded hide loose. It tumbles from {p}'s deck onto the sand.","{p} reels from the hit, and the relic slides over the rail into the dunes."],
   // the battlefield (Player 1's choice) and the weather (Player 2's)
   mapWASTE:["The Ilyan Flats: open flats ringed by broken stone. Canyons wind back toward the middle, and every crew knows them.",
             "Salt flats, then rubble, then mountains. In the Ilyan Flats you can run, but the desert always brings you back."],
@@ -592,7 +593,7 @@ function orderBlock(G,s,c){
   if(G.st==="over"||s!==S(G)||G.st==="draft") return "Not your turn";
   if(c.stun) return "Stunned";
   if(shutDown(s)) return "Systems shut down";
-  if(c.rest>0&&!(s.allHands&&c.key!=="ELDER")) return c.used===G.turn?"Order given this turn":`Resting: ready in ${c.rest} turn${c.rest>1?"s":""}`;
+  if(c.rest>0) return c.used===G.turn?"Order given this turn":`Resting: ready in ${c.rest} turn${c.rest>1?"s":""}`;
   if(G.phase==="CMD") return "Plan your phases first";
   if(d.st!=="ANY"&&d.st!==G.phase) return `Usable in the ${d.st} phase`;
   if(d.epic==="HIT"&&!s.f.hit) return "Epic: hit the enemy first this turn";
@@ -615,7 +616,7 @@ function orderBlock(G,s,c){
     case "MEDIC": return s.hp>=s.maxHp?"Hull is full":null;
     case "WINDCAPT": return G.st!=="nav_pick"?"Use before the boost roll":s.tailwind?"Already active":null;
     case "FORGE": return s.parts<1?"Needs a spare part":forgeChoices(s).length?null:"Every stat already forged";
-    case "ELDER": return s.allHands?"Already active":null;
+    case "ELDER": return s.crew.some(x=>x!==c&&x.rest>0)?null:"Nobody is resting";
     case "STORMCAPT": return G.st!=="nav_pick"?"Use before the boost roll":s.ram?"Already active":null;
   }
   return null;
@@ -796,7 +797,7 @@ function landAt(G,s,dest,crashed){
   if(checkWin(G)) return true;
   // Gilt Fleece: pick the relic up by ending a move on it; bring it to your own exit to win
   if(G.relic&&s.hp>0){
-    if(!G.relic.carrier&&s.q===G.relic.q&&s.r===G.relic.r){ G.relic.carrier=s.pid; s.relic=true; G.exits=EXITS.map(e=>({q:e[0],r:e[1]}));
+    if(!G.relic.carrier&&moved&&s.q===G.relic.q&&s.r===G.relic.r){ G.relic.carrier=s.pid; s.relic=true; G.exits=EXITS.map(e=>({q:e[0],r:e[1]}));
       log(G,`${shipName(s)} takes the relic! The exits open. The carrier gets −1 engine.`,"ok"); tell(G,"relic",{p:cname(s)},s.fac); }
     const ex=G.exits&&G.exits[s.pid-1];
     if(s.relic&&ex&&s.q===ex.q&&s.r===ex.r){ G.winner=s.pid; G.st="over"; G.phase="OVER"; log(G,`${shipName(s)} escapes with the relic!`,"ok"); tell(G,"escape",{p:cname(s)},s.fac); return true; }
@@ -849,6 +850,8 @@ function doDamage(G){
     damage(G,t,n);
   }
   G.hits=0;
+  if(t.hp>0&&t.relic){ t.relic=false; G.relic={q:t.q,r:t.r,carrier:null};             // a hit knocks the relic loose
+    log(G,`${shipName(t)} is hit and drops the relic! It lies on the sand, free for anyone.`,"bad"); tell(G,"relicLost",{p:cname(t)},t.fac); }
   if(t.hp>0&&s.f.debuff){
     if(s.f.debuff==="CREW") stunCrew(G,t,s);
     else { t.dmg[s.f.debuff]+=R.CRIPPLE; log(G,`Critical: ${shipName(t)} ${s.f.debuff.toLowerCase()} −${R.CRIPPLE}.`,"bad"); tell(G,"crit",{t:cname(t),s:s.f.debuff.toLowerCase()},t.fac); }
@@ -867,7 +870,6 @@ function doRepair(G){
 }
 function useOrder(G,i,arg){
   const s=S(G), c=s.crew[i], d=CREW_BY[c.key];
-  if(s.allHands&&c.key!=="ELDER"){ s.allHands=false; if(c.rest>0) log(G,`All hands: ${d.name} steps up despite resting.`,"crew"); }
   switch(c.key){
     case "CAPTAIN": G.queue.splice(G.qi+1,0,G.phase); G.repeated=true; log(G,`${G.phase} phase will repeat.`); break;
     case "ACE": s.autoBoost=true; break;
@@ -890,7 +892,8 @@ function useOrder(G,i,arg){
     case "WINDCAPT": s.tailwind=true; break;
     case "FORGE": { const k=FORGE_STATS.find(x=>x[0]===arg)[1]; s.parts--; s.upg[k]=1;
       if(k==="hull"){ s.maxHp+=2; s.hp+=2; } log(G,`TALO forges: ${arg==="HULL"?"+2 hull":"+1 "+arg} for the rest of the game.`,"ok"); break; }
-    case "ELDER": s.allHands=true; break;
+    case "ELDER": { const up=s.crew.filter(x=>x!==c&&x.rest>0); up.forEach(x=>x.rest=0);
+      log(G,`All hands: ${up.map(x=>CREW_BY[x.key].name).join(", ")} ready again.`,"crew"); break; }
     case "STORMCAPT": s.ram=true; break;
   }
   // counts down at the start of each of your turns: rest n+1 now = sits out your next n turns
@@ -971,8 +974,7 @@ function aiOrder(G,s,o,P,L){
     case "CAPTAIN": return P.engage?G.st==="atk_menu"&&s.f.shots>=1&&!!arcInfo(s,o)      // repeat ATK: reload, shoot again
                                    :G.phase==="NAV"&&G.st==="done";                      // repeat NAV: run further
     case "TECH": return later("NAV")||later("ATK");                                     // surge must have a roll left to boost
-    case "ELDER": { const keep=s.allHands; s.allHands=true;                              // someone resting whose order
-      const r=s.crew.some(x=>x!==c&&x.rest>0&&!orderBlock(G,s,x)&&ok(x)); s.allHands=keep; return r; }   // would be useful now
+    case "ELDER": return s.crew.filter(x=>x!==c&&x.rest>0&&!x.stun).length>=1;   // someone resting: call them all back
     case "STORMCAPT": return rams();                                                    // only with a course onto the enemy
     case "ACE": case "WINDCAPT": return allNavOptions(s).length>0;
     case "MEDIC": return s.maxHp-s.hp>=3;

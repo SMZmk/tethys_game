@@ -109,7 +109,7 @@ Vesti count heads after every hit, Yol hum through their mouth-amps and trust th
 | | PANDRA, Reactor Tech | ENG | +1 energy | Surge: next roll this turn +5 |
 | | TERSY, Scavenger | ENG | +2 spare parts at the start | Salvage: +2 parts |
 | Vesti | EKTO, Captain | ANY | +1 to all rolls | **Epic** Battle Stations: repeat this phase |
-| | KABBA, Caravan Mother (captain) | ANY | while your drift holds, your crew can't be stunned | **Epic** All Hands: your next order this turn ignores rest |
+| | KABBA, Caravan Mother (captain) | ANY | while your drift holds, your crew can't be stunned | **Epic** All Hands: every other crew member is ready again (their rest resets) |
 | | PARRI, Soldier | ATK | +1 attack rolls | **Epic** Double Tap: after your shot, fire again this phase |
 | | NYAS, Bulwark | ATK | enemy attacks on you −1 | Brace: damage taken −3 until your next turn |
 | | KASSA, Ecologist | NAV | rock crashes and scree deal only 1 damage | **Epic** Sandstorm: enemy −2 to all rolls next turn |
@@ -141,6 +141,7 @@ Ramming the other ship costs both ships 3 hull.
 - **Duel:** last ship flying wins.
 - **Gilt Fleece** (capture the flag): the relic lies in the middle. End a move on it to take it (the carrier gets
   −1 engine). Then an exit opens behind each start. Bring the relic to your own exit to win, or sink the other ship.
+  A hit from a shot knocks the relic loose: it drops on the sand and goes to whoever ends a move on it.
 - **Storm** (optional): the wind turns one step clockwise every two rounds. Into the wind DC +2; with the wind
   DC −1 and you are dragged 1 hex downwind; shots without a lock −2. Hulks ignore drag but turn worse;
   THESSA ignores drag. The blowing sand on the map shows the wind.
@@ -191,7 +192,7 @@ also be run on a real table with real dice. The full card is in the game under "
 | Terrain | Never faces straight into rock. Boxed in, it pivots toward the side with fewer rocks and keeps turning that way. Lands where it hurts least: sand, then dunes, then scree. |
 | ATK | Target you if in arc, lock on, fire as often as allowed. Lock aim d6: 1–2 +4 to hit, 3–4 weapons, 5 speed, 6 crew. |
 | ENG | Below half hull: repair while parts last. Then power WPN, BST, DFT (escaping: ENGINE, BST, DFT). |
-| Orders | As soon as they are useful: PARRI's Double Tap after the first shot; EKTO's Battle Stations repeats ATK after a shot (escaping: NAV); PANDRA's Surge only with a roll still to come; KABBA's All Hands only when a resting crew member could act; THESSA's Ram! only with a course onto you (then it rams); IKKAR and KALI only when a course is open; MAKAO at 3+ missing hull; NYAS's Brace when you are within 6 hexes; TALO forges weapons, then hull. Everything else at once. |
+| Orders | As soon as they are useful: PARRI's Double Tap after the first shot; EKTO's Battle Stations repeats ATK after a shot (escaping: NAV); PANDRA's Surge only with a roll still to come; KABBA's All Hands when someone is resting; THESSA's Ram! only with a course onto you (then it rams); IKKAR and KALI only when a course is open; MAKAO at 3+ missing hull; NYAS's Brace when you are within 6 hexes; TALO forges weapons, then hull. Everything else at once. |
 
 ## Balance
 
@@ -207,7 +208,7 @@ See `ROADMAP.md` for the design notes behind each change and what is planned nex
 - `web/page.html` (styles), `web/logic.js` (rules; no DOM, runs in Node too), `web/ui.js` (screen and online codes).
 - `web/build.sh` builds `web/index.html` (the standalone page) and `web/tethys.body.html`.
 - The root `index.html` redirects to `web/`, so the GitHub Pages address opens the game.
-- `node web/test/rules.test.js`: 104 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
+- `node web/test/rules.test.js`: 105 rules tests (setup, maps, terrain, line of sight, Gilt Fleece, storms,
   natural 20s and 1s, every crew order, factions, ship classes, the computer's rule card, replay). No dependencies.
 - `node web/test/browser.e2e.js`: browser tests with Playwright: heading preview, a full online game between two
   browser profiles, bad codes, a full game against the computer, the map staying visible while you wait online,

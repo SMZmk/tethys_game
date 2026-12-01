@@ -592,10 +592,11 @@ test("computer: THESSA's Ram! only with a course onto the enemy, and then it ram
   const m = L.aiMove(G); assert.ok(m.startsWith("B:")); const hp = o.hp; force(G, 20, v => v >= 19); L.apply(G, m);
   assert.strictEqual(o.hp, hp - 6);
 });
-test("computer: KABBA's All Hands only when a resting crew member could act", () => {
+test("computer: KABBA's All Hands only when someone is resting", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["ELDER", "MECHANIC", "QM"] })); const s = sh(G, 0);
   plan(G, "NAV", "ATK", "ENG"); s.f.drift = true;
-  assert.ok(L.legal(G).includes("O:1")); assert.notStrictEqual(L.aiMove(G), "O:1");     // nobody resting
+  assert.ok(!L.legal(G).includes("O:1"));                                         // nobody resting: not even offered
+  s.crew[2].rest = 2; assert.ok(L.legal(G).includes("O:1")); assert.strictEqual(L.aiMove(G), "O:1");
 });
 test("computer: engages on 2+ when healthy, on 4+ when hurt; style 4+ is risky", () => {
   const G = face(drafted());
@@ -757,14 +758,21 @@ test("engine: each level adds 2 hexes of reach; DC = 5 + hexes + turn, the same 
   assert.strictEqual(L.navOption(s, 6, 0).dc, L.R.DC_BASE + 6);
   s.sys.eng = 2; assert.strictEqual(L.reach(s), 8);
 });
-test("captains: KABBA keeps the crew standing while her drift holds; All Hands ignores rest once", () => {
+test("relic: a hit from a shot knocks the relic loose; it is taken by ending a move on it", () => {
+  const G = face(drafted({ set: "WASTE:RELIC:CALM" })); const [a, b] = G.ships;
+  b.relic = true; G.relic.carrier = b.pid; G.exits = L.EXITS.map(e => ({ q: e[0], r: e[1] }));
+  plan(G, "ATK", "NAV", "ENG"); L.apply(G, "TGT"); force(G, 20, v => v >= 19); L.apply(G, "FIRE"); L.apply(G, "DMG");
+  assert.ok(!b.relic); assert.strictEqual(G.relic.carrier, null); assert.deepStrictEqual([G.relic.q, G.relic.r], [b.q, b.r]);
+});
+test("captains: KABBA keeps the crew standing while her drift holds; All Hands resets everyone's rest", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["ELDER", "GUNNER", "MEDIC"] })); const s = sh(G, 0);
   plan(G, "NAV", "ATK", "ENG"); stableDrift(G);
-  s.crew[1].rest = 2;                                                       // PARRI resting
-  L.apply(G, "O:1"); assert.ok(s.allHands);
+  s.crew[1].rest = 2; s.crew[2].rest = 3;                                   // PARRI and MAKAO resting
+  L.apply(G, "O:1"); assert.strictEqual(s.crew[1].rest, 0); assert.strictEqual(s.crew[2].rest, 0);
+  assert.ok(s.crew[0].rest > 0);                                            // KABBA herself rests as usual
   L.apply(G, "END"); L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("O:2"));  // Double Tap: fire first
-  forceVal(G, 20, 2); L.apply(G, "FIRE"); assert.ok(L.legal(G).includes("O:2")); // PARRI despite rest
-  L.apply(G, "O:2"); assert.ok(!s.allHands);
+  forceVal(G, 20, 2); L.apply(G, "FIRE"); assert.ok(L.legal(G).includes("O:2")); // PARRI ready again
+  L.apply(G, "O:2");
   L.apply(G, "END"); L.apply(G, "END");                                     // enemy turn: try to stun
   plan(G, "ATK", "NAV", "ENG"); L.apply(G, "TGT"); L.apply(G, "O:2");        // P2's ARGI: auto-lock
   L.apply(G, "AIM:CREW"); force(G, 20, v => v >= 19); L.apply(G, "FIRE"); L.apply(G, "DMG");

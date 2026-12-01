@@ -165,6 +165,10 @@ Computer against computer, the factions win 44–56% against each other (before 
   fixes one crippling hit on the system you choose. PEYO's Field Fix became **Jury-Rig**: crippled systems work
   normally until the end of the turn. Ships carry at most **5 spare parts**.
 
+- **Gilt Fleece**: a hit from a shot knocks the relic loose; it drops on the sand and goes to whoever ends a move on it.
+- **KABBA's All Hands** (epic, after a stable drift): every other crew member's rest resets, so all their orders are
+  available again (was: the next order this turn ignores rest).
+
 Balance after this round (bot games, random builds, 1,500 per setting): ships 44–55%, factions 47–54%.
 Captains: KALI is the strongest (about 55–63%); KABBA and TALO are slightly below average (about 44–50%).
 Simple buffs for KABBA and TALO were tested and made no measurable difference, so the agreed designs were kept.
