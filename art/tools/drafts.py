@@ -50,20 +50,21 @@ def meander(g, x0, x1, y):
 def lembo_side():
     # a modern racing catamaran: two low slim hulls with reverse (forward-raked) bows, a tall rigid wing sail,
     # a small cockpit pod on the crossbeam, foils under the hulls; the painted eye on the bow
-    g = Grid(36, 26)
-    g.rect(2, 18, 30, 18, "A"); g.rect(3, 19, 32, 19, "s"); g.put(31, 18, "A"); g.put(33, 19, "s")   # slim hull, reverse bow
-    g.rect(1, 17, 3, 17, "A")                                                                       # raised stern
-    g.rect(6, 16, 27, 16, "m")                                                                      # crossbeam / trampoline edge
-    g.rect(12, 14, 19, 15, "A"); g.rect(13, 14, 15, 14, "c")                                        # cockpit pod
-    for y in range(0, 16):                                                                          # tall rigid wing sail, raked aft
-        x0 = 14 + y // 4
-        g.put(x0, y, "S"); g.put(x0 + 1, y, "S" if y > 1 else "r"); g.put(x0 + 2, y, "r" if y > 3 else ".")   # wing + trailing flap
-    meander(g, 8, 24, 18)
-    eye(g, 28, 18)
-    g.line(25, 20, 25, 22, "m"); g.rect(22, 22, 28, 22, "m")                                         # daggerfoil
-    g.line(4, 20, 4, 21, "m"); g.rect(3, 21, 6, 21, "m")                                            # rudder foil
+    g = Grid(36, 30); o = 4                                                                          # o: everything below the wing sits 4 lower
+    g.rect(2, 18 + o, 30, 18 + o, "A"); g.rect(3, 19 + o, 32, 19 + o, "s"); g.put(31, 18 + o, "A"); g.put(33, 19 + o, "s")
+    g.rect(1, 17 + o, 3, 17 + o, "A")                                                               # raised stern
+    g.rect(6, 16 + o, 27, 16 + o, "m")                                                              # crossbeam
+    g.rect(12, 14 + o, 19, 15 + o, "A"); g.rect(13, 14 + o, 15, 14 + o, "c")                        # cockpit pod
+    top, bottom = 0, 15 + o                                                                         # a taller wing, raked aft
+    for y in range(top, bottom + 1):
+        x0 = 13 + (y * 4) // (bottom + 1)
+        g.put(x0, y, "S"); g.put(x0 + 1, y, "S" if y > 1 else "r"); g.put(x0 + 2, y, "r" if y > 3 else ".")
+    meander(g, 8, 24, 18 + o)
+    eye(g, 28, 18 + o)
+    g.line(25, 20 + o, 25, 22 + o, "m"); g.rect(22, 22 + o, 28, 22 + o, "m")                         # daggerfoil
+    g.line(4, 20 + o, 4, 21 + o, "m"); g.rect(3, 21 + o, 6, 21 + o, "m")                            # rudder foil
     g.outline()
-    for x in range(0, 8, 2): g.put(x, 23, "y")                                                       # spray
+    for x in range(0, 8, 2): g.put(x, 23 + o, "y")                                                   # spray
     return g.rows()
 
 def hulk_side():
@@ -87,27 +88,24 @@ def hulk_side():
     return g.rows()
 
 def trem_side():
-    # sketches "deck-battle", "ruins-gorge", "salvage-wreck": a hub hull with tall sails and long
-    # outrigger blades sweeping down to skis, like oars frozen mid-stroke; a gun at the bow
+    # sketches "deck-battle", "ruins-gorge", "salvage-wreck": a hub hull with long outrigger blades sweeping down to
+    # skis, like oars frozen mid-stroke; two small rigid wing sails like the Lembo's; a bronze ram and a bow gun
     g = Grid(38, 26)
-    g.rect(12, 14, 25, 16, "w"); g.rect(12, 17, 25, 17, "A")                                                  # hub hull
-    g.ellipse(18, 12, 3, 2, "m")                                                                             # mast hub
-    g.line(18, 1, 18, 11, "d")
-    for y in range(2, 13):                                                                                   # two lateen sails
-        for x in range(18 - (y - 1) // 1, 18):
-            if x >= 9: g.put(x, y, "S" if y % 3 else "r")
-        for x in range(19, 19 + (y - 2) * 3 // 4):
-            if x <= 26: g.put(x, y, "S" if y % 3 else "r")
-    g.line(12, 17, 2, 22, "A", 1); g.line(25, 17, 35, 22, "A", 1)                                            # outrigger blades
-    g.line(1, 23, 8, 23, "K"); g.line(30, 23, 37, 23, "K")                                                   # skis
-    g.line(24, 13, 32, 12, "m"); g.put(33, 12, "x")                                                          # bow gun
-    g.rect(26, 16, 28, 17, "g"); g.put(29, 17, "g"); g.put(30, 17, "g")                            # bronze ram at the waterline
+    g.rect(12, 14, 25, 16, "w"); g.rect(12, 17, 25, 17, "A")                                         # hub hull
+    g.ellipse(18, 12, 3, 2, "m")                                                                    # hub
+    for x0, top in ((14, 2), (21, 5)):                                                              # two smaller wings, raked aft
+        for y in range(top, 12):
+            x = x0 + ((y - top) * 2) // (12 - top)
+            g.put(x, y, "S"); g.put(x + 1, y, "S" if y > top + 1 else "r"); g.put(x + 2, y, "r" if y > top + 2 else ".")
+    g.line(12, 17, 2, 22, "A", 1); g.line(25, 17, 35, 22, "A", 1)                                    # outrigger blades
+    g.line(1, 23, 8, 23, "K"); g.line(30, 23, 37, 23, "K")                                          # skis
+    g.line(24, 13, 32, 12, "m"); g.put(33, 12, "x")                                                 # bow gun
+    g.rect(26, 16, 28, 17, "g"); g.put(29, 17, "g"); g.put(30, 17, "g")                             # bronze ram at the waterline
     meander(g, 13, 23, 14)
     eye(g, 23, 16)
     g.outline()
     return g.rows()
 
-# ---------------------------------------------------------------- top-down (bow up)
 def lembo_top():
     # bow up: two long slim hulls, crossbeams, a pod and the wing sail seen from above; an eye on each bow
     g = Grid(13, 18)
@@ -115,7 +113,7 @@ def lembo_top():
         g.rect(x, 2, x + 1, 16, "A"); g.put(x, 1, "A") if x == 10 else g.put(x + 1, 1, "A")
     g.rect(3, 5, 9, 5, "m"); g.rect(3, 12, 9, 12, "m")                                              # crossbeams
     g.rect(5, 6, 7, 11, "A"); g.put(6, 7, "c")                                                      # pod
-    g.line(4, 9, 8, 7, "S"); g.line(4, 10, 8, 8, "r")                                               # wing sail
+    g.line(3, 10, 9, 7, "S"); g.line(3, 11, 9, 8, "r")                                              # wing sail
     g.put(1, 3, "E"); g.put(11, 3, "E")
     return g.outline().rows()
 
@@ -136,7 +134,7 @@ def trem_top():
         g.rect(x1 - 1 if x1 > 9 else x1, y1, x1 if x1 > 9 else x1 + 1, y1, "K")
     g.rect(7, 6, 12, 14, "w"); g.ellipse(9.5, 10, 2, 2, "m")
     g.line(9, 1, 9, 5, "m"); g.line(10, 1, 10, 5, "m")                                                       # bow gun
-    g.line(6, 8, 13, 12, "S"); g.line(6, 12, 13, 8, "S")                                                     # crossed sails
+    g.rect(8, 7, 11, 7, "S"); g.rect(8, 12, 11, 12, "S"); g.put(12, 7, "r"); g.put(12, 12, "r")          # two wing sails
     g.rect(9, 0, 10, 0, "g")                                                                        # ram tip
     g.put(7, 6, "E"); g.put(12, 6, "E")
     return g.outline().rows()

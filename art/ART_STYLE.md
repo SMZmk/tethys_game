@@ -40,9 +40,9 @@ Drafts in `art/drafts/ships.png` (today next to the draft) and as sprite grids i
 
 | Ship | From the sketches | Draft |
 |---|---|---|
-| **Lembo** | `lembo-repair` (the name), but as a **modern racing catamaran** | two low slim hulls with forward-raked bows, a tall rigid wing sail raked aft with a trailing flap, a cockpit pod on the crossbeam, foils instead of skis |
+| **Lembo** | `lembo-repair` (the name), but as a **modern racing catamaran** | two low slim hulls with forward-raked bows, a tall rigid wing sail (reaching well above the hull) raked aft with a trailing flap, a cockpit pod on the crossbeam, foils instead of skis |
 | **Hulk** | `bazaar`: a great cylinder tank on skids with a gun turret, a ragged sail and a cargo crane | ringed tank hull, turret, ladder, crane with hook, tattered sail |
-| **Trem** | `deck-battle`, `ruins-gorge`, `salvage-wreck`: a hub hull with tall lateen sails and long outrigger blades down to skis | hub hull, two lateen sails, blades sweeping to skis (oars frozen mid-stroke), a **bronze ram** at the waterline like a trireme's, bow gun; top-down an X of four blades |
+| **Trem** | `deck-battle`, `ruins-gorge`, `salvage-wreck`: a hub hull with tall lateen sails and long outrigger blades down to skis | hub hull, **two small rigid wing sails** like the Lembo's, blades sweeping to skis (oars frozen mid-stroke), a **bronze ram** at the waterline like a trireme's, bow gun; top-down an X of four blades |
 | **Toma** | not in the sketches yet | stays the old-world manta for now |
 
 Homeric hints on every ship (never more than hints):
