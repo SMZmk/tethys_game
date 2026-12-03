@@ -1,0 +1,62 @@
+# Tethys art style directive (experiment branch)
+
+The ink-and-sepia sketches in `art/sketches/` set the direction for the look of the game. The game itself stays
+**pixel art**: the sketches are the reference, and everything that goes into the game is redrawn or converted
+into pixels in the Bronze dusk palette.
+
+Status: **pilot drafts**. Nothing here is wired into the game yet.
+
+## Mood
+- A dry sea of dunes between flat-topped mesas and canyon walls. Hazy sky, low sun, dust everywhere.
+- Ships are scrap-built sand sailers: hulls on skis, outriggers, patched sails, deck guns, antennas, cranes.
+- People are wrapped against sand and sun: hoods, scarves over the mouth, goggles, cloaks, bits of armour.
+- Old-world remains everywhere: tank hulls turned into bazaar stalls, cliff towers, stripped wrecks, ruins in gorges.
+- The far-future echo of Homer (see `ROADMAP.md`): motifs, never quotes.
+
+## Palette
+Bronze dusk, as in the game. For the story plates a 9-step ramp from dark umber to bone:
+`#140d08 #2e2015 #4a3421 #6a4c2e #8e663c #b58750 #d6b076 #ecd6ac #f6ecd6`.
+Verdigris (`#6fbfa4`) only as an accent in the interface, never in plates (it speckles in the dither).
+
+## Story plates
+- The sketches converted with `art/tools/pixelate.py`: hand-lettered title cropped, 320 px wide, mapped to the
+  ramp with the same 4×4 Bayer dither as the map. Shown at 2–3× with nearest-neighbour scaling.
+- Results: `art/drafts/plates/*.png` (1×) and `*@3x.png`.
+- Proposed use:
+
+| Plate | Moment in the game |
+|---|---|
+| `bazaar` | Intro 1: "The bazaar burns behind you…" |
+| `departure-canyon` | Intro 2: leaving through the canyon; also the victory screen |
+| `deck-battle` | First shots fired in a game |
+| `storm-camp-wreck` | The storm (Sidon's Breath) begins |
+| `salvage-wreck` | First wreck salvaged |
+| `ruins-gorge` | The Labrint map, or the relic taken in the Gilt Fleece |
+| `lembo-repair` | Ship choice: the Lembo; or a repair |
+
+## Ships
+Drafts in `art/drafts/ships.png` (today next to the draft) and as sprite grids in `art/drafts/sprites.json`
+(same format as `SHIP_ART` / `SHIP_SIDE` in `web/ui.js`).
+
+| Ship | From the sketches | Draft |
+|---|---|---|
+| **Lembo** | `lembo-repair`: catamaran, patchwork sail on one mast, cabin with antennas, long gun boom | two hulls, checkered patch sail, cabin with lit windows, gun boom at the bow |
+| **Hulk** | `bazaar`: a great cylinder tank on skids with a gun turret, a ragged sail and a cargo crane | ringed tank hull, turret, ladder, crane with hook, tattered sail |
+| **Trem** | `deck-battle`, `ruins-gorge`, `salvage-wreck`: a hub hull with tall lateen sails and long outrigger blades down to skis | hub hull, two lateen sails, blades sweeping to skis (oars frozen mid-stroke: the trireme echo), bow gun; top-down an X of four blades |
+| **Toma** | not in the sketches yet | stays the old-world manta for now |
+
+Which sketch is which ship is still open; the drafts are a first reading.
+
+## Crew
+Drafts in `art/drafts/crew.png` and `sprites.json` (16×16, same format as `PORTRAITS`).
+- **Mirdun:** respirator helm with goggles; brow-plated scavenger with a scarf.
+- **Vesti:** hooded traveller with a veil; turbaned elder with a beard.
+- **Yol:** wind-hood with goggles pushed up and a flying scarf; scout wrapped to the eyes, with mouth-amp.
+
+Rules: wrapped heads, scarves and goggles first; faces partly hidden; cloth in sand and umber; the faction colour
+only as an accent (scarf, veil, sash). No cowboy hats.
+
+## Next steps
+1. Pick the ship readings (which sketch is which ship), then refine the sprites (more detail allowed at 2× size).
+2. Pick portrait directions per faction; then redraw all 18 crew in that language.
+3. Build the intro (2–3 plates, skippable) and the story plates in the chronicle.
