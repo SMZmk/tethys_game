@@ -16,10 +16,13 @@ W = 320
 def luminance(c): return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
 LUM = [luminance(c) for c in PLATE]
 
+CROP = {"ruined-city": 0.14}                        # sketches with larger lettering: crop deeper
+
 def pixelate(path, crop_title=True):
     im = Image.open(path).convert("RGB")
-    if crop_title:                                    # the lettering sits in the top 9%
-        im = im.crop((0, int(im.height * 0.09), im.width, im.height))
+    if crop_title:                                    # the lettering sits in the top 9% (or as set in CROP)
+        f = CROP.get(os.path.basename(path)[:-4], 0.09)
+        im = im.crop((0, int(im.height * f), im.width, im.height))
     h = round(W * im.height / im.width)
     small = im.resize((W, h), Image.LANCZOS)
     out = Image.new("RGB", small.size); px, po = small.load(), out.load()

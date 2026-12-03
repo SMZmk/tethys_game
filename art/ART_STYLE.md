@@ -10,7 +10,8 @@ Status: **pilot drafts**. Nothing here is wired into the game yet.
 - A dry sea of dunes between flat-topped mesas and canyon walls. Hazy sky, low sun, dust everywhere.
 - Ships are scrap-built sand sailers: hulls on skis, outriggers, patched sails, deck guns, antennas, cranes.
 - People are wrapped against sand and sun: hoods, scarves over the mouth, goggles, cloaks, bits of armour.
-- Old-world remains everywhere: tank hulls turned into bazaar stalls, cliff towers, stripped wrecks, ruins in gorges.
+- Old-world remains everywhere: tank hulls turned into bazaar stalls, cliff towers, stripped wrecks, ruins in gorges,
+  and whole cities of leaning towers swallowed by the canyons (`ruined-city`): the fallen Ilion of this cycle.
 - The far-future echo of Homer (see `ROADMAP.md`): motifs, never quotes.
 
 ## Palette
@@ -19,13 +20,14 @@ Bronze dusk, as in the game. For the story plates a 9-step ramp from dark umber 
 Verdigris (`#6fbfa4`) only as an accent in the interface, never in plates (it speckles in the dither).
 
 ## Story plates
-- The sketches converted with `art/tools/pixelate.py`: hand-lettered title cropped, 320 px wide, mapped to the
+- The sketches converted with `art/tools/pixelate.py`: hand-lettered title cropped (deeper where the lettering is larger), 320 px wide, mapped to the
   ramp with the same 4×4 Bayer dither as the map. Shown at 2–3× with nearest-neighbour scaling.
 - Results: `art/drafts/plates/*.png` (1×) and `*@3x.png`.
 - Proposed use:
 
 | Plate | Moment in the game |
 |---|---|
+| `ruined-city` | Title screen: "The old world is sand and scrap." A lone rider in a canyon of fallen towers; also the chronicle's "old songs" |
 | `bazaar` | Intro 1: "The bazaar burns behind you…" |
 | `departure-canyon` | Intro 2: leaving through the canyon; also the victory screen |
 | `deck-battle` | First shots fired in a game |
