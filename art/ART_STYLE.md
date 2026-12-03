@@ -40,16 +40,21 @@ Drafts in `art/drafts/ships.png` (today next to the draft) and as sprite grids i
 
 | Ship | From the sketches | Draft |
 |---|---|---|
-| **Lembo** | `lembo-repair`: catamaran, patchwork sail on one mast, cabin with antennas, long gun boom | two hulls, checkered patch sail, cabin with lit windows, gun boom at the bow |
+| **Lembo** | `lembo-repair` (the name), but as a **modern racing catamaran** | two low slim hulls with forward-raked bows, a tall rigid wing sail raked aft with a trailing flap, a cockpit pod on the crossbeam, foils instead of skis |
 | **Hulk** | `bazaar`: a great cylinder tank on skids with a gun turret, a ragged sail and a cargo crane | ringed tank hull, turret, ladder, crane with hook, tattered sail |
-| **Trem** | `deck-battle`, `ruins-gorge`, `salvage-wreck`: a hub hull with tall lateen sails and long outrigger blades down to skis | hub hull, two lateen sails, blades sweeping to skis (oars frozen mid-stroke: the trireme echo), bow gun; top-down an X of four blades |
+| **Trem** | `deck-battle`, `ruins-gorge`, `salvage-wreck`: a hub hull with tall lateen sails and long outrigger blades down to skis | hub hull, two lateen sails, blades sweeping to skis (oars frozen mid-stroke), a **bronze ram** at the waterline like a trireme's, bow gun; top-down an X of four blades |
 | **Toma** | not in the sketches yet | stays the old-world manta for now |
+
+Homeric hints on every ship (never more than hints):
+- a **painted eye** on each bow (white, pupil, white), as on ancient war galleys;
+- a **meander** (running key pattern) painted along the hull in rust;
+- the Trem's **bronze ram**; the Mirdun helmet's **horsehair crest** (crew).
 
 Which sketch is which ship is still open; the drafts are a first reading.
 
 ## Crew
 Drafts in `art/drafts/crew.png` and `sprites.json` (16×16, same format as `PORTRAITS`).
-- **Mirdun:** respirator helm with goggles; brow-plated scavenger with a scarf.
+- **Mirdun:** crested respirator helm with goggles (a far echo of a Greek helmet); brow-plated scavenger with a scarf.
 - **Vesti:** hooded traveller with a veil; turbaned elder with a beard.
 - **Yol:** wind-hood with goggles pushed up and a flying scarf; scout wrapped to the eyes, with mouth-amp.
 

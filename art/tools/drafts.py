@@ -36,23 +36,34 @@ class Grid:
         return s
     def rows(s): return ["".join(r) for r in s.g]
 
+def eye(g, x, y, bow=1):
+    """The painted eye on the bow (the old war galleys' eye): white with a pupil toward the bow."""
+    g.put(x - 1, y, "E"); g.put(x, y, "x"); g.put(x + 1, y, "E")       # an almond: white, pupil, white
+
+def meander(g, x0, x1, y):
+    """A running key pattern (meander) painted along a hull: two rows, faction colour."""
+    for x in range(x0, x1 + 1):
+        k = (x - x0) % 4
+        g.put(x, y, "F" if k != 3 else g.g[y][x]); g.put(x, y + 1, "F" if k in (0, 3) else g.g[y + 1][x])
+
 # ---------------------------------------------------------------- side views (bow to the right)
 def lembo_side():
-    # sketch "lembo-repair": catamaran, patchwork sail on one mast, cabin with antennas, long gun boom forward
-    g = Grid(36, 24)
-    g.rect(3, 16, 29, 16, "A"); g.rect(4, 17, 28, 17, "s"); g.put(30, 16, "A"); g.put(31, 15, "A")   # near hull, pointed bow
-    g.rect(6, 13, 27, 15, "w"); g.rect(6, 15, 27, 15, "t")                                                   # deck
-    g.rect(18, 9, 25, 12, "m"); g.put(20, 10, "c"); g.put(22, 10, "c"); g.put(24, 10, "c")                  # cabin
-    g.line(23, 8, 23, 5, "m"); g.line(25, 8, 26, 6, "m")                                                     # antennas
-    g.line(12, 1, 12, 13, "d")                                                                               # mast
-    for y in range(2, 12):                                                                                   # patchwork sail
-        for x in range(13, min(13 + (y - 1), 21)):
-            g.put(x, y, "r" if ((x // 3) + (y // 3)) % 2 else "S")
-    g.line(26, 12, 34, 11, "m"); g.put(35, 11, "x")                                                          # gun boom
-    g.rect(7, 18, 9, 18, "m"); g.rect(23, 18, 25, 18, "m"); g.rect(5, 19, 29, 19, "K")                       # struts, ski
-    g.put(29, 15, "E")
+    # a modern racing catamaran: two low slim hulls with reverse (forward-raked) bows, a tall rigid wing sail,
+    # a small cockpit pod on the crossbeam, foils under the hulls; the painted eye on the bow
+    g = Grid(36, 26)
+    g.rect(2, 18, 30, 18, "A"); g.rect(3, 19, 32, 19, "s"); g.put(31, 18, "A"); g.put(33, 19, "s")   # slim hull, reverse bow
+    g.rect(1, 17, 3, 17, "A")                                                                       # raised stern
+    g.rect(6, 16, 27, 16, "m")                                                                      # crossbeam / trampoline edge
+    g.rect(12, 14, 19, 15, "A"); g.rect(13, 14, 15, 14, "c")                                        # cockpit pod
+    for y in range(0, 16):                                                                          # tall rigid wing sail, raked aft
+        x0 = 14 + y // 4
+        g.put(x0, y, "S"); g.put(x0 + 1, y, "S" if y > 1 else "r"); g.put(x0 + 2, y, "r" if y > 3 else ".")   # wing + trailing flap
+    meander(g, 8, 24, 18)
+    eye(g, 28, 18)
+    g.line(25, 20, 25, 22, "m"); g.rect(22, 22, 28, 22, "m")                                         # daggerfoil
+    g.line(4, 20, 4, 21, "m"); g.rect(3, 21, 6, 21, "m")                                            # rudder foil
     g.outline()
-    for x in range(0, 6): g.put(x, 20, "y" if x % 2 else ".")                                                 # sand spray
+    for x in range(0, 8, 2): g.put(x, 23, "y")                                                       # spray
     return g.rows()
 
 def hulk_side():
@@ -70,7 +81,8 @@ def hulk_side():
         for x in range(25, 31 - (y % 3 == 0)): g.put(x, y, "S" if y % 2 else "r")
     g.line(28, 11, 35, 4, "d"); g.line(35, 4, 35, 8, "m"); g.put(35, 9, "x")                                  # crane + hook
     g.rect(6, 24, 30, 24, "K"); g.put(8, 23, "m"); g.put(28, 23, "m")                                        # skids
-    g.put(31, 16, "E")
+    meander(g, 8, 28, 17)
+    eye(g, 29, 14)
     g.outline()
     return g.rows()
 
@@ -89,18 +101,22 @@ def trem_side():
     g.line(12, 17, 2, 22, "A", 1); g.line(25, 17, 35, 22, "A", 1)                                            # outrigger blades
     g.line(1, 23, 8, 23, "K"); g.line(30, 23, 37, 23, "K")                                                   # skis
     g.line(24, 13, 32, 12, "m"); g.put(33, 12, "x")                                                          # bow gun
-    g.put(25, 15, "E")
+    g.rect(26, 16, 28, 17, "g"); g.put(29, 17, "g"); g.put(30, 17, "g")                            # bronze ram at the waterline
+    meander(g, 13, 23, 14)
+    eye(g, 23, 16)
     g.outline()
     return g.rows()
 
 # ---------------------------------------------------------------- top-down (bow up)
 def lembo_top():
-    g = Grid(13, 15)
-    for x in (2, 9):
-        g.rect(x, 2, x + 1, 13, "A"); g.put(x, 1, "A")
-    g.rect(4, 5, 8, 11, "w"); g.rect(5, 7, 7, 9, "m"); g.put(6, 8, "c")
-    g.line(6, 3, 6, 10, "S"); g.line(5, 4, 7, 4, "S"); g.put(6, 1, "m")                                       # sail + gun tip
-    g.put(2, 2, "E"); g.put(10, 2, "E")
+    # bow up: two long slim hulls, crossbeams, a pod and the wing sail seen from above; an eye on each bow
+    g = Grid(13, 18)
+    for x in (1, 10):
+        g.rect(x, 2, x + 1, 16, "A"); g.put(x, 1, "A") if x == 10 else g.put(x + 1, 1, "A")
+    g.rect(3, 5, 9, 5, "m"); g.rect(3, 12, 9, 12, "m")                                              # crossbeams
+    g.rect(5, 6, 7, 11, "A"); g.put(6, 7, "c")                                                      # pod
+    g.line(4, 9, 8, 7, "S"); g.line(4, 10, 8, 8, "r")                                               # wing sail
+    g.put(1, 3, "E"); g.put(11, 3, "E")
     return g.outline().rows()
 
 def hulk_top():
@@ -121,13 +137,14 @@ def trem_top():
     g.rect(7, 6, 12, 14, "w"); g.ellipse(9.5, 10, 2, 2, "m")
     g.line(9, 1, 9, 5, "m"); g.line(10, 1, 10, 5, "m")                                                       # bow gun
     g.line(6, 8, 13, 12, "S"); g.line(6, 12, 13, 8, "S")                                                     # crossed sails
+    g.rect(9, 0, 10, 0, "g")                                                                        # ram tip
     g.put(7, 6, "E"); g.put(12, 6, "E")
     return g.outline().rows()
 
 # ---------------------------------------------------------------- crew portraits (16x16), the sketches' look
 CREW = {
  # Mirdun: respirator helm and goggles; a brow-plated scavenger
- "M_respirator": ["....hhhhhhhh....", "...hhhhhhhhhh...", "..hhHHHHHHHHhh..", "..hmmmmmmmmmmh..", "..hmGGmmmmGGmh..",
+ "M_respirator": [".......aa.......", "....hhaaaahh....", "..hhHHaaaaHHhh..", "..hmmmmmmmmmmh..", "..hmGGmmmmGGmh..",
                   "..hmGGmssmGGmh..", "..hhmmsssmmmhh..", "...hssssssssh...", "...hsmmmmmmsh...", "...hmkmmmmkmh...",
                   "....mmmggmmm....", ".....mmmmmm.....", "..uuuuummuuuuu..", ".umUUuuuuuuUUmu.", "uumuuuuuuuuuumuu", "uuuuuuuuuuuuuuuu"],
  "M_plated":     [".....hhhhhh.....", "...hhhhhhhhhh...", "..hhmmmmmmmmhh..", "..hmkmmmmmmkmh..", "..hhssssssssh h.",
@@ -155,7 +172,7 @@ def hexc(h): n = int(h[1:], 16); return (n >> 16, n >> 8 & 255, n & 255)
 def shade(c, a): return tuple(max(0, min(255, round(v * (1 + a)))) for v in c)
 SHIP_PAL = {"o": (18, 14, 24), "A": hexc("#ffcf4a"), "s": shade(hexc("#ffcf4a"), -.45), "c": (127, 232, 255), "m": (138, 144, 156),
             "d": (90, 58, 36), "w": (168, 134, 90), "t": (58, 48, 40), "g": (192, 138, 64), "G": (160, 240, 255), "K": (90, 90, 102),
-            "x": (42, 38, 34), "y": (232, 208, 160), "E": (239, 228, 200), "S": (236, 220, 180), "r": (168, 150, 118), "F": (226, 194, 122)}
+            "x": (42, 38, 34), "y": (232, 208, 160), "E": (239, 228, 200), "S": (236, 220, 180), "r": (168, 150, 118), "F": (154, 74, 36)}
 def render(rows, pal, scale, bg=None):
     w, h = len(rows[0]), len(rows)
     im = Image.new("RGB", (w * scale, h * scale), bg or (20, 13, 8)); d = ImageDraw.Draw(im)
