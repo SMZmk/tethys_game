@@ -44,6 +44,23 @@ In the art preview (this branch) the plates are built in: `art/tools/embed_plate
   `storm-camp-wreck`, wreck salvaged `salvage-wreck`, repairs `lembo-repair`, relic taken or dropped `ruins-gorge`,
   game over `departure-canyon`. Before any of these: the storm, the Labrint or the open dunes.
 
+### Event plates (composed in pixel art)
+`art/tools/scenes.py` composes plates for moments of a usual game in the same palette and dither, using the drafted
+ships drawn big in sepia: `event-crash` (into the rock), `event-ram` (hulls collide), `event-sandstorm` (KASSA's
+Sandstorm), `event-relic` (the gilded hide glowing on a dune), `event-fire` (fire in the engines), `event-victory`
+(away with the relic), `event-lost` (a ship lost). They are pilots: rougher than the converted sketches, and the
+best candidates to replace with new sketches.
+
+Prompts for matching sketches (same style as the others: "ink and sepia wash sketch, post-apocalyptic dune sea,
+sand-sailing ships on skis, wrapped desert crews, mesas and canyon walls"):
+- a racing catamaran with a rigid wing sail crashing into a canyon wall, dust and debris exploding
+- two scrap-built sand ships ramming each other side to side, sparks and splinters, crews thrown across the decks
+- a wall of sand swallowing a ship, figures roped to the rail, the sun a pale disc
+- a shimmering gold-threaded hide half buried in a dune, two hooded figures approaching, a ship waiting behind
+- flames bursting from the engine of a ship with four oar-like outrigger blades, black smoke leaning downwind
+- a lone catamaran sailing toward a low sun across endless dunes, a long shadow, the canyon behind
+- a broken tank-hulled ship half buried in sand, smoke rising, the crew walking away over the dune
+
 ## Ships
 Drafts in `art/drafts/ships.png` (today next to the draft) and as sprite grids in `art/drafts/sprites.json`
 (same format as `SHIP_ART` / `SHIP_SIDE` in `web/ui.js`).

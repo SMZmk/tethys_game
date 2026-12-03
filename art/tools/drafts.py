@@ -107,16 +107,16 @@ def trem_side():
     return g.rows()
 
 def lembo_top():
-    # bow up: two long slim hulls, crossbeams, a pod and the wing sail seen from above; an eye on each bow
-    g = Grid(13, 18)
-    for x in (1, 10):
-        g.rect(x, 2, x + 1, 16, "A"); g.put(x, 1, "A") if x == 10 else g.put(x + 1, 1, "A")
-    g.rect(3, 5, 9, 5, "m"); g.rect(3, 12, 9, 12, "m")                                              # crossbeams
-    g.rect(5, 6, 7, 11, "A"); g.put(6, 7, "c")                                                      # pod
-    g.line(3, 10, 9, 7, "S"); g.line(3, 11, 9, 8, "r")                                              # wing sail
-    g.put(1, 3, "E"); g.put(11, 3, "E")
+    # bow up, deliberately small (the Lembo is the smallest hull): two slim hulls, two crossbeams, the pod with the
+    # wing across it; an eye on each bow
+    g = Grid(9, 13)
+    for x in (1, 6):
+        g.rect(x, 2, x + 1, 11, "A"); g.put(x + (1 if x == 1 else 0), 1, "A")
+    g.rect(3, 4, 5, 4, "m"); g.rect(3, 9, 5, 9, "m")                                                 # crossbeams
+    g.rect(3, 5, 5, 8, "A"); g.put(4, 5, "c")                                                       # pod
+    g.line(2, 7, 6, 5, "S")                                                                         # wing sail
+    g.put(1, 2, "E"); g.put(7, 2, "E")
     return g.outline().rows()
-
 def hulk_top():
     g = Grid(16, 22)
     g.ellipse(7.5, 11, 4.5, 10, "A"); g.rect(4, 4, 11, 18, "A")
