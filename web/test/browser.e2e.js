@@ -24,11 +24,11 @@ const BOT=`window.botMove=function(){
 };`;
 (async () => {
   const b = await chromium.launch(), errors = [];
-  const mk = async (vp = { width: 1280, height: 900 }) => {
+  const mk = async (vp = { width: 1280, height: 900 }, keepIntro = false) => {
     const c = await b.newContext({ viewport: vp, reducedMotion: "reduce" }); const p = await c.newPage();
     p.on("pageerror", e => errors.push(String(e)));
     p.on("console", m => { if (m.type() === "error" && !/fonts|ERR_/.test(m.text())) errors.push(m.text()); });
-    await p.goto(URL); await p.evaluate(BOT); return p; };
+    await p.goto(URL); await p.evaluate(BOT); if (!keepIntro) await p.evaluate(() => { try { localStorage.setItem("tethys.noIntro", "1"); } catch (e) {} }); return p; };
   const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + ".png") }); };
 
   // ---- 1. heading preview ----
@@ -100,6 +100,19 @@ const BOT=`window.botMove=function(){
       return out; });
     assert.ok(/No move code/.test(msgs[0])); assert.ok(/older than your game/.test(msgs[1])); assert.ok(/illegal move/.test(msgs[2]));
     console.log("ok   codes: garbage, old and invalid codes are refused with a message");
+  }
+
+  // ---- 3b. intro (story plates) ----
+  {
+    const p = await mk(undefined, true);
+    const hasPlates = await p.evaluate(() => typeof PLATES !== "undefined");
+    if (hasPlates) {
+      assert.ok(await p.$("img.plate.title"), "title plate");
+      await p.click("#btn-ai"); assert.ok(await p.$("img.plate.big"), "intro plate");
+      for (let i = 0; i < 3; i++) await p.click("#btn-intro-next");
+      assert.ok(await p.$("#m-confirm-setup"), "after the intro: setup");
+      console.log("ok   intro: three plates, then the game");
+    }
   }
 
   // ---- 4. versus the computer ----

@@ -5,7 +5,7 @@
 # -> index.html        (standalone page: open locally or serve with GitHub Pages)
 cd "$(dirname "$0")"
 { cat page.html
-  printf '\n<script>\n'; cat logic.js; printf '</script>\n<script>\n'; cat ui.js; printf '</script>\n'; } > tethys.body.html
+  printf '\n<script>\n'; cat logic.js; printf '</script>\n<script>\n'; [ -f plates.js ] && cat plates.js; cat ui.js; printf '</script>\n'; } > tethys.body.html
 { printf '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n</head>\n<body>\n'
   cat tethys.body.html
   printf '\n</body>\n</html>\n'; } > index.html

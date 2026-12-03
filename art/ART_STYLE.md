@@ -36,6 +36,14 @@ Verdigris (`#6fbfa4`) only as an accent in the interface, never in plates (it sp
 | `ruins-gorge` | The Labrint map, or the relic taken in the Gilt Fleece |
 | `lembo-repair` | Ship choice: the Lembo; or a repair |
 
+In the art preview (this branch) the plates are built in: `art/tools/embed_plates.py` writes `web/plates.js`
+(9-colour PNGs, about 180 KB for all eight), which `web/build.sh` adds to the page.
+- **Title screen:** `ruined-city` beside the title.
+- **Intro** (new games, skippable, "don't show again" is remembered): `ruined-city` → `bazaar` → `departure-canyon`.
+- **Chronicle:** a plate beside the text for the latest key moment: shots fired `deck-battle`, storm turns
+  `storm-camp-wreck`, wreck salvaged `salvage-wreck`, repairs `lembo-repair`, relic taken or dropped `ruins-gorge`,
+  game over `departure-canyon`. Before any of these: the storm, the Labrint or the open dunes.
+
 ## Ships
 Drafts in `art/drafts/ships.png` (today next to the draft) and as sprite grids in `art/drafts/sprites.json`
 (same format as `SHIP_ART` / `SHIP_SIDE` in `web/ui.js`).

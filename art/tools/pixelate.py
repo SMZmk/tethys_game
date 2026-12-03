@@ -16,7 +16,7 @@ W = 320
 def luminance(c): return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
 LUM = [luminance(c) for c in PLATE]
 
-CROP = {"ruined-city": 0.14}                        # sketches with larger lettering: crop deeper
+CROP = {"ruined-city": 0.10}                        # sketches with larger lettering: crop deeper
 
 def pixelate(path, crop_title=True):
     im = Image.open(path).convert("RGB")

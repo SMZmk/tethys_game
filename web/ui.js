@@ -496,14 +496,42 @@ const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your
   ["var(--atk)","ATK","Target a ship in your firing arc (lit red; it differs per ship). Lock on to cripple a system or stun crew, then fire."],
   ["var(--eng)","ENG","Spend energy on ENGINE, BOOST, DRIFT, WEAPONS. Repair with spare parts (d4 hull each)."],
   ["#6fbfa4","Online","Each turn becomes a short move code. Send it to your friend; their game replays your moves."]];
+// ---------------------------------------------------------------- story plates (art experiment)
+const HAS_PLATES=typeof PLATES!=="undefined";
+const plateImg=(k,alt,cl="plate")=>HAS_PLATES&&PLATES[k]?`<img class="${cl}" src="${PLATES[k]}" alt="${esc(alt)}">`:"";
+// the intro: three plates, shown when a new game starts (skippable; "don't show again" is remembered)
+const INTRO=[["ruined-city","The old world is sand and scrap. Its towers lean over the canyons, and the old songs say one city burned for ten years over a single prize."],
+  ["bazaar","The bazaar burns behind you. Water, parts, rumours: everything was for sale here, and now everything is ash."],
+  ["departure-canyon","Somewhere past the dunes lies Europa. Two ships have heard the same rumour of a relic that points the way. Only one will carry it home."]];
+function introOff(){ try{ return localStorage.getItem("tethys.noIntro")==="1"; }catch(e){ return false; } }
+function setIntroOff(v){ try{ localStorage.setItem("tethys.noIntro",v?"1":"0"); }catch(e){} }
+// the chronicle's plate follows the latest key moment in the log
+const MOMENTS=[[/escapes with the relic|hull breached/,"departure-canyon","The road to Europa"],[/takes the relic|drops the relic/,"ruins-gorge","The relic in the ruins"],
+  [/salvages a wreck|strips a wreck/,"salvage-wreck","Stripping a wreck"],[/^Repaired|spends a spare part|jury-rigs/,"lembo-repair","Repairs on the sand"],
+  [/storm turns/,"storm-camp-wreck","The storm"],[/^ATTACK/,"deck-battle","Guns on deck"]];
+function momentPlate(){
+  for(const l of G.log) for(const [re,k,alt] of MOMENTS) if(re.test(l.t)) return [k,alt];
+  if(G.cfg&&G.cfg.storm) return ["storm-camp-wreck","The storm"];
+  if(G.cfg&&G.cfg.map==="LABYRINTH") return ["ruins-gorge","The Labrint"];
+  return ["departure-canyon","Out across the dunes"];
+}
+function renderIntro(){
+  const [k,txt]=INTRO[UI.intro-1], last=UI.intro===INTRO.length;
+  app.innerHTML=header()+`<section class="full intro">${plateImg(k,txt,"plate big")}<p class="introtext">${esc(txt)}</p>
+    <div class="btnrow"><button class="go" data-ui="intronext" id="btn-intro-next">${last?"Begin ▸":"Next ▸"}</button><button data-ui="introskip" id="btn-intro-skip">Skip intro</button>
+    <label class="dim" style="font-size:18px"><input type="checkbox" id="intro-off" ${introOff()?"checked":""}> Don't show the intro again</label>
+    <span class="dim" style="font-size:18px">${UI.intro} / ${INTRO.length}</span></div></section>`;
+  const cb=document.getElementById("intro-off"); if(cb) cb.onchange=()=>setIntroOff(cb.checked);
+}
 function render(){
+  if(UI.intro&&HAS_PLATES) return renderIntro();
   if(UI.screen==="title"||!G) return renderTitle();
   if(G.st==="draft") return renderDraft();
   renderGame();
 }
 function renderTitle(){
   const sv=loadSave();
-  app.innerHTML=header()+`<section class="full"><div class="hero"><div><h1>TETHYS<small>DESERT DRIFTER</small></h1></div>
+  app.innerHTML=header()+`<section class="full"><div class="hero"><div><h1>TETHYS<small>DESERT DRIFTER</small></h1>${plateImg("ruined-city","A lone rider in a canyon of fallen towers","plate title")}</div>
   <div style="display:flex;flex-direction:column;gap:14px"><p>The old world is sand and scrap. Somewhere beyond the dunes lies Europa. Two ships have heard the same rumour of a relic that points the way, and only one will carry it home.</p>
   <div class="btnrow"><button class="go" data-ui="ai" id="btn-ai">Play vs computer</button><button data-ui="local" id="btn-local">Two players, one device</button><button data-ui="online" id="btn-online">Start online game</button>${sv?`<button data-ui="continue" id="btn-continue">Continue saved game</button>`:""}</div>
   <div class="join"><label class="prompt" for="join-code">JOIN A FRIEND'S GAME<span class="sub">Paste the move code your friend sent you.</span></label>
@@ -597,8 +625,8 @@ function renderDraft(){
 }
 function storyHTML(){
   // the whole chronicle (newest first); older lines scroll. Only the newest line is announced to screen readers.
-  const [now,...old]=G.story;
-  return `<div class="story" id="story"><h4>THE CHRONICLE</h4><p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
+  const [now,...old]=G.story, [pk,palt]=HAS_PLATES?momentPlate():[null,""];
+  return `<div class="story ${pk?"withplate":""}" id="story">${pk?plateImg(pk,palt,"plate moment"):""}<h4>THE CHRONICLE</h4><p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
 }
 function paintStory(){ const el=document.getElementById("story"); if(el) el.outerHTML=storyHTML(); }
 function shipCard(s){
@@ -783,9 +811,11 @@ app.addEventListener("click",async e=>{
   if(b.dataset.m){ if(b.dataset.m==="B:none") return; await act(b.dataset.m); return; }
   const a=b.dataset.ui, v=b.dataset.v;
   switch(a){
-    case "local": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"local",seat:0}; UI.screen="game"; UI.share=null; UI.handoff=false; save(); break;
-    case "ai": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"ai",seat:0}; UI.screen="game"; UI.share=null; UI.handoff=false; save(); break;
-    case "online": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"online",seat:0}; UI.screen="game"; UI.share=null; UI.msg=""; save(); break;
+    case "local": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"local",seat:0}; UI.screen="game"; UI.intro=HAS_PLATES&&!introOff()?1:0; UI.share=null; UI.handoff=false; save(); break;
+    case "intronext": UI.intro=UI.intro>=INTRO.length?0:UI.intro+1; break;
+    case "introskip": UI.intro=0; break;
+    case "ai": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"ai",seat:0}; UI.screen="game"; UI.intro=HAS_PLATES&&!introOff()?1:0; UI.share=null; UI.handoff=false; save(); break;
+    case "online": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"online",seat:0}; UI.screen="game"; UI.intro=HAS_PLATES&&!introOff()?1:0; UI.share=null; UI.msg=""; save(); break;
     case "continue": { const sv=loadSave(); if(!sv||!restore(sv)){ UI.joinMsg="The saved game could not be loaded."; } else if(aiTurn()){ render(); runAI(); return; } break; }
     case "join": { const t=document.getElementById("join-code").value; await importCode(t); return; }
     case "reply": { const t=document.getElementById("reply-code").value; await importCode(t); return; }
