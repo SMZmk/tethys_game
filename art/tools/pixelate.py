@@ -38,7 +38,7 @@ if __name__ == "__main__":
     src, dst = sys.argv[1], sys.argv[2]
     for f in sorted(os.listdir(src)):
         if not f.endswith(".jpg"): continue
-        p = pixelate(os.path.join(src, f), crop_title=not f.startswith("lembo"))
+        p = pixelate(os.path.join(src, f), crop_title=not f.startswith(("lembo", "event-")))   # event panels have no lettering
         base = os.path.join(dst, f[:-4])
         p.save(base + ".png")
         p.resize((p.width * 3, p.height * 3), Image.NEAREST).save(base + "@3x.png")
