@@ -112,53 +112,92 @@ function setupRoom(){
 }
 setupRoom();
 
-// ---- the room (the user's drawing, in pixels): the map behind the porthole glass, live readouts on the drawn screens
-const RM={w:560,h:313,cx:280.5,cy:152.5,r:100.5,
-  mon:{sys:[107,114,141,149],dice:[119,160,141,189],hull:[421,96,448,122],radar:[427,146,447,166],energy:[458,144,478,166],parts:[422,177,443,194]},
-  bulb:[392,31]};
-const pc=(v,d)=>(v/d*100).toFixed(3)+"%";
+// ---- the bridge HUD (the user's drawings, in pixels). Desktop: one 1280 px stage, scaled to the window; the live
+// panels sit in the drawn boxes, the map behind the porthole glass. Phone: the tall drawing in slices down the page;
+// the readouts sit on the drawn monitors, the bigger panels are screens of their own below each drawn label.
+const HB=HUD_BOXES, DK=HB.desk, PH=HB.phone, LAB=24;
 const SYSC={eng:["E","#ffa030"],bst:["B","#40e0ff"],dft:["D","#60ff80"],wpn:["W","#ff4a3a"]};
 const led=(on,c,cl="")=>`<i class="led ${cl}" style="--lc:${c}" data-on="${on?1:0}"></i>`;
+const pc=v=>(v*100).toFixed(3)+"%";
+function hudCSS(){
+  if(document.getElementById("hudcss")) return;
+  const b=DK.boxes, at=(sel,[x,y,w,h],lab=LAB)=>`#stage>${sel}{left:${x+3}px;top:${y+lab}px;width:${w-6}px;height:${h-lab-3}px}`;
+  const [gx,gy,gr]=DK.glass;
+  let css=[at("#storywrap",b.chron),at("#log",b.log),at("#cam",b.cam),at("#console",b.console),at("#mon-dice",b.roll,16),
+    at("#mon-hull",b.hull),at("#mon-sys",b.sys,18),`#stage>#mon-radar{left:${b.radar[0]+(b.radar[2]-Math.min(b.radar[2]-10,b.radar[3]-28))/2}px;top:${b.radar[1]+22}px;width:${Math.min(b.radar[2]-10,b.radar[3]-28)}px;height:${Math.min(b.radar[2]-10,b.radar[3]-28)}px}`,at("#mon-energy",b.power,18),at("#mon-parts",b.parts,18),at("#bulb",b.alarm,18),
+    `#stage>#side{left:${b.crew[0]+3}px;top:${b.crew[1]+LAB}px;width:${b.crew[2]-6}px;height:${b.enemy[1]+b.enemy[3]-b.crew[1]-LAB-3}px;grid-template-rows:${b.crew[3]-LAB-3}px ${b.enemy[3]-LAB-3}px;row-gap:${b.enemy[1]-b.crew[1]-b.crew[3]+LAB}px}`,
+    `#stage>canvas#map{left:${gx}px;top:${gy-gr}px;height:${gr*2}px}`,`#stage>#hud{left:${gx}px;top:${gy+gr*0.42}px}`,
+    `#stage{width:${DK.w}px;height:${DK.h}px}`].join("\n");
+  // phone: slice heights and the faces, in % of the slice
+  const P=PH.slices, f=PH.faces, [px,py,pr]=PH.glass;
+  const face=(sel,[sl,x,y,w,h],top=0)=>`#phone .ps-${sl}>${sel}{left:${pc(x)};top:${pc((y+h*top)/P[sl].h)};width:${pc(w)};height:${pc(h*(1-top)/P[sl].h)}}`;
+  css+="\n"+[face(".face-hull",f.hull,.26),face(".face-sys",f.sys,.26),face(".face-roll",f.roll,.26),face("#cam",f.cam),
+    `#phone .ps-port>canvas#map{left:${pc(px)};top:${pc((py-pr)/P.port.h)};height:${pc(pr*2/P.port.h)}}`,
+    `#phone .ps-port>#hud{left:${pc(px)};top:${pc((py+pr*0.5)/P.port.h)}}`,
+    `#phone .ps-console>#console{margin-top:${pc(f.cam[2]+f.cam[4]+0.02)}}`].join("\n");
+  document.head.insertAdjacentHTML("beforeend",`<style id="hudcss">${css}</style>`);
+}
+const MONS=["hull","sys","dice","radar","energy","parts"];
+function build(app){
+  const img=k=>`<img class="slice" src="${HUD_IMG["phone-"+k]}" alt="" aria-hidden="true">`;
+  app.insertAdjacentHTML("afterbegin",`<div id="stagewrap"><div id="stage"><img class="hudimg" src="${HUD_IMG.desk}" alt="" aria-hidden="true"></div></div>
+    <div id="phone">
+      <section class="psec ps-port">${img("port")}</section>
+      <section class="psec ps-status" aria-label="Ship status">${img("status")}<div class="face face-hull"></div><div class="face face-sys"></div><div class="face face-roll"></div></section>
+      <section class="psec ps-console">${img("console")}</section>
+      <section class="psec ps-chron">${img("chron")}</section>
+      <section class="psec ps-crew">${img("crew")}</section>
+      <section class="psec ps-log">${img("log")}</section>
+    </div><div id="hudstash" hidden></div>`);
+  const sc=app.querySelector(".screen");
+  sc.insertAdjacentHTML("beforeend",MONS.map(k=>`<div class="mon mon-${k}" id="mon-${k}"></div>`).join("")+`<div class="bulb" id="bulb"></div><figure class="feed" id="cam"><img alt=""><figcaption></figcaption></figure>`);
+}
+let MODE_AT="";
+function place(mode){
+  const $=id=>document.getElementById(id), put=(el,par,before)=>{ if(el&&(el.parentNode!==par)) par.insertBefore(el,before||null); };
+  const ids=["hdr","map","hud","ovl","storywrap","log","console","side","cam","bulb",...MONS.map(k=>"mon-"+k)];
+  if(mode==="desk"){ const st=$("stage"); ids.forEach(id=>put($(id),st)); }
+  else { const q=s=>document.querySelector("#phone "+s);
+    put($("hdr"),$("phone"),$("phone").firstChild);
+    put($("map"),q(".ps-port"),q(".ps-port .slice")); put($("hud"),q(".ps-port")); put($("ovl"),q(".ps-port"));
+    put($("mon-hull"),q(".face-hull")); put($("mon-energy"),q(".face-hull")); put($("mon-parts"),q(".face-hull"));
+    put($("mon-sys"),q(".face-sys")); put($("mon-dice"),q(".face-roll"));
+    put($("mon-radar"),$("hudstash")); put($("bulb"),$("hudstash"));
+    put($("cam"),q(".ps-console")); put($("console"),q(".ps-console"));
+    put($("storywrap"),q(".ps-chron")); put($("side"),q(".ps-crew")); put($("log"),q(".ps-log")); }
+}
 function room(){
-  const sc=document.querySelector(".screen"); if(!sc||!G||!G.ships) return;
-  if(!sc.classList.contains("room")){
-    sc.classList.add("room"); const app=document.getElementById("app"), main=app.querySelector(".main"); app.insertBefore(sc,main);
-    const inn=document.createElement("div"); inn.className="roomin"; sc.insertBefore(inn,sc.firstChild);
-    inn.appendChild(document.getElementById("map"));
-    const cvs=document.getElementById("map"), d=RM.r*2;
-    Object.assign(cvs.style,{top:pc(RM.cy-RM.r,RM.h),height:pc(d,RM.h),left:pc(RM.cx,RM.w)});
-    inn.insertAdjacentHTML("beforeend",`<img class="roomimg" src="${ROOM_IMG}" alt="" aria-hidden="true">`+
-      Object.entries(RM.mon).map(([k,[x0,y0,x1,y1]])=>`<div class="mon mon-${k}" id="mon-${k}" style="left:${pc(x0,RM.w)};top:${pc(y0,RM.h)};width:${pc(x1-x0,RM.w)};height:${pc(y1-y0,RM.h)}"></div>`).join("")+
-      `<div class="bulb" id="bulb" style="left:${pc(RM.bulb[0],RM.w)};top:${pc(RM.bulb[1],RM.h)}"></div>`);
-    inn.appendChild(document.getElementById("hud"));
-  }
-  // the command console sits on the drawn console under the porthole (desktop); on phones it stays below the room
-  const con0=document.getElementById("console"), dock=window.matchMedia("(min-width:701px)").matches;
-  if(con0){ if(dock&&con0.parentNode!==sc){ sc.appendChild(con0); } else if(!dock&&con0.parentNode===sc){ sc.after(con0); } }
-  sc.style.marginBottom=dock&&con0?Math.max(0,con0.getBoundingClientRect().bottom-sc.getBoundingClientRect().bottom)+"px":"";
-  const s=S(G)||G.ships[0], pct=Math.max(0,s.hp/s.maxHp), cap=energyCap(s), used=energyUsed(s), o=other(G,s);
+  const app=document.getElementById("app"), cvs=document.getElementById("map");
+  if(!cvs||!G||!G.ships){ app&&app.classList.remove("hudmode"); return; }
+  hudCSS();
+  if(!document.getElementById("stage")){ build(app); MODE_AT=""; }
+  app.classList.add("hudmode");
+  const mode=window.matchMedia("(min-width:901px) and (min-height:560px)").matches?"desk":"phone";
+  if(mode!==MODE_AT){ MODE_AT=mode; place(mode); app.dataset.hud=mode; }
+  if(mode==="desk"){ const k=Math.min(window.innerWidth/DK.w,window.innerHeight/DK.h), wr=document.getElementById("stagewrap");
+    wr.style.width=DK.w*k+"px"; wr.style.height=DK.h*k+"px"; document.getElementById("stage").style.transform=`scale(${k})`; }
+  // your ship's panel first, the other one below (on the desktop: the CREW box, then the ENEMY box)
+  const me=MODE.mode==="local"?(S(G)||G.ships[0]).pid:(MODE.seat||0)+1;
+  document.querySelectorAll("#side>.ship").forEach((el,i)=>{ const own=G.ships[i]&&G.ships[i].pid===me; el.style.order=own?0:1; el.classList.toggle("foe",!own); });
+  const s=G.ships.find(x=>x.pid===me)||G.ships[0], pct=Math.max(0,s.hp/s.maxHp), cap=energyCap(s), used=energyUsed(s), o=other(G,s);
   const set=(id,h)=>{ const e=document.getElementById(id); if(e&&e.innerHTML!==h) e.innerHTML=h; };
   set("mon-sys",SYS.map(([k,,dk])=>{ const v=s.sys[k], n=Math.round((s.dmg[dk]||0)/R.CRIPPLE);
     return `<div class="r"><b>${SYSC[k][0]}</b>${[1,2,3].map(j=>led(v>=j,SYSC[k][1])).join("")}${v<0?led(true,"#ff3a2a","blink"):""}${n?led(true,"#ff3a2a","fault"):""}</div>`; }).join(""));
-  if(!document.getElementById("statusscreen")) sc.insertAdjacentHTML("afterend",`<section class="statusscreen" id="statusscreen" aria-label="Ship status"></section>`);
   const r=UI.shown||G.roll;
   set("mon-dice",r?`<div class="big">${r.auto?"✓":r.die}</div><div class="${r.ok===false?"bad":"ok"}">${r.dmg?"DMG":r.heal?"FIX":r.ok?"PASS":"FAIL"}</div>`:`<div class="big dim">--</div>`);
-  set("mon-hull",`<div>HULL P${s.pid}</div><div class="tube ${pct<HP_LOW?"low":""}"><i style="width:${(pct*100).toFixed(0)}%"></i></div><div>${s.hp}/${s.maxHp}</div>`);
+  set("mon-hull",`<div class="tube ${pct<HP_LOW?"low":""}"><i style="width:${(pct*100).toFixed(0)}%"></i></div><div class="hv">P${s.pid} ${s.hp}/${s.maxHp}</div>`);
   let blip=""; if(o&&o.hp>0){ const [x1,y1]=hexPx(s.q,s.r),[x2,y2]=hexPx(o.q,o.r), a=Math.atan2(y2-y1,x2-x1), dd=Math.min(1,hexDist(o.q-s.q,o.r-s.r)/12)*42;
     blip=`<i class="blip" style="left:${(50+Math.cos(a)*dd).toFixed(1)}%;top:${(50+Math.sin(a)*dd).toFixed(1)}%;--bc:${P_COLORS[o.pid-1]}"></i>`; }
   set("mon-radar",`<div class="sweep"></div>${blip}`);
-  set("mon-energy",`<div>PWR</div><div class="bars">${Array.from({length:Math.max(cap,2)},(_,j)=>`<i ${j<used?'data-on="1"':""} ${j>=cap?'class="over"':""}></i>`).join("")}</div>`);
-  set("mon-parts",`<div>PARTS</div><div>${s.parts}/${R.MAX_PARTS}</div>`);
-  const ids=["hull","sys","dice","radar","energy","parts"], lab={hull:"HULL",sys:"SYSTEMS",dice:"ROLL",radar:"RADAR",energy:"POWER",parts:"PARTS"};
-  set("statusscreen",ids.map(k=>`<div class="ss ss-${k}"><span class="sl">${lab[k]}</span><div class="sv">${(document.getElementById("mon-"+k)||{}).innerHTML||""}</div></div>`).join(""));
+  set("mon-energy",`<span class="ml">PWR</span><div class="bars">${Array.from({length:Math.max(cap,2)},(_,j)=>`<i ${j<used?'data-on="1"':""} ${j>=cap?'class="over"':""}></i>`).join("")}</div>`);
+  set("mon-parts",`<span class="ml">PARTS</span><div class="pv">${s.parts}/${R.MAX_PARTS}</div>`);
   const alarm=(pct<R.HP_FAIL&&s.hp>0)||!!s.lostPhase||shutDown(s);
   const b=document.getElementById("bulb"); if(b) b.classList.toggle("alarm",alarm);
-  // the camera feed in the console: the room that matters for the phase being planned
-  const con=document.getElementById("console");
-  if(con&&HAS_PLATES){ const waiting=MODE.mode==="online"&&!myTurn(), ph=G.phase;
+  // the camera feed: the room that matters for the phase being planned
+  const f=document.getElementById("cam");
+  if(f&&HAS_PLATES){ const waiting=MODE.mode==="online"&&!myTurn(), ph=G.phase;
     const k=waiting?"room-transmitter":ph==="ATK"?"room-rear":ph==="ENG"?"room-engines":"room-bridge";
     const cap2=waiting?"TRANSMITTER":ph==="ATK"?"REAR GUN":ph==="ENG"?"ENGINES":"BRIDGE";
-    let f=con.querySelector(".feed"); if(!f){ con.insertAdjacentHTML("afterbegin",`<figure class="feed"><img alt=""><figcaption></figcaption></figure>`); f=con.querySelector(".feed"); }
     const im=f.querySelector("img"); if(im.dataset.k!==k){ im.dataset.k=k; im.src=PLATES[k]; f.querySelector("figcaption").textContent="CAM · "+cap2; } }
 }
 const _render=render; render=function(){ _render(); try{ room(); }catch(e){ console.error(e); } };
