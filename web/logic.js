@@ -897,7 +897,7 @@ function useOrder(G,i,arg){
     case "STORMCAPT": s.ram=true; break;
   }
   // counts down at the start of each of your turns: rest n+1 now = sits out your next n turns
-  c.rest=(s.fac==="WIND"?1:R.REST)+1; c.used=G.turn;
+  c.rest=(s.fac==="WIND"?1:R.REST)+1; c.used=G.turn; c.n=(c.n||0)+1;
   log(G,`Order: ${d.name} — ${d.order}. ${d.text}.`,"crew");
   if(CREW_TALES[d.key]){ const o=CREW_TALES[d.key], h=hashStr(G.seed+":"+G.moves.length+":"+d.key); let x=o[h%o.length];
     for(const [k,v] of [["p",cname(s)],["t",cname(other(G,s))]]) x=x.split("{"+k+"}").join(v); G.story.unshift(x); if(G.story.length>40) G.story.pop(); ev(G,{t:"story",text:x}); }

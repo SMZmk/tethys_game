@@ -57,9 +57,12 @@ The seven event panels (`art/sketches/event-*.jpg`, cut from the storyboard shee
   few accent colours kept where the sketch has real colour (rust, rose, ochre, auburn, brass, pale gold, the green of
   the mouth-amps). In the preview they replace the crew faces on the crew cards and in the crew choice.
 - **Orders** (`order-KEY`): shown in the chronicle when that crew member's order is given.
-- **Moments** (`moment-*`): boost, overshoot, drift, spin-out, lock-on, hit, miss, shut down, scree, dune, crippled,
-  stunned; at the start of a turn: the enemy on the horizon, close, or hidden behind rock, or the exit gate when
-  carrying the relic near it.
+- **Moments** (`moment-*`): the chronicle changes its plate only on key moments, so a fight is not a slide show:
+  story events (relic, crash, ram, fire, a ship lost, victory, storm), a crippled system, a shut-down, each crew order
+  the first time it is given, and the dice that matter: a natural 20 (perfect boost, drift or shot) or a natural 1
+  (overshoot, spin-out, wild miss) and its mishap (turned around, engine stall, disaster on deck). Ordinary hits and
+  misses keep the plate. Before the first event the lookout shows the enemy on the horizon, close or hidden; the gate
+  shows when the relic carrier nears it. The lookout's malformed hand was retouched: the arm now passes behind the mast.
 
 ## Ships
 Drafts in `art/drafts/ships.png` (today next to the draft) and as sprite grids in `art/drafts/sprites.json`

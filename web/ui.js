@@ -505,30 +505,34 @@ const INTRO=[["ruined-city","The old world is sand and scrap. Its towers lean ov
   ["departure-canyon","Somewhere past the dunes lies Europa. Two ships have heard the same rumour of a relic that points the way. Only one will carry it home."]];
 function introOff(){ try{ return localStorage.getItem("tethys.noIntro")==="1"; }catch(e){ return false; } }
 function setIntroOff(v){ try{ localStorage.setItem("tethys.noIntro",v?"1":"0"); }catch(e){} }
-// the chronicle's plate follows the latest key moment in the log
+// the chronicle's plate follows the latest key moment in the log: story events, crew orders, and only the
+// dice that matter (a natural 20 or a natural 1, and the mishap after it); ordinary hits and misses keep the old plate
+const NAT={BOOST:["moment-boost","A perfect boost","moment-overshoot","Overshoot"],DRIFT:["moment-drift","A perfect drift","moment-spinout","Spin-out"],
+  ATTACK:["moment-hit","A perfect shot","moment-miss","A wild miss"]};
 const MOMENTS=[[/escapes with the relic/,"event-victory","Away with the relic"],[/hull breached/,"event-lost","A ship is lost"],
   [/fire in the engines/i,"event-fire","Fire in the engines"],[/Collision!|^Ram!/,"event-ram","Hulls collide"],[/crashed into/,"event-crash","Into the rock"],
   [/takes the relic/,"event-relic","The gilded hide"],[/drops the relic/,"ruins-gorge","The relic lost in the sand"],
-  [/^Order: (\w+) —/,"order","Crew order"],
-  [/salvages a wreck|strips a wreck/,"salvage-wreck","Stripping a wreck"],[/^Repaired|spends a spare part/,"lembo-repair","Repairs on the sand"],
-  [/storm turns/,"storm-camp-wreck","The storm"],[/^Critical:|^Chain shot d6 [1-4]/,"moment-crippled","A system crippled"],[/stunned!$/,"moment-stunned","Crew down"],
-  [/^Hit!|^Two hits!/,"moment-hit","A hit"],[/^Shot missed/,"moment-miss","A miss"],[/^Lock confirmed/,"moment-lockon","Lock-on"],
-  [/grinds down on scree/,"moment-scree","Scree"],[/ploughs into a dune/,"moment-dune","Into a dune"],[/shuts every system down|glides \d/,"moment-shutdown","Dead engines"],
-  [/^Drift stable/,"moment-drift","A clean drift"],[/^Drift failed/,"moment-spinout","Spin-out"],[/^Boost success/,"moment-boost","Boost"],[/^Boost failed/,"moment-overshoot","Overshoot"],
+  [/^Order: (\w+) —/,"order","Crew order"],[/storm turns/,"storm-camp-wreck","The storm"],
+  [/^Critical:|^Chain shot d6 [1-4]/,"moment-crippled","A system crippled"],[/shuts every system down/,"moment-shutdown","Dead engines"],
+  [/^Mishap d6 [12]:/,"moment-spinout","Turned around"],[/^Mishap d6 [34]:/,"moment-shutdown","The engine stalls"],[/^Mishap d6 5:/,"moment-stunned","Disaster on deck"],
+  [/^(BOOST|DRIFT|ATTACK)[^:]*: d20 .*\(natural (20|1)!\)/,"nat",""],
   [/^— Turn \d+/,"turn","A new turn"]];
 function momentPlate(){
   const has=k=>HAS_PLATES&&PLATES[k];
   for(const l of G.log) for(const [re,k,alt] of MOMENTS){ const m=l.t.match(re); if(!m) continue;
-    if(k==="order"){ const c=CREW.find(x=>x.name===m[1]); if(c&&has("order-"+c.key)) return ["order-"+c.key,`${c.name}: ${c.order}`]; continue; }
-    if(k==="turn"){ const s=S(G), o=other(G,s), ex=s.relic&&G.exits?G.exits[s.pid-1]:null;   // the start of a turn: what the crew sees
-      if(ex&&hexDist(ex.q-s.q,ex.r-s.r)<=5) return ["moment-gate","The gate ahead"];
-      const d=hexDist(o.q-s.q,o.r-s.r);
-      if(d<=4&&!lineOfSight(s.q,s.r,o.q,o.r)) return ["moment-hidden","Rock between them"];
-      return d<=4?["moment-close","Close enough to see their faces"]:["moment-horizon","A dust plume on the horizon"]; }
+    if(k==="order"){ const c=CREW.find(x=>x.name===m[1]); if(!c) continue;   // a crew order: only the first time in the game
+      const total=G.ships.reduce((a,s)=>a+s.crew.filter(x=>x.key===c.key).reduce((b,x)=>b+(x.n||0),0),0), pre="Order: "+c.name+" —";
+      const rank=G.log.slice(0,G.log.indexOf(l)+1).filter(x=>x.t.startsWith(pre)).length;   // lines of this order from here on
+      if(rank===total&&has("order-"+c.key)) return ["order-"+c.key,`${c.name}: ${c.order}`]; continue; }
+    if(k==="nat"){ const n=NAT[m[1]]; return m[2]==="20"?[n[0],n[1]]:[n[2],n[3]]; }
+    if(k==="turn"){ const s=S(G), ex=s.relic&&G.exits?G.exits[s.pid-1]:null;   // only the gate, when the carrier is near it
+      if(ex&&hexDist(ex.q-s.q,ex.r-s.r)<=5) return ["moment-gate","The gate ahead"]; continue; }
     if(has(k)) return [k,alt]; }
   if(G.cfg&&G.cfg.storm) return ["storm-camp-wreck","The storm"];
   if(G.cfg&&G.cfg.map==="LABYRINTH") return ["ruins-gorge","The Labrint"];
-  return ["departure-canyon","Out across the dunes"];
+  const s=S(G), o=other(G,s), d=hexDist(o.q-s.q,o.r-s.r);                // before anything happens: what the lookout sees
+  if(d>4) return ["moment-horizon","A dust plume on the horizon"];
+  return lineOfSight(s.q,s.r,o.q,o.r)?["moment-close","Close enough to see their faces"]:["moment-hidden","Rock between them"];
 }
 function renderIntro(){
   const [k,txt]=INTRO[UI.intro-1], last=UI.intro===INTRO.length;
