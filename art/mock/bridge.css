@@ -1,6 +1,7 @@
 /* MOCK: the bridge of a desert U-boat. Dusty bronze room, green phosphor screens, an oval porthole onto the desert. */
 :root{
   --wall:#1d150b; --wall2:#2a1f12; --bronze:#8a6238; --brass:#b5813f; --brass-hi:#e0b870; --bezel:#3a2a16; --bezel-hi:#5a4224;
+  --phosphor:grayscale(1) sepia(1) hue-rotate(68deg) saturate(2.6) brightness(.92) contrast(1.1);
   --ph:#9dffb4; --ph-dim:#46b06a; --ph-bg:#041009; --ph-line:#1d5a34;
 }
 body{background-color:var(--wall);
@@ -67,7 +68,7 @@ body{background-color:var(--wall);
 @keyframes flick{0%{opacity:1}92%{opacity:1}96%{opacity:.4}}
 /* the camera feed in the console */
 .feed{float:right;margin:0 0 6px 12px;width:min(220px,40%);position:relative}
-.feed img{width:100%;display:block;image-rendering:pixelated;border:2px solid #0f3a20;filter:sepia(.3) hue-rotate(50deg) saturate(.7) brightness(.9)}
+.feed img{width:100%;display:block;image-rendering:pixelated;border:2px solid #0f3a20;box-shadow:0 0 14px #3dff7a44;filter:var(--phosphor)}
 .feed figcaption{font-family:var(--f-pix);font-size:7px;color:var(--ph);margin-top:3px}
 .feed::after{content:"";position:absolute;inset:0 0 14px;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);pointer-events:none}
 @media (max-width:700px){
@@ -108,7 +109,8 @@ body{background-color:var(--wall);
 /* the chronicle's pictures come in as a sepia feed on the screen */
 .story h4{color:var(--ph-dim)}
 .story p{color:var(--ph)} .story p.old{color:var(--ph-dim)}
-.story .plate{border:2px solid #0f3a20;box-shadow:0 0 0 1px #3dff7a33,0 0 14px #3dff7a22;filter:contrast(1.05) brightness(.95)}
+.story .plate{border:2px solid #0f3a20;box-shadow:0 0 0 1px #3dff7a33,0 0 14px #3dff7a44;filter:var(--phosphor)}
+.story.withplate{position:relative}
 /* voice pipes: the ORDER button is the brass mouth of a speaking tube */
 .cm button[data-m^="O:"]{width:58px;padding:36px 2px 3px;border:0;border-radius:6px;font-size:7px;color:var(--brass-hi);text-shadow:none;box-shadow:none;
   background:radial-gradient(circle at 50% 17px,#0b0704 0 7px,#3a2410 8px,var(--brass-hi) 10px,var(--brass) 13px,#5a3818 16px,transparent 17px) no-repeat}

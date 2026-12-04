@@ -1859,14 +1859,19 @@ const INTRO=[["drifters-gorge","Tethys. The old sea is dust now, but the wind st
   ["departure-canyon","Somewhere past the dunes lies Europa. Two ships have heard the same rumour of a relic that points the way. Only one will carry it home."]];
 function introOff(){ try{ return localStorage.getItem("tethys.noIntro")==="1"; }catch(e){ return false; } }
 function setIntroOff(v){ try{ localStorage.setItem("tethys.noIntro",v?"1":"0"); }catch(e){} }
-// the chronicle's plate follows the latest key moment in the log: story events, crew orders, and only the
-// dice that matter (a natural 20 or a natural 1, and the mishap after it); ordinary hits and misses keep the old plate
+// the chronicle's plate follows the latest moment in the log: story events, rolls and their outcomes, mishaps,
+// crew orders (the first time each), terrain landings, repairs and salvage
 const NAT={BOOST:["moment-boost","A perfect boost","moment-overshoot","Overshoot"],DRIFT:["moment-drift","A perfect drift","moment-spinout","Spin-out"],
   ATTACK:["moment-hit","A perfect shot","moment-miss","A wild miss"]};
 const MOMENTS=[[/escapes with the relic/,"event-victory","Away with the relic"],[/hull breached/,"event-lost","A ship is lost"],
   [/fire in the engines/i,"event-fire","Fire in the engines"],[/Collision!|^Ram!/,"event-ram","Hulls collide"],[/crashed into/,"event-crash","Into the rock"],
   [/takes the relic/,"event-relic","The gilded hide"],[/drops the relic/,"ruins-gorge","The relic lost in the sand"],
   [/^Order: (\w+) —/,"order","Crew order"],[/storm turns/,"storm-camp-wreck","The storm"],
+  [/salvages a wreck|strips a wreck/,"salvage-wreck","Stripping a wreck"],[/^Repaired|spends a spare part/,"lembo-repair","Repairs on the sand"],
+  [/stunned!$/,"moment-stunned","Crew down"],[/^Hit!|^Two hits!/,"moment-hit","A hit"],[/^Shot missed/,"moment-miss","A miss"],
+  [/^Lock confirmed/,"moment-lockon","Lock-on"],[/grinds down on scree/,"moment-scree","Scree"],[/ploughs into a dune/,"moment-dune","Into a dune"],
+  [/glides \d/,"moment-shutdown","Gliding"],[/^Drift stable/,"moment-drift","A clean drift"],[/^Drift failed/,"moment-spinout","Spin-out"],
+  [/^Boost success/,"moment-boost","Boost"],[/^Boost failed/,"moment-overshoot","Overshoot"],
   [/^Critical:|^Chain shot d6 [1-4]/,"moment-crippled","A system crippled"],[/shuts every system down/,"moment-shutdown","Dead engines"],
   [/^Mishap d6 [12]:/,"moment-spinout","Turned around"],[/^Mishap d6 [34]:/,"moment-shutdown","The engine stalls"],[/^Mishap d6 5:/,"moment-stunned","Disaster on deck"],
   [/^(BOOST|DRIFT|ATTACK)[^:]*: d20 .*\(natural (20|1)!\)/,"nat",""],
