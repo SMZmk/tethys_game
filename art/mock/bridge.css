@@ -1,56 +1,57 @@
-/* MOCK: the bridge of a desert U-boat. Steel room, green phosphor screens, a paper chart and logbook, brass voice pipes. */
+/* MOCK: the bridge of a desert U-boat. Dusty bronze room, green phosphor screens, an oval porthole onto the desert. */
 :root{
-  --steel:#1b1f23; --steel2:#262b31; --steel-hi:#4a525c; --rivet:#6a727c; --brass:#b5813f; --brass-hi:#e0b870;
+  --wall:#1d150b; --wall2:#2a1f12; --bronze:#8a6238; --brass:#b5813f; --brass-hi:#e0b870; --bezel:#3a2a16; --bezel-hi:#5a4224;
   --ph:#9dffb4; --ph-dim:#46b06a; --ph-bg:#041009; --ph-line:#1d5a34;
-  --paper:#ecd6ac; --paper2:#d6b076; --pink:#2a1a0c;
 }
-body{background-color:var(--steel);
+body{background-color:var(--wall);
   background-image:
-    radial-gradient(ellipse 60% 45% at 88% 0,rgba(255,206,120,.16),transparent 70%),
-    radial-gradient(circle at 8px 8px,#7a828c 0 1.5px,#0b0d0f 2px 2.6px,transparent 3px),
-    linear-gradient(#0009 0 2px,transparent 2px),
-    linear-gradient(90deg,#0009 0 2px,#ffffff08 2px 3px,transparent 3px),
-    linear-gradient(180deg,#22272d,#16191c);
-  background-size:100% 100%,160px 120px,100% 120px,160px 100%,100% 100%;
+    radial-gradient(ellipse 70% 55% at 86% 0,rgba(255,200,110,.20),transparent 70%),
+    radial-gradient(circle at 1px 1px,rgba(255,214,140,.07) 1px,transparent 1.5px),
+    radial-gradient(circle at 8px 8px,#b5874f 0 1.5px,#0c0804 2px 2.6px,transparent 3px),
+    linear-gradient(#000a 0 2px,transparent 2px),
+    linear-gradient(90deg,#000a 0 2px,#ffd89010 2px 3px,transparent 3px),
+    linear-gradient(180deg,#2a1e10,#171008 60%,#120c06);
+  background-size:100% 100%,5px 5px,160px 120px,100% 120px,160px 100%,100% 100%;
   background-attachment:fixed}
 #ceiling{position:absolute;top:0;left:0;width:100%;height:102px;image-rendering:pixelated;pointer-events:none;z-index:3}
 .app{padding-top:84px;position:relative}
 #lightshaft{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden;
-  background:linear-gradient(118deg,transparent 0 52%,rgba(255,214,130,.10) 60%,rgba(255,214,130,.05) 72%,transparent 80%);mix-blend-mode:screen}
-#lightshaft i{position:absolute;width:3px;height:3px;background:rgba(255,230,170,.55);animation:mote linear infinite}
+  background:linear-gradient(118deg,transparent 0 50%,rgba(255,206,120,.13) 58%,rgba(255,206,120,.07) 70%,transparent 80%);mix-blend-mode:screen}
+#lightshaft i{position:absolute;width:3px;height:3px;background:rgba(255,226,160,.6);animation:mote linear infinite}
 @keyframes mote{0%{transform:translate(0,0);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translate(-80px,120px);opacity:0}}
 @media (prefers-reduced-motion:reduce){#lightshaft i{animation:none;opacity:.5}}
 .wallpipe{position:fixed;top:0;bottom:0;width:18px;pointer-events:none;z-index:1;
-  background:linear-gradient(90deg,#2a1c0e,#8a6238 30%,#e0b870 45%,#8a6238 65%,#2a1c0e),
-    repeating-linear-gradient(#0000 0 220px,#0008 220px 226px)}
+  background:linear-gradient(90deg,#1a1006,#6a4a24 30%,#c8a060 45%,#6a4a24 65%,#1a1006)}
 .wallpipe.l{left:4px} .wallpipe.r{right:4px}
 @media (max-width:1290px){.wallpipe{display:none}}
 @media (max-width:640px){#ceiling{height:60px}.app{padding-top:50px}}
 
 /* header: brass nameplate and LED phase track */
 .logo{background:linear-gradient(180deg,#3a2a18,#22160c);border:2px solid var(--brass);padding:8px 12px;box-shadow:inset 0 1px 0 #e0b87055,2px 3px 0 #0008}
-.slot{background:#0b0d0f;border-color:#3a3f46;border-radius:3px}
-.turnchip{background:#0b0d0f;border-radius:3px;box-shadow:0 0 10px currentColor}
+.slot{background:#0c0804;border-color:var(--bezel-hi);border-radius:3px}
+.turnchip{background:#0c0804;border-radius:3px;box-shadow:0 0 10px currentColor}
 
-/* the chart table */
-.screen{border:0;padding:14px;background:linear-gradient(180deg,#3a2818,#24170c);border-radius:4px;
-  box-shadow:inset 0 0 0 2px #5a4028,inset 0 0 0 5px #140d08,0 0 0 3px #0b0d0f,8px 10px 0 2px #0009}
-.screen::before,.screen::after{content:"";position:absolute;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--brass-hi),var(--brass) 50%,#3a2410);top:4px}
-.screen::before{left:4px} .screen::after{right:4px}
-.screen canvas{box-shadow:0 0 0 2px #1e140c,4px 6px 12px #000a}
-.hud{background:#ecd6acee;color:#2a1a0c;border:1px solid #6a4c2e}
+/* the porthole: an oval window onto the desert, a riveted bronze ring, a glint on the glass */
+.screen{border:0;padding:22px;border-radius:50%;width:100%;align-self:stretch!important;
+  background:radial-gradient(ellipse at 50% 40%,#c8a060,#8a6238 45%,#4a3018 75%,#2a1a0c);
+  box-shadow:inset 0 0 0 3px #1a1006,inset 0 -6px 12px #0008,0 0 0 3px #0c0804,8px 12px 0 2px #0009}
+.screen::before{content:"";position:absolute;inset:7px;border-radius:50%;border:5px dotted #e8c888;opacity:.8;pointer-events:none}
+.screen::after{content:"";position:absolute;inset:22px;border-radius:50%;pointer-events:none;
+  background:linear-gradient(155deg,rgba(255,240,200,.16) 0 18%,transparent 30% 70%,rgba(255,240,200,.05) 85%);
+  box-shadow:inset 0 0 30px 6px #000c}
+.screen canvas{border-radius:50%;width:100%!important;max-width:100%!important}
+.hud{left:50%;bottom:16%;transform:translateX(-50%);background:#041009e8;color:var(--ph);border:1px solid var(--ph-line);text-align:center}
 
-/* CRT monitors: ship panels, the command console, the log */
-.ship,#console,.log{position:relative;background:radial-gradient(ellipse 90% 80% at 50% 45%,#0b2616,var(--ph-bg) 85%);
-  border:9px solid #2b3036;border-radius:14px;
-  box-shadow:inset 0 0 28px #000d,inset 0 0 0 1px #3dff7a33,0 0 0 2px #0b0d0f,inset 0 0 0 0 transparent,5px 7px 0 1px #0009;
-  --ink:var(--ph);--dim:var(--ph-dim);--panel2:#06190e;--line:var(--ph-line);--line-hi:#2e8a50;--good:#b8ff8a;--bad:#ff8a5a;
+/* CRT monitors: ship panels, the command console, the chronicle, the log */
+.ship,#console,.log,.story{position:relative;background:radial-gradient(ellipse 90% 80% at 50% 45%,#0b2616,var(--ph-bg) 85%)!important;
+  border:9px solid var(--bezel);border-radius:14px;
+  box-shadow:inset 0 0 28px #000d,inset 0 0 0 1px #3dff7a33,0 0 0 2px #0c0804,0 0 0 3px var(--bezel-hi),5px 7px 0 2px #0009;
+  --ink:var(--ph);--dim:var(--ph-dim);--panel2:#06190e;--line:var(--ph-line);--line-hi:#2e8a50;--good:#b8ff8a;--bad:#ff8a5a;--verdigris:var(--ph);
   color:var(--ph);text-shadow:0 0 4px #3dff7a55}
-.ship::after,#console::after,.log::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:6px;
+.ship::after,#console::after,.log::after,.story::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:6px;
   background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
-.ship.active{box-shadow:inset 0 0 28px #000d,0 0 0 2px #0b0d0f,0 0 0 5px var(--c),0 0 18px var(--c),5px 7px 0 4px #0009}
+.ship.active{box-shadow:inset 0 0 28px #000d,0 0 0 2px #0c0804,0 0 0 5px var(--c),0 0 18px var(--c),5px 7px 0 4px #0009}
 .ship::before{content:"";position:absolute;right:10px;bottom:-8px;width:6px;height:6px;border-radius:50%;background:#3dff7a;box-shadow:0 0 6px #3dff7a}
-#console{background-image:none}
 .prompt{color:var(--ph)}
 .prompt .sub::after{content:"_";animation:blink 1s steps(1) infinite;margin-left:4px}
 @keyframes blink{50%{opacity:0}}
@@ -62,29 +63,22 @@ body{background-color:var(--steel);
 .log{height:150px}
 .log div::before{content:"> ";color:var(--ph-dim)}
 .bar{background:#020a05;border:1px solid var(--ph-line);height:12px}
-.bar i{background:repeating-linear-gradient(90deg,#7dff8a 0 8px,transparent 8px 11px);box-shadow:none;filter:drop-shadow(0 0 3px #3dff7a)}
+.bar i{background:repeating-linear-gradient(90deg,#7dff8a 0 8px,transparent 8px 11px);filter:drop-shadow(0 0 3px #3dff7a)}
 .bar i.lo{background:repeating-linear-gradient(90deg,#ff8a5a 0 8px,transparent 8px 11px)}
 .bar::after{display:none}
 .stat{background:#020a05;border:1px solid #0f3a20}
 .flag{background:#0a2a16;color:var(--ph)} .flag.red{background:#3a120a;color:#ff8a5a}
 .cm{background:#03140a;border:1px solid #0f3a20;border-left:4px solid var(--st)}
 .cm .stt::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor;margin-right:5px;vertical-align:1px}
-.cm img.face{border-color:#0f3a20;filter:sepia(.2) contrast(1.05)}
+.cm img.face{border-color:#0f3a20}
+/* the chronicle's pictures come in as a sepia feed on the screen */
+.story h4{color:var(--ph-dim)}
+.story p{color:var(--ph)} .story p.old{color:var(--ph-dim)}
+.story .plate{border:2px solid #0f3a20;box-shadow:0 0 0 1px #3dff7a33,0 0 14px #3dff7a22;filter:contrast(1.05) brightness(.95)}
 /* voice pipes: the ORDER button is the brass mouth of a speaking tube */
 .cm button[data-m^="O:"]{width:58px;padding:36px 2px 3px;border:0;border-radius:6px;font-size:7px;color:var(--brass-hi);text-shadow:none;box-shadow:none;
-  background:radial-gradient(circle at 50% 17px,#0b0704 0 7px,#3a2410 8px,var(--brass-hi) 10px,var(--brass) 13px,#5a3818 16px,transparent 17px) no-repeat,
-    linear-gradient(90deg,transparent 24px,#5a3818 24px,var(--brass) 28px,#5a3818 33px,transparent 33px) no-repeat 0 0/100% 4px}
+  background:radial-gradient(circle at 50% 17px,#0b0704 0 7px,#3a2410 8px,var(--brass-hi) 10px,var(--brass) 13px,#5a3818 16px,transparent 17px) no-repeat}
 .cm button[data-m^="O:"]:disabled{opacity:.45;filter:grayscale(.5)}
 .cm.usable{box-shadow:inset 0 0 0 1px var(--brass)}
 .cm.usable button[data-m^="O:"]{color:#fff1c8;background-color:transparent;filter:drop-shadow(0 0 6px #ffcf4a88)}
-
-/* the logbook: the chronicle clipped to the wall */
-.story{background:repeating-linear-gradient(transparent 0 22px,#c9b08088 22px 23px),linear-gradient(170deg,#f2e2bc,#e2c896)!important;
-  color:#2a1a0c;border:0;border-radius:2px;position:relative;padding-top:22px;
-  box-shadow:inset 0 0 30px #8a62384d,4px 6px 0 #0009;--ink:#2a1a0c;--dim:#6a4c2e;--line:#b89868;--line-hi:#8a6238}
-.story::before{content:"";position:absolute;top:-8px;left:50%;width:70px;height:16px;margin-left:-35px;border-radius:3px;
-  background:linear-gradient(180deg,#9aa2ac,#4a525c);box-shadow:inset 0 -2px 0 #0006,0 2px 0 #0006}
-.story h4{color:#8a3a22}
-.story p{color:#2a1a0c;text-shadow:none} .story p.old{color:#6a4c2e}
-.story .plate{border-color:#2a1a0c;box-shadow:2px 3px 0 #0005;transform:rotate(-1deg)}
-details.help{background:var(--steel2);border:2px solid #0b0d0f;box-shadow:inset 0 1px 0 #ffffff14}
+details.help{background:var(--wall2);border:2px solid #0c0804;box-shadow:inset 0 1px 0 #ffd89014}

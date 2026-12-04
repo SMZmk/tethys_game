@@ -1,5 +1,5 @@
 // MOCK: "the bridge of a desert U-boat". Loaded after ui.js; overrides the map and ship look and adds the room.
-// Map = an ink-and-sepia chart on the plotting table. Ships = ink-outlined sepia models with a player-colour pennant.
+// Map = the desert seen through an oval porthole, the edges lost in pixel fog. Ships in the players' colours, ink outlines.
 (function(){
 const RAMP=[[20,13,8],[46,32,21],[74,52,33],[106,76,46],[142,102,60],[181,135,80],[214,176,118],[236,214,172],[246,236,214]];
 const rp=i=>RAMP[Math.max(0,Math.min(8,i))];
@@ -23,7 +23,7 @@ drawTerrain=function(cs){
       const i=y*W+x, q=qBuf[i], r=rBuf[i], wx=Math.floor(x+ox);
       const t=terrain(q,r), b=BAYER[(wy&3)*4+(wx&3)], n=hash2(wx,wy), [hx,hy]=hexPx(q,r), dx=wx-hx, dy=wy-hy;
       let k=7;                                                         // paper
-      if(n>0.965) k=6; else if(n<0.012) k=5;                           // grain and foxing
+      if(n>0.97) k=6;                                                  // sand grain
       const rockAt=(ax,ay)=>{ if(ax<0||ay<0||ax>=W||ay>=H) return isRock(terrain(q,r)); const j=ay*W+ax; return isRock(terrain(qBuf[j],rBuf[j])); };
       if(isRock(t)){                                                   // rock masses: lit upper rim, hatched body, dark lower rim
         if(!rockAt(x-2,y-3)) k=6;
@@ -59,20 +59,19 @@ drawTerrain=function(cs){
         const nq=x>0&&(qBuf[i-1]!==q||rBuf[i-1]!==r)?qBuf[i-1]:qBuf[i-W], nr=x>0&&(qBuf[i-1]!==q||rBuf[i-1]!==r)?rBuf[i-1]:rBuf[i-W];
         if(h&&h.sel) c=[40,24,12];
         else if(isRock(t)!==isRock(terrain(nq,nr))) c=rp(1).slice();     // ink contour
-        else if(((wx+wy)&1)===0) c=[c[0]*.86,c[1]*.84,c[2]*.8];          // a faint pencil grid
+        else if(((wx+wy)&1)===0) c=[c[0]*.84,c[1]*.82,c[2]*.78];        // the hex grid, faint
       }
-      const dist=hexDist(q-ar,r-arr);
-      if(dist>5){ const f=Math.min(1,(dist-5)/4.5), lv=Math.floor(f*4+b)/4, e=rp(3);   // beyond sight the chart is old and burnt
-        c=[c[0]*(1-lv*.8)+e[0]*lv*.8,c[1]*(1-lv*.8)+e[1]*lv*.8,c[2]*(1-lv*.8)+e[2]*lv*.8]; }
-      // the shaft of desert light from the hatch, falling across the table
-      const u=x*0.55+y-W*0.55; if(u>-40&&u<40){ const s=(1-Math.abs(u)/40)*0.16; c=[c[0]+(255-c[0])*s,c[1]+(226-c[1])*s,c[2]+(160-c[2])*s*0.6]; }
+      const dist=hexDist(q-ar,r-arr), ex2=(x-W/2)/(W/2), ey2=(y-H/2)/(H/2), e=ex2*ex2+ey2*ey2;
+      const fv=dist>5?Math.min(1,(dist-5)/4.5):0, fe=Math.max(0,Math.min(1,(e-0.38)/0.5)), f=Math.max(fv*0.85,fe);
+      if(f>0){ const bb=BAYER[((y>>1)&3)*4+((x>>1)&3)], lv=Math.min(1,Math.floor(f*5+bb)/5), fog=[22,15,8];
+        c=[c[0]*(1-lv)+fog[0]*lv,c[1]*(1-lv)+fog[1]*lv,c[2]*(1-lv)+fog[2]*lv]; }
       const o=i*4; d[o]=c[0]; d[o+1]=c[1]; d[o+2]=c[2]; d[o+3]=255;
     } }
   ctx.putImageData(img,0,0);
 };
 artColors=function(color,fac,frame){
-  return {o:"#140d08",A:"#6a4c2e",s:"#2e2015",c:"#b5874f",m:"#d6b076",d:"#2e2015",w:"#8e663c",t:"#140d08",
-    F:color,g:frame?"#f0d8a0":"#b5874f",G:frame?"#f6ecd6":"#ecd6ac",k:"rgba(40,22,10,.35)",y:"#d6b076",
+  return {o:"#140d08",A:color,s:shade(color,-0.45),c:"#f6ecd6",m:"#d6b076",d:"#2e2015",w:"#8e663c",t:"#140d08",
+    F:shade(color,-0.25),g:frame?"#f0d8a0":"#b5874f",G:frame?"#f6ecd6":"#ecd6ac",k:"rgba(40,22,10,.35)",y:"#d6b076",
     K:"#2e2015",x:"#140d08",z:"rgba(46,32,21,.8)",E:"#f6ecd6"};
 };
 for(const k in shipSprites) delete shipSprites[k];
@@ -83,21 +82,21 @@ function px(x,c,X,Y,w=1,h=1){ x.fillStyle=c; x.fillRect(X,Y,w,h); }
 function drawCeiling(cv){
   const S=3, w=Math.ceil(window.innerWidth/S), h=34; cv.width=w; cv.height=h; const x=cv.getContext("2d");
   x.clearRect(0,0,w,h);
-  for(let i=0;i<w;i++){ px(x,"#14171a",i,0,1,5); px(x,i%40===0?"#0a0c0e":"#2a2f35",i,5); px(x,"#0a0c0e",i,6); if(i%20===10) px(x,"#5a6068",i,2); }
+  for(let i=0;i<w;i++){ px(x,"#1a1208",i,0,1,5); px(x,i%40===0?"#0c0804":"#4a3820",i,5); px(x,"#0c0804",i,6); if(i%20===10) px(x,"#a07a40",i,2); }
   // hatch grate (right), where the light comes in
-  const hx=Math.floor(w*0.86); px(x,"#0a0c0e",hx-14,0,30,7); for(let k=0;k<6;k++) px(x,"#ffe6a0",hx-12+k*5,1,3,4);
+  const hx=Math.floor(w*0.86); px(x,"#0c0804",hx-14,0,30,7); for(let k=0;k<6;k++) px(x,"#ffe6a0",hx-12+k*5,1,3,4);
   // cables: sagging curves
-  const cab=[[0.08,0.42,15,"#0e0f10"],[0.18,0.6,20,"#5a2a1a"],[0.3,0.52,12,"#1f3a2a"],[0.47,0.74,22,"#0e0f10"],[0.62,0.95,17,"#3a3f46"],[0.7,0.83,10,"#5a2a1a"]];
+  const cab=[[0.08,0.42,15,"#0c0804"],[0.18,0.6,20,"#5a2a1a"],[0.3,0.52,12,"#1f3a2a"],[0.47,0.74,22,"#0c0804"],[0.62,0.95,17,"#5a4428"],[0.7,0.83,10,"#5a2a1a"]];
   for(const [a,bb,sag,c] of cab){ const x0=a*w,x1=bb*w; for(let X=Math.floor(x0);X<=x1;X++){ const t=(X-x0)/(x1-x0); const Y=6+Math.round(4*sag*t*(1-t)); px(x,c,X,Y,1,2); } }
   // a circuit board on two wires
-  let bx=Math.floor(w*0.38); px(x,"#0e0f10",bx,7,1,12); px(x,"#0e0f10",bx+14,7,1,10);
-  px(x,"#123a22",bx-2,17,19,10); px(x,"#0e0f10",bx-2,27,19,1); for(let k=0;k<4;k++) px(x,"#c8a040",bx+k*4,19+(k%2)*3,3,1); px(x,"#3a3f46",bx+3,22,5,3); px(x,"#3dff7a",bx+12,19,1,1);
+  let bx=Math.floor(w*0.38); px(x,"#0c0804",bx,7,1,12); px(x,"#0c0804",bx+14,7,1,10);
+  px(x,"#123a22",bx-2,17,19,10); px(x,"#0c0804",bx-2,27,19,1); for(let k=0;k<4;k++) px(x,"#c8a040",bx+k*4,19+(k%2)*3,3,1); px(x,"#5a4428",bx+3,22,5,3); px(x,"#3dff7a",bx+12,19,1,1);
   // a caged lamp, glowing warm
-  bx=Math.floor(w*0.56); px(x,"#0e0f10",bx,7,1,14); px(x,"#3a3f46",bx-3,21,7,2); px(x,"#ffd890",bx-2,23,5,4); px(x,"#3a3f46",bx-3,23,1,5); px(x,"#3a3f46",bx+3,23,1,5); px(x,"#3a3f46",bx-3,27,7,1);
+  bx=Math.floor(w*0.56); px(x,"#0c0804",bx,7,1,14); px(x,"#5a4428",bx-3,21,7,2); px(x,"#ffd890",bx-2,23,5,4); px(x,"#5a4428",bx-3,23,1,5); px(x,"#5a4428",bx+3,23,1,5); px(x,"#5a4428",bx-3,27,7,1);
   // a valve wheel and a spare gear on a hook
-  bx=Math.floor(w*0.72); px(x,"#0e0f10",bx,7,1,8); for(let a=0;a<16;a++){ const X=bx+Math.round(Math.cos(a/16*6.283)*4), Y=19+Math.round(Math.sin(a/16*6.283)*4); px(x,"#8a3a22",X,Y); } px(x,"#8a3a22",bx-4,19,9,1); px(x,"#8a3a22",bx,15,1,9);
-  bx=Math.floor(w*0.24); px(x,"#0e0f10",bx,7,1,6); px(x,"#6a7078",bx-1,13,3,1);
-  for(let a=0;a<12;a++){ const X=bx+Math.round(Math.cos(a/12*6.283)*3), Y=18+Math.round(Math.sin(a/12*6.283)*3); px(x,"#b5813f",X,Y,a%2?1:2,a%2?1:2); } px(x,"#14171a",bx,18);
+  bx=Math.floor(w*0.72); px(x,"#0c0804",bx,7,1,8); for(let a=0;a<16;a++){ const X=bx+Math.round(Math.cos(a/16*6.283)*4), Y=19+Math.round(Math.sin(a/16*6.283)*4); px(x,"#8a3a22",X,Y); } px(x,"#8a3a22",bx-4,19,9,1); px(x,"#8a3a22",bx,15,1,9);
+  bx=Math.floor(w*0.24); px(x,"#0c0804",bx,7,1,6); px(x,"#8a6a3a",bx-1,13,3,1);
+  for(let a=0;a<12;a++){ const X=bx+Math.round(Math.cos(a/12*6.283)*3), Y=18+Math.round(Math.sin(a/12*6.283)*3); px(x,"#b5813f",X,Y,a%2?1:2,a%2?1:2); } px(x,"#1a1208",bx,18);
 }
 function setupRoom(){
   if(document.getElementById("ceiling")) return;
