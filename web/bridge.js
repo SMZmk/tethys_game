@@ -38,6 +38,10 @@ function hudCSS(){
     `\n#phone .ps-port>canvas#map{left:50%;top:${pc(top/(D+top*2))};height:${pc(D/(D+top*2))}}`+
     `\n#phone .ps-port>#hud{left:50%;top:${pc((top+D*0.75)/(D+top*2))}}`;
   ["status","console","chron","crew","log"].forEach(n=>css+=`\n#phone .ps-${n}{background-image:url(${HUD_IMG["phone-"+n]})}`);
+  // during the game the whole page sits inside the bridge: the drawing, blurred and dimmed, behind everything
+  css+=`\nbody:has(.app.hudmode)::before{content:"";position:fixed;inset:-24px;z-index:-1;pointer-events:none;
+    background:url(${HUD_IMG.desk}) center/cover no-repeat;filter:blur(5px) brightness(.42) saturate(.9)}
+body:has(.app.hudmode){background:#0c0804}`;
   document.head.insertAdjacentHTML("beforeend",`<style id="hudcss">${css}</style>`);
 }
 const MONS=["hull","sys","dice","radar","energy","parts"];
@@ -45,7 +49,7 @@ function build(app){
   app.insertAdjacentHTML("afterbegin",`<div id="stagewrap"><div id="stage"><img class="hudimg" src="${HUD_IMG.desk}" alt="" aria-hidden="true"></div></div>
     <div id="phone">
       <section class="psec ps-port"><img class="slice" src="${HUD_IMG["phone-port"]}" alt="" aria-hidden="true"></section>
-      <section class="psec ps-status" aria-label="Ship status"><div class="face face-hull" data-l="HULL"></div><div class="face face-sys" data-l="SYSTEMS"></div><div class="face face-roll" data-l="ROLL"></div><div class="face face-cam"></div></section>
+      <section class="psec ps-status" aria-label="Ship status"><div class="scr scr-hull" data-l="HULL"></div><div class="scr scr-sys" data-l="SYSTEMS"></div><div class="scr scr-roll" data-l="ROLL"></div><div class="scr scr-cam"></div></section>
       <section class="psec ps-console"></section><section class="psec ps-chron"></section><section class="psec ps-crew"></section><section class="psec ps-log"></section>
     </div><div id="hudstash" hidden></div>`);
   const sc=app.querySelector(".screen");
@@ -60,8 +64,8 @@ function place(mode){
   else { const q=s=>document.querySelector("#phone "+s);
     put($("hdr"),$("phone"),$("phone").firstChild);
     put($("map"),q(".ps-port"),q(".ps-port .slice")); put($("hud"),q(".ps-port")); put($("ovl"),q(".ps-port"));
-    put($("mon-hull"),q(".face-hull")); put($("mon-energy"),q(".face-hull")); put($("mon-parts"),q(".face-hull"));
-    put($("mon-sys"),q(".face-sys")); put($("mon-dice"),q(".face-roll")); put($("cam"),q(".face-cam"));
+    put($("mon-hull"),q(".scr-hull")); put($("mon-energy"),q(".scr-hull")); put($("mon-parts"),q(".scr-hull"));
+    put($("mon-sys"),q(".scr-sys")); put($("mon-dice"),q(".scr-roll")); put($("cam"),q(".scr-cam"));
     put($("mon-radar"),$("hudstash")); put($("bulb"),$("hudstash"));
     put($("console"),q(".ps-console")); put($("storywrap"),q(".ps-chron")); put($("side"),q(".ps-crew")); put($("log"),q(".ps-log")); }
 }
