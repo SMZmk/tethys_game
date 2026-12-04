@@ -1,8 +1,6 @@
-// The bridge of a desert U-boat: the screen layer over ui.js. Loaded after it (and after hud.js, map.js);
+// The bridge of a desert U-boat: the screen layer over ui.js. Loaded after it and hud.js;
 // lays the game out on the user's HUD drawings and adds the live readouts, the camera feed and the alarm lamp.
 (function(){
-window.ROUND_WINDOW=true;                         // the map is seen through a round porthole
-function winE(x,y){ const dx=x+.5-W/2, dy=y+.5-H/2, h=H/2; return (dx*dx+dy*dy)/(h*h); }   // 1 at the rim of the glass
 
 // ---- dust motes in a shaft of desert light
 function setupRoom(){
@@ -102,19 +100,6 @@ function room(){
     const im=f.querySelector("img"); if(im.dataset.k!==k){ im.dataset.k=k; im.src=PLATES[k]; f.querySelector("figcaption").textContent="CAM · "+cap2; } }
 }
 const _render=render; render=function(){ _render(); try{ room(); }catch(e){ console.error(e); } };
-// the enemy marker: when the other ship is outside the glass, an arrow on its rim
-const _frame=frame; frame=function(now){ _frame(now);
-  if(!cv||!cv.isConnected||!G||UI.screen!=="game"||G.st==="draft") return;
-  const fs=focusShip(), o=other(G,fs); if(!o||o.hp<=0) return;
-  const p=shipPos(o), [x,y]=toScreen(p.q,p.r); if(winE(x,y)<0.72) return;
-  const a=Math.atan2(y-H/2,x-W/2), r=H/2*0.8, px=W/2+Math.cos(a)*r, py=H/2+Math.sin(a)*r;
-  ctx.save(); ctx.translate(Math.round(px),Math.round(py)); ctx.rotate(a);
-  ctx.fillStyle="#140d08"; ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(-5,-7); ctx.lineTo(-5,7); ctx.fill();
-  ctx.fillStyle=P_COLORS[o.pid-1]; ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(-4,-5); ctx.lineTo(-4,5); ctx.fill(); ctx.restore();
-  ctx.font='8px "Press Start 2P"'; const tx=`P${o.pid} ${hexDist(o.q-fs.q,o.r-fs.r)}`, tw=ctx.measureText(tx).width;
-  const lx=Math.round(px-Math.cos(a)*16-tw/2), ly=Math.round(py-Math.sin(a)*16+4);
-  ctx.fillStyle="#140d08"; ctx.fillText(tx,lx+1,ly+1); ctx.fillStyle=P_COLORS[o.pid-1]; ctx.fillText(tx,lx,ly);
-};
 window.addEventListener("resize",()=>{ try{ room(); }catch(e){} });
 render();
 })();
