@@ -500,7 +500,8 @@ const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your
 const HAS_PLATES=typeof PLATES!=="undefined";
 const plateImg=(k,alt,cl="plate")=>HAS_PLATES&&PLATES[k]?`<img class="${cl}" src="${PLATES[k]}" alt="${esc(alt)}">`:"";
 // the intro: three plates, shown when a new game starts (skippable; "don't show again" is remembered)
-const INTRO=[["ruined-city","The old world is sand and scrap. Its towers lean over the canyons, and the old songs say one city burned for ten years over a single prize."],
+const INTRO=[["drifters-gorge","Tethys. The old sea is dust now, but the wind still blows. Ships with sails and wings drift over it, along the gorges where the old cities fell."],
+  ["ruined-city","The old world is sand and scrap. Its towers lean over the canyons, and the old songs say one city burned for ten years over a single prize."],
   ["bazaar","The bazaar burns behind you. Water, parts, rumours: everything was for sale here, and now everything is ash."],
   ["departure-canyon","Somewhere past the dunes lies Europa. Two ships have heard the same rumour of a relic that points the way. Only one will carry it home."]];
 function introOff(){ try{ return localStorage.getItem("tethys.noIntro")==="1"; }catch(e){ return false; } }
@@ -550,7 +551,7 @@ function render(){
 }
 function renderTitle(){
   const sv=loadSave();
-  app.innerHTML=header()+`<section class="full"><div class="hero"><div><h1>TETHYS<small>DESERT DRIFTER</small></h1>${plateImg("ruined-city","A lone rider in a canyon of fallen towers","plate title")}</div>
+  app.innerHTML=header()+`<section class="full"><div class="hero"><div><h1>TETHYS<small>DESERT DRIFTER</small></h1>${plateImg("drifters-gorge","Sail-ships drifting past a ruined city on the rim of a gorge","plate title")}</div>
   <div style="display:flex;flex-direction:column;gap:14px"><p>The old world is sand and scrap. Somewhere beyond the dunes lies Europa. Two ships have heard the same rumour of a relic that points the way, and only one will carry it home.</p>
   <div class="btnrow"><button class="go" data-ui="ai" id="btn-ai">Play vs computer</button><button data-ui="local" id="btn-local">Two players, one device</button><button data-ui="online" id="btn-online">Start online game</button>${sv?`<button data-ui="continue" id="btn-continue">Continue saved game</button>`:""}</div>
   <div class="join"><label class="prompt" for="join-code">JOIN A FRIEND'S GAME<span class="sub">Paste the move code your friend sent you.</span></label>

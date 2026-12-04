@@ -51,6 +51,9 @@ The seven event panels (`art/sketches/event-*.jpg`, cut from the storyboard shee
 (a ship lost). The chronicle shows them at those moments.
 `art/tools/scenes.py` can still compose pixel event plates in code, as stand-ins for moments without a sketch.
 
+### The title plate
+`drifters-gorge` (the user's own drawing: sail-ships drifting past a ruined city on a gorge) is the title picture and the first intro plate.
+
 ### Crew portraits, orders and moments (from the sketch sheets)
 `art/tools/cut_sheets.py` cuts the eight sheets (portraits, orders and moments) into 52 panels in `art/sketches/crew/`.
 - **Portraits** (`art/drafts/portraits/`, 48 px): a square around the face, the sepia ramp with a softer dither, and a

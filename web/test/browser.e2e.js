@@ -109,9 +109,9 @@ const BOT=`window.botMove=function(){
     if (hasPlates) {
       assert.ok(await p.$("img.plate.title"), "title plate");
       await p.click("#btn-ai"); assert.ok(await p.$("img.plate.big"), "intro plate");
-      for (let i = 0; i < 3; i++) await p.click("#btn-intro-next");
+      for (let i = 0; i < 4; i++) await p.click("#btn-intro-next");
       assert.ok(await p.$("#m-confirm-setup"), "after the intro: setup");
-      console.log("ok   intro: three plates, then the game");
+      console.log("ok   intro: four plates, then the game");
     }
   }
 
