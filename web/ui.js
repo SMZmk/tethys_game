@@ -468,7 +468,7 @@ function onHexClick(q,r){
 // HTML UI
 // ======================================================================
 const app=document.getElementById("app");
-const faceCanvas=key=>`<canvas width="16" height="16" data-face="${key}"></canvas>`;
+const faceCanvas=key=>typeof PLATES!=="undefined"&&PLATES["face-"+key]?`<img class="face" src="${PLATES["face-"+key]}" alt="">`:`<canvas width="16" height="16" data-face="${key}"></canvas>`;
 function paintFaces(){
   document.querySelectorAll("canvas[data-face]").forEach(c=>{
     const d=CREW_BY[c.dataset.face], x=c.getContext("2d"); x.clearRect(0,0,16,16);
@@ -508,11 +508,24 @@ function setIntroOff(v){ try{ localStorage.setItem("tethys.noIntro",v?"1":"0"); 
 // the chronicle's plate follows the latest key moment in the log
 const MOMENTS=[[/escapes with the relic/,"event-victory","Away with the relic"],[/hull breached/,"event-lost","A ship is lost"],
   [/fire in the engines/i,"event-fire","Fire in the engines"],[/Collision!|^Ram!/,"event-ram","Hulls collide"],[/crashed into/,"event-crash","Into the rock"],
-  [/takes the relic/,"event-relic","The gilded hide"],[/drops the relic/,"ruins-gorge","The relic lost in the sand"],[/— Sandstorm\./,"event-sandstorm","Sandstorm"],
-  [/salvages a wreck|strips a wreck/,"salvage-wreck","Stripping a wreck"],[/^Repaired|spends a spare part|jury-rigs/,"lembo-repair","Repairs on the sand"],
-  [/storm turns/,"storm-camp-wreck","The storm"],[/^ATTACK/,"deck-battle","Guns on deck"]];
+  [/takes the relic/,"event-relic","The gilded hide"],[/drops the relic/,"ruins-gorge","The relic lost in the sand"],
+  [/^Order: (\w+) —/,"order","Crew order"],
+  [/salvages a wreck|strips a wreck/,"salvage-wreck","Stripping a wreck"],[/^Repaired|spends a spare part/,"lembo-repair","Repairs on the sand"],
+  [/storm turns/,"storm-camp-wreck","The storm"],[/^Critical:|^Chain shot d6 [1-4]/,"moment-crippled","A system crippled"],[/stunned!$/,"moment-stunned","Crew down"],
+  [/^Hit!|^Two hits!/,"moment-hit","A hit"],[/^Shot missed/,"moment-miss","A miss"],[/^Lock confirmed/,"moment-lockon","Lock-on"],
+  [/grinds down on scree/,"moment-scree","Scree"],[/ploughs into a dune/,"moment-dune","Into a dune"],[/shuts every system down|glides \d/,"moment-shutdown","Dead engines"],
+  [/^Drift stable/,"moment-drift","A clean drift"],[/^Drift failed/,"moment-spinout","Spin-out"],[/^Boost success/,"moment-boost","Boost"],[/^Boost failed/,"moment-overshoot","Overshoot"],
+  [/^— Turn \d+/,"turn","A new turn"]];
 function momentPlate(){
-  for(const l of G.log) for(const [re,k,alt] of MOMENTS) if(re.test(l.t)) return [k,alt];
+  const has=k=>HAS_PLATES&&PLATES[k];
+  for(const l of G.log) for(const [re,k,alt] of MOMENTS){ const m=l.t.match(re); if(!m) continue;
+    if(k==="order"){ const c=CREW.find(x=>x.name===m[1]); if(c&&has("order-"+c.key)) return ["order-"+c.key,`${c.name}: ${c.order}`]; continue; }
+    if(k==="turn"){ const s=S(G), o=other(G,s), ex=s.relic&&G.exits?G.exits[s.pid-1]:null;   // the start of a turn: what the crew sees
+      if(ex&&hexDist(ex.q-s.q,ex.r-s.r)<=5) return ["moment-gate","The gate ahead"];
+      const d=hexDist(o.q-s.q,o.r-s.r);
+      if(d<=4&&!lineOfSight(s.q,s.r,o.q,o.r)) return ["moment-hidden","Rock between them"];
+      return d<=4?["moment-close","Close enough to see their faces"]:["moment-horizon","A dust plume on the horizon"]; }
+    if(has(k)) return [k,alt]; }
   if(G.cfg&&G.cfg.storm) return ["storm-camp-wreck","The storm"];
   if(G.cfg&&G.cfg.map==="LABYRINTH") return ["ruins-gorge","The Labrint"];
   return ["departure-canyon","Out across the dunes"];

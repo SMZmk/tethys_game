@@ -51,6 +51,16 @@ The seven event panels (`art/sketches/event-*.jpg`, cut from the storyboard shee
 (a ship lost). The chronicle shows them at those moments.
 `art/tools/scenes.py` can still compose pixel event plates in code, as stand-ins for moments without a sketch.
 
+### Crew portraits, orders and moments (from the sketch sheets)
+`art/tools/cut_sheets.py` cuts the eight sheets (portraits, orders and moments) into 52 panels in `art/sketches/crew/`.
+- **Portraits** (`art/drafts/portraits/`, 48 px): a square around the face, the sepia ramp with a softer dither, and a
+  few accent colours kept where the sketch has real colour (rust, rose, ochre, auburn, brass, pale gold, the green of
+  the mouth-amps). In the preview they replace the crew faces on the crew cards and in the crew choice.
+- **Orders** (`order-KEY`): shown in the chronicle when that crew member's order is given.
+- **Moments** (`moment-*`): boost, overshoot, drift, spin-out, lock-on, hit, miss, shut down, scree, dune, crippled,
+  stunned; at the start of a turn: the enemy on the horizon, close, or hidden behind rock, or the exit gate when
+  carrying the relic near it.
+
 ## Ships
 Drafts in `art/drafts/ships.png` (today next to the draft) and as sprite grids in `art/drafts/sprites.json`
 (same format as `SHIP_ART` / `SHIP_SIDE` in `web/ui.js`).
