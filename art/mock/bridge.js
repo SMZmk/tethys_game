@@ -115,42 +115,42 @@ setupRoom();
 // ---- the bridge HUD (the user's drawings, in pixels). Desktop: one 1280 px stage, scaled to the window; the live
 // panels sit in the drawn boxes, the map behind the porthole glass. Phone: the tall drawing in slices down the page;
 // the readouts sit on the drawn monitors, the bigger panels are screens of their own below each drawn label.
-const HB=HUD_BOXES, DK=HB.desk, PH=HB.phone, LAB=24;
+const HB=HUD_BOXES, DK=HB.desk, PH=HB.phone;
+// desktop: the panels may grow past the drawn boxes (each still covers its box, so no drawn line peeks out)
+const DESK={hdr:[10,6,1262,54],storywrap:[10,66,314,296],log:[10,366,314,226],cam:[10,596,314,242],console:[328,644,632,194],
+  "mon-dice":[830,545,128,95],"mon-hull":[966,66,306,90],"mon-sys":[966,162,194,128],"mon-radar":[1166,162,106,128],
+  "mon-energy":[966,296,102,78],"mon-parts":[1074,296,104,78],bulb:[1184,296,88,78],side:[966,380,306,458]};
+const LABELS={log:"LOG / TERMINAL",cam:"CAMERA FEED",console:"COMMAND CONSOLE","mon-dice":"ROLL","mon-hull":"HULL","mon-sys":"SYSTEMS",
+  "mon-radar":"RADAR","mon-energy":"POWER","mon-parts":"PARTS",bulb:"ALARM"};
 const SYSC={eng:["E","#ffa030"],bst:["B","#40e0ff"],dft:["D","#60ff80"],wpn:["W","#ff4a3a"]};
 const led=(on,c,cl="")=>`<i class="led ${cl}" style="--lc:${c}" data-on="${on?1:0}"></i>`;
 const pc=v=>(v*100).toFixed(3)+"%";
 function hudCSS(){
   if(document.getElementById("hudcss")) return;
-  const b=DK.boxes, at=(sel,[x,y,w,h],lab=LAB)=>`#stage>${sel}{left:${x+3}px;top:${y+lab}px;width:${w-6}px;height:${h-lab-3}px}`;
   const [gx,gy,gr]=DK.glass;
-  let css=[at("#storywrap",b.chron),at("#log",b.log),at("#cam",b.cam),at("#console",b.console),at("#mon-dice",b.roll,16),
-    at("#mon-hull",b.hull),at("#mon-sys",b.sys,18),`#stage>#mon-radar{left:${b.radar[0]+(b.radar[2]-Math.min(b.radar[2]-10,b.radar[3]-28))/2}px;top:${b.radar[1]+22}px;width:${Math.min(b.radar[2]-10,b.radar[3]-28)}px;height:${Math.min(b.radar[2]-10,b.radar[3]-28)}px}`,at("#mon-energy",b.power,18),at("#mon-parts",b.parts,18),at("#bulb",b.alarm,18),
-    `#stage>#side{left:${b.crew[0]+3}px;top:${b.crew[1]+LAB}px;width:${b.crew[2]-6}px;height:${b.enemy[1]+b.enemy[3]-b.crew[1]-LAB-3}px;grid-template-rows:${b.crew[3]-LAB-3}px ${b.enemy[3]-LAB-3}px;row-gap:${b.enemy[1]-b.crew[1]-b.crew[3]+LAB}px}`,
-    `#stage>canvas#map{left:${gx}px;top:${gy-gr}px;height:${gr*2}px}`,`#stage>#hud{left:${gx}px;top:${gy+gr*0.42}px}`,
-    `#stage{width:${DK.w}px;height:${DK.h}px}`].join("\n");
-  // phone: slice heights and the faces, in % of the slice
-  const P=PH.slices, f=PH.faces, [px,py,pr]=PH.glass;
-  const face=(sel,[sl,x,y,w,h],top=0)=>`#phone .ps-${sl}>${sel}{left:${pc(x)};top:${pc((y+h*top)/P[sl].h)};width:${pc(w)};height:${pc(h*(1-top)/P[sl].h)}}`;
-  css+="\n"+[face(".face-hull",f.hull,.26),face(".face-sys",f.sys,.26),face(".face-roll",f.roll,.26),face("#cam",f.cam),
-    `#phone .ps-port>canvas#map{left:${pc(px)};top:${pc((py-pr)/P.port.h)};height:${pc(pr*2/P.port.h)}}`,
-    `#phone .ps-port>#hud{left:${pc(px)};top:${pc((py+pr*0.5)/P.port.h)}}`,
-    `#phone .ps-console>#console{margin-top:${pc(f.cam[2]+f.cam[4]+0.02)}}`].join("\n");
+  let css=Object.entries(DESK).map(([id,[x,y,w,h]])=>`#stage>#${id}{left:${x}px;top:${y}px;width:${w}px;height:${h}px}`).join("\n")+
+    `\n#stage>#side{grid-template-rows:308px 146px;row-gap:4px}`+
+    `\n#stage>canvas#map{left:${gx}px;top:${gy-gr}px;height:${gr*2}px}\n#stage>#hud{left:${gx}px;top:${gy+gr*0.42}px}\n#stage{width:${DK.w}px;height:${DK.h}px}`;
+  // phone: the porthole fills the width (the ring runs off the sides); the glass is 92% of the width
+  const [px,py,pr]=PH.glass, D=0.92, k=D/(2*pr), top=0.03;
+  css+=`\n#phone .ps-port>img.slice{position:absolute;width:${pc(k)};max-width:none;left:${pc(0.5-px*k)};top:${pc(top-(py-pr)*k)}}`+
+    `\n#phone .ps-port{aspect-ratio:1/${(D+top*2).toFixed(3)}}`+
+    `\n#phone .ps-port>canvas#map{left:50%;top:${pc(top/(D+top*2))};height:${pc(D/(D+top*2))}}`+
+    `\n#phone .ps-port>#hud{left:50%;top:${pc((top+D*0.75)/(D+top*2))}}`;
+  ["status","console","chron","crew","log"].forEach(n=>css+=`\n#phone .ps-${n}{background-image:url(${HUD_IMG["phone-"+n]})}`);
   document.head.insertAdjacentHTML("beforeend",`<style id="hudcss">${css}</style>`);
 }
 const MONS=["hull","sys","dice","radar","energy","parts"];
 function build(app){
-  const img=k=>`<img class="slice" src="${HUD_IMG["phone-"+k]}" alt="" aria-hidden="true">`;
   app.insertAdjacentHTML("afterbegin",`<div id="stagewrap"><div id="stage"><img class="hudimg" src="${HUD_IMG.desk}" alt="" aria-hidden="true"></div></div>
     <div id="phone">
-      <section class="psec ps-port">${img("port")}</section>
-      <section class="psec ps-status" aria-label="Ship status">${img("status")}<div class="face face-hull"></div><div class="face face-sys"></div><div class="face face-roll"></div></section>
-      <section class="psec ps-console">${img("console")}</section>
-      <section class="psec ps-chron">${img("chron")}</section>
-      <section class="psec ps-crew">${img("crew")}</section>
-      <section class="psec ps-log">${img("log")}</section>
+      <section class="psec ps-port"><img class="slice" src="${HUD_IMG["phone-port"]}" alt="" aria-hidden="true"></section>
+      <section class="psec ps-status" aria-label="Ship status"><div class="face face-hull" data-l="HULL"></div><div class="face face-sys" data-l="SYSTEMS"></div><div class="face face-roll" data-l="ROLL"></div><div class="face face-cam"></div></section>
+      <section class="psec ps-console"></section><section class="psec ps-chron"></section><section class="psec ps-crew"></section><section class="psec ps-log"></section>
     </div><div id="hudstash" hidden></div>`);
   const sc=app.querySelector(".screen");
   sc.insertAdjacentHTML("beforeend",MONS.map(k=>`<div class="mon mon-${k}" id="mon-${k}"></div>`).join("")+`<div class="bulb" id="bulb"></div><figure class="feed" id="cam"><img alt=""><figcaption></figcaption></figure>`);
+  for(const [id,l] of Object.entries(LABELS)) document.getElementById(id).dataset.l=l;
 }
 let MODE_AT="";
 function place(mode){
@@ -161,10 +161,9 @@ function place(mode){
     put($("hdr"),$("phone"),$("phone").firstChild);
     put($("map"),q(".ps-port"),q(".ps-port .slice")); put($("hud"),q(".ps-port")); put($("ovl"),q(".ps-port"));
     put($("mon-hull"),q(".face-hull")); put($("mon-energy"),q(".face-hull")); put($("mon-parts"),q(".face-hull"));
-    put($("mon-sys"),q(".face-sys")); put($("mon-dice"),q(".face-roll"));
+    put($("mon-sys"),q(".face-sys")); put($("mon-dice"),q(".face-roll")); put($("cam"),q(".face-cam"));
     put($("mon-radar"),$("hudstash")); put($("bulb"),$("hudstash"));
-    put($("cam"),q(".ps-console")); put($("console"),q(".ps-console"));
-    put($("storywrap"),q(".ps-chron")); put($("side"),q(".ps-crew")); put($("log"),q(".ps-log")); }
+    put($("console"),q(".ps-console")); put($("storywrap"),q(".ps-chron")); put($("side"),q(".ps-crew")); put($("log"),q(".ps-log")); }
 }
 function room(){
   const app=document.getElementById("app"), cvs=document.getElementById("map");
@@ -188,7 +187,7 @@ function room(){
   set("mon-hull",`<div class="tube ${pct<HP_LOW?"low":""}"><i style="width:${(pct*100).toFixed(0)}%"></i></div><div class="hv">P${s.pid} ${s.hp}/${s.maxHp}</div>`);
   let blip=""; if(o&&o.hp>0){ const [x1,y1]=hexPx(s.q,s.r),[x2,y2]=hexPx(o.q,o.r), a=Math.atan2(y2-y1,x2-x1), dd=Math.min(1,hexDist(o.q-s.q,o.r-s.r)/12)*42;
     blip=`<i class="blip" style="left:${(50+Math.cos(a)*dd).toFixed(1)}%;top:${(50+Math.sin(a)*dd).toFixed(1)}%;--bc:${P_COLORS[o.pid-1]}"></i>`; }
-  set("mon-radar",`<div class="sweep"></div>${blip}`);
+  set("mon-radar",`<div class="scope"><div class="sweep"></div>${blip}</div>`);
   set("mon-energy",`<span class="ml">PWR</span><div class="bars">${Array.from({length:Math.max(cap,2)},(_,j)=>`<i ${j<used?'data-on="1"':""} ${j>=cap?'class="over"':""}></i>`).join("")}</div>`);
   set("mon-parts",`<span class="ml">PARTS</span><div class="pv">${s.parts}/${R.MAX_PARTS}</div>`);
   const alarm=(pct<R.HP_FAIL&&s.hp>0)||!!s.lostPhase||shutDown(s);
