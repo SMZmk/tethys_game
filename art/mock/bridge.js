@@ -140,6 +140,7 @@ function room(){
   const set=(id,h)=>{ const e=document.getElementById(id); if(e&&e.innerHTML!==h) e.innerHTML=h; };
   set("mon-sys",SYS.map(([k,,dk])=>{ const v=s.sys[k], n=Math.round((s.dmg[dk]||0)/R.CRIPPLE);
     return `<div class="r"><b>${SYSC[k][0]}</b>${[1,2,3].map(j=>led(v>=j,SYSC[k][1])).join("")}${v<0?led(true,"#ff3a2a","blink"):""}${n?led(true,"#ff3a2a","fault"):""}</div>`; }).join(""));
+  if(!document.getElementById("statusscreen")) sc.insertAdjacentHTML("afterend",`<section class="statusscreen" id="statusscreen" aria-label="Ship status"></section>`);
   const r=UI.shown||G.roll;
   set("mon-dice",r?`<div class="big">${r.auto?"✓":r.die}</div><div class="${r.ok===false?"bad":"ok"}">${r.dmg?"DMG":r.heal?"FIX":r.ok?"PASS":"FAIL"}</div>`:`<div class="big dim">--</div>`);
   set("mon-hull",`<div>HULL P${s.pid}</div><div class="tube ${pct<HP_LOW?"low":""}"><i style="width:${(pct*100).toFixed(0)}%"></i></div><div>${s.hp}/${s.maxHp}</div>`);
@@ -148,6 +149,8 @@ function room(){
   set("mon-radar",`<div class="sweep"></div>${blip}`);
   set("mon-energy",`<div>PWR</div><div class="bars">${Array.from({length:Math.max(cap,2)},(_,j)=>`<i ${j<used?'data-on="1"':""} ${j>=cap?'class="over"':""}></i>`).join("")}</div>`);
   set("mon-parts",`<div>PARTS</div><div>${s.parts}/${R.MAX_PARTS}</div>`);
+  const ids=["hull","sys","dice","radar","energy","parts"], lab={hull:"HULL",sys:"SYSTEMS",dice:"ROLL",radar:"RADAR",energy:"POWER",parts:"PARTS"};
+  set("statusscreen",ids.map(k=>`<div class="ss ss-${k}"><span class="sl">${lab[k]}</span><div class="sv">${(document.getElementById("mon-"+k)||{}).innerHTML||""}</div></div>`).join(""));
   const alarm=(pct<R.HP_FAIL&&s.hp>0)||!!s.lostPhase||shutDown(s);
   const b=document.getElementById("bulb"); if(b) b.classList.toggle("alarm",alarm);
   // the camera feed in the console: the room that matters for the phase being planned
