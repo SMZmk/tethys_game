@@ -7,7 +7,7 @@ let MODE={mode:"local",seat:0};                 // local hotseat, or online with
 const UI={screen:"title",speed:1,side:0,handoff:false,busy:false,rolling:null,shown:null,
   focus:null,heading:null,pickMap:null,pickMode:null,pickStorm:null,pickCls:null,pickFac:null,pickCrew:[],aiNote:"",share:null,shareText:"",msg:"",msgErr:false,joinMsg:"",lastSeenTurn:0};
 const SAVE_KEY="tethys.v2";
-const P_COLORS=["#ffcf4a","#5fd0ff"];
+const P_COLORS=["#7fb6d6","#d99a62"];   // set per seat by sideColors(): blue your ship, orange the enemy
 const ST_COLOR={NAV:"var(--nav)",ATK:"var(--atk)",ENG:"var(--eng)",ANY:"var(--any)"};
 // 16x16 crew portraits, one template per faction (lowercase = colour from the crew palette).
 // Vesti: wastelanders with cowboy hats, sunglasses, bandanas, leather jackets.
@@ -171,8 +171,6 @@ const GLYPHS=[["###","#..",".#.","#..","###"],[".#.","#.#","#.#","#.#","#.#"],["
   [".#.",".#.","#.#","#.#","###"],["###","...","###","...","###"],[".#.","###","#.#","###",".#."]];
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
 function hash2(x,y){ let h=(x*374761393+y*668265263)|0; h=(h^(h>>>13))*1274126177|0; return ((h^(h>>>16))>>>0)/4294967295; }
-const PAL={sandA:[196,170,118],sandB:[180,154,104],
-  o1:[[62,68,84],[92,100,118],[40,44,56]],o2:[[132,76,44],[170,106,64],[92,50,30]],o3:[[26,24,34],[52,48,72],[12,10,16]],fog:[20,13,8]};
 function initCanvas(el){
   cv=el; ctx=cv.getContext("2d"); ctx.imageSmoothingEnabled=false; terrainKey="";
   img=ctx.createImageData(W,H); qBuf=new Int32Array(W*H); rBuf=new Int32Array(W*H);
@@ -227,72 +225,127 @@ function highlights(){
   }
   return hl;
 }
+// The map behind the porthole: a painted desert. Sun from the upper left: mesas stand up (a lit top, a cliff face
+// dropping onto the hex below, a shadow cast to the lower right), dunes are shaded by their slope, scree is loose
+// pebbles, wrecks are half-buried hulls. The hex grid is only a faint trace; the window's rim is lost in pixel fog.
+const E=5;                                                         // cliff height in pixels
+const SAND=[[74,52,33],[112,84,52],[150,116,74],[184,148,100],[206,172,124],[222,194,148],[236,214,172],[246,232,198]];
+const MESA=[[46,26,16],[92,54,32],[134,80,48],[176,110,66],[206,140,88],[230,172,116]];
+const SLATE=[[34,28,22],[66,58,50],[100,90,76],[138,124,104],[172,158,132],[204,190,160]];
+const RUST=[[70,40,24],[118,62,34],[160,88,46],[196,124,70]];
+const pick=(P,v,b)=>P[Math.max(0,Math.min(P.length-1,Math.floor(v*(P.length-1)+0.5+(b-0.5)*0.9)))];
+const sm=t=>t*t*(3-2*t);
+function vnoise(x,y,s){ const X=Math.floor(x/s), Y=Math.floor(y/s), fx=sm(x/s-X), fy=sm(y/s-Y);
+  const a=hash2(X,Y), b=hash2(X+1,Y), c=hash2(X,Y+1), d=hash2(X+1,Y+1);
+  return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy; }
+function winE(x,y){ const dx=x+.5-W/2, dy=y+.5-H/2, h=H/2; return (dx*dx+dy*dy)/(h*h); }
+const PAD=12, EW=W+PAD*2, EH=H+PAD*2+E;
+let tB=null;
+// the sides: your ship glows a soft blue, the enemy a soft orange (the same colours everywhere the players are marked)
+const OWN="#7fb6d6", FOE="#d99a62";
+function sideColors(){ const me=MODE.mode==="ai"?(1-AI_SEAT):MODE.mode==="online"?(MODE.seat||0):0;
+  P_COLORS[me]=OWN; P_COLORS[1-me]=FOE; }
+function glowTiles(){
+  if(!G||!G.ships||G.st==="draft") return;
+  const pulse=reduceMotion()?0.5:(Math.sin(performance.now()/380)+1)/2;
+  for(const s of G.ships){ if(s.hp<=0) continue;
+    const p=shipPos(s), [x,y]=toScreen(p.q,p.r), col=P_COLORS[s.pid-1];
+    ctx.save(); ctx.globalAlpha=0.16+pulse*0.06; ctx.fillStyle=col; hexPath(x,y,HS); ctx.fill();
+    ctx.globalAlpha=0.85; ctx.strokeStyle=col; ctx.lineWidth=1; hexOutline(x,y,HS-1);
+    ctx.globalAlpha=0.18+pulse*0.14; hexOutline(x,y,HS+1); ctx.restore(); }
+}
+function hexPath(x,y,s){ ctx.beginPath(); for(let i=0;i<6;i++){ const a=Math.PI/3*i, px=x+s*Math.cos(a), py=y+s*Math.sin(a); i?ctx.lineTo(px,py):ctx.moveTo(px,py);} ctx.closePath(); }
 function drawTerrain(cs){
   setTerrain(G.seed,G.cfg?G.cfg.map:"WASTE");
-  const key=[G.seed,G.cfg&&G.cfg.map,cam.x.toFixed(2),cam.y.toFixed(2),hover&&hover.join(","),G.st,UI.speed,UI.side,UI.heading,G.moves.length,showHints(),cs.q.toFixed(2),cs.r.toFixed(2)].join("|");
-  if(key===terrainKey){ ctx.putImageData(img,0,0); return; }
+  const key=[G.seed,G.cfg&&G.cfg.map,cam.x.toFixed(2),cam.y.toFixed(2),hover&&hover.join(","),G.st,UI.speed,UI.side,UI.heading,G.moves.length,showHints(),cs.q.toFixed(2),cs.r.toFixed(2),G.looted.length].join("|");
+  sideColors();
+  if(key===terrainKey){ ctx.putImageData(img,0,0); glowTiles(); return; }
   terrainKey=key;
+  if(!tB) tB=new Int8Array(EW*EH);
   const d=img.data, hl=highlights(), hv=hover&&showHints()?hover[0]*10007+hover[1]:null;
   const looted=new Set(G.looted), ox=cam.x-W/2, oy=cam.y-H/2, ar=Math.round(cs.q), arr=Math.round(cs.r);
-  for(let y=0;y<H;y++){ const wy=y+oy;
-    for(let x=0;x<W;x++){ const wx=x+ox, i=y*W+x;
-      const fq=(2/3*wx)/HS, fr=(-wx/3+SQ3/3*wy)/HS, fy=-fq-fr;
-      let rx=Math.round(fq), ry=Math.round(fy), rz=Math.round(fr);
-      const ex=Math.abs(rx-fq), ey=Math.abs(ry-fy), ez=Math.abs(rz-fr);
-      if(ex>ey&&ex>ez) rx=-ry-rz; else if(ey>ez) ry=-rx-rz; else rz=-rx-ry;
-      qBuf[i]=rx; rBuf[i]=rz; } }
+  const hexAt=(wx,wy)=>{ const fq=(2/3*wx)/HS, fr=(-wx/3+SQ3/3*wy)/HS, fy=-fq-fr;
+    let rx=Math.round(fq), ry=Math.round(fy), rz=Math.round(fr);
+    const ex=Math.abs(rx-fq), ey=Math.abs(ry-fy), ez=Math.abs(rz-fr);
+    if(ex>ey&&ex>ez) rx=-ry-rz; else if(ey>ez) ry=-rx-rz; else rz=-rx-ry; return [rx,rz]; };
+  for(let y=-PAD;y<H+PAD+E;y++) for(let x=-PAD;x<W+PAD;x++){
+    const wx=x+ox, wy=y+oy, i=(y+PAD)*EW+(x+PAD);
+    if(x>=0&&x<W&&y>=0&&y<H){ const [q,r]=hexAt(wx,wy); qBuf[y*W+x]=q; rBuf[y*W+x]=r; }
+    const jx=(vnoise(wx,wy,5)-.5)*3+(vnoise(wx+40,wy,13)-.5)*2.5, jy=(vnoise(wx,wy+70,5)-.5)*3+(vnoise(wx,wy+20,13)-.5)*2.5;
+    const [q2,r2]=hexAt(wx+jx,wy+jy); tB[i]=terrain(q2,r2); }
+  const T=(x,y)=>tB[(y+PAD)*EW+(x+PAD)];
+  const rock=(x,y)=>{ if(x<-PAD||x>=W+PAD||y<-PAD||y>=H+PAD+E) return false; const t=T(x,y); return t===1||t===3; };
+  // a mesa's top sits exactly on its hex; its cliff face drops onto the hex below it
+  const top=(x,y)=>rock(x,y);
+  const cliffK=(x,y)=>{ if(rock(x,y)) return 0; for(let k=1;k<=E;k++) if(rock(x,y-k)) return k; return 0; };
+  const cliff=(x,y)=>cliffK(x,y)>0;
   for(let y=0;y<H;y++){ const wy=Math.floor(y+oy);
     for(let x=0;x<W;x++){
-      const i=y*W+x, q=qBuf[i], r=rBuf[i], wx=Math.floor(x+ox);
-      const t=terrain(q,r), b=BAYER[(wy&3)*4+(wx&3)], n=hash2(wx,wy);
+      const i=y*W+x, q=qBuf[i], r=rBuf[i], wx=Math.floor(x+ox), t=T(x,y);
+      const b=BAYER[(wy&3)*4+(wx&3)], n=hash2(wx,wy), nb=vnoise(wx,wy,26), nm=vnoise(wx+91,wy+37,7);
       let c;
-      if(t===1||t===3){
-        const p=t===1?PAL.o1:PAL.o2, [hx,hy]=hexPx(q,r), dy=wy-hy, dx=wx-hx;
-        c=dy<-HS*0.45?p[1]:(dy>HS*0.55||dx>HS*0.75)?p[2]:p[0];
-        if(n>0.86) c=c===p[1]?p[0]:p[1];
-      } else {
-        c=((q+r)&1)===0?PAL.sandA:PAL.sandB;
-        const rip=Math.sin(wx*0.35+wy*0.9+((q*7+r*13)%5))*0.5+0.5;
-        if(rip>0.82&&b<0.5) c=[c[0]+12,c[1]+10,c[2]+8];
-        else if(n>0.93) c=[c[0]-22,c[1]-22,c[2]-20];
-        if(t===4){ const [hx,hy]=hexPx(q,r), dd=Math.hypot(wx-hx,wy-hy), gl=GLYPHS[((q*7+r*13)%GLYPHS.length+GLYPHS.length)%GLYPHS.length],
-            gx=Math.floor(wx-hx)+9, gy=Math.floor(wy-hy)+2;            // an old letter, bleached into the hull plate
-          if(gx>=0&&gx<3&&gy>=0&&gy<5&&gl[gy][gx]==="#") c=[c[0]*.45+236*.55,c[1]*.45+224*.55,c[2]*.45+196*.55];
-          if(!looted.has(q+","+r)){ if(dd<6&&n>0.45) c=n>0.8?[200,120,60]:n>0.62?[120,110,104]:[70,58,52]; }
-          else if(dd<6&&n>0.88) c=[96,84,70]; }
-        if(t===2){ const rb=hash2(wx>>2,wy>>2), rs=hash2(wx>>1,wy>>1), p=((q*5+r*3)&3)<2?PAL.o1:PAL.o2;   // scree: grey or brown rubble over the whole hex
-          c=[c[0]-30,c[1]-30,c[2]-26]; if(rb>0.4) c=rs>0.75?p[1]:rs>0.3?p[0]:p[2]; }
-        if(t===5){ const crest=Math.sin(wx*0.42+wy*0.21);                                  // dunes: pale sand with ripples
-          c=crest>0.6?[250,232,186]:crest<-0.55?[200,166,110]:[232,206,152]; }
+      if(top(x,y)){                                                  // the top of a mesa, seen from above
+        const tt=T(x,y), P=tt===3?MESA:SLATE;
+        let v=0.62+(nb-.5)*0.25+(nm-.5)*0.18;
+        if(tt===3&&(wy%5===0)&&n>0.35) v-=0.16;                  // rust mesa: strata lines
+        if(tt===1&&(((wx-wy)%7+7)%7===0)&&nm>0.45) v-=0.2;           // slate: cracks
+        if(!top(x,y-1)||!top(x-1,y)) c=P[0];                         // ink outline toward the sand
+        else if(!top(x+1,y)) c=pick(P,v-0.3,b);
+        else if(!top(x,y+1)) c=P[P.length-1];                        // the sunlit rim above the cliff
+        else c=pick(P,v,b);
+      } else if(cliff(x,y)){                                         // the cliff face below the rim
+        const k=cliffK(x,y), tb=T(x,y-k), P=tb===3?MESA:SLATE;
+        let v=0.42-k*0.05+(nm-.5)*0.1;
+        if(tb===3&&(wy%2===0)) v-=0.07;                              // strata in the rust cliffs
+        if(tb===1&&(((wx*3+wy)%5+5)%5===0)) v-=0.08;                 // fractures in the slate
+        if(!cliff(x-1,y)&&!top(x-1,y)) v=0.05;
+        c=(cliffK(x,y+1)===0&&!top(x,y+1))?P[0]:pick(P,v,b);
+      } else {                                                       // sand
+        let v=0.66+(nb-.5)*0.22+(nm-.5)*0.08;
+        if(t===5){ const ph=wx*0.34+wy*0.16+vnoise(wx,wy,30)*6, s=Math.sin(ph), sl=Math.cos(ph);
+          v+=sl*0.17+(s>0.93?0.12:0); if(s>0.97&&sl<0) v=0.3; }      // dunes: lit slopes, lee shade, an ink crest
+        else v+=Math.sin(wx*0.55+wy*1.1+nb*5)*0.03;                  // wind ripples
+        if(t===2){ v-=0.06; const cx=wx>>2, cy=wy>>2, hp=hash2(cx*3+1,cy*5+7);   // scree: pebbles with a shadow
+          if(hp>0.45){ const px=(wx&3), py=(wy&3); if(px<2&&py<2) v=(px+py===0)?0.52:0.32; else if(px===2&&py>=1&&py<=2) v-=0.2; } }
+        let sh=0; for(let s=2;s<=10;s+=2) if(rock(x-s,y-E-Math.round(s*0.5))||cliff(x-s,y-Math.round(s*0.5))){ sh=1; break; }
+        if(sh) v-=0.2;
+        c=pick(SAND,v,b);
+        if(t===4){ const [hx,hy]=hexPx(q,r), dx=wx-hx, dy=wy-hy, gone=looted.has(q+","+r), an=hash2(q*3+7,r*5+1)*Math.PI;
+          const u=dx*Math.cos(an)+dy*Math.sin(an), w2=-dx*Math.sin(an)+dy*Math.cos(an), e2=(u/7.5)**2+(w2/3.6)**2;   // a half-buried hull
+          if(e2<1&&vnoise(wx,wy,4)<(gone?0.45:0.66)){
+            if(Math.abs(w2)<0.8) c=pick(RUST,0.35,b);                                     // the keel
+            else if(((u+30)%2.6)<1.2) c=pick(RUST,w2<0?0.95:0.55,b);                      // ribs, lit on the sunward side
+            else c=pick(RUST,0,b); }                                                      // the dark inside between the ribs
+          else if(e2>=1&&e2<1.6&&(u+w2)>2) c=pick(SAND,v-0.16,b);                         // its shadow
+          const dd=Math.hypot(dx,dy);
+          const gl=GLYPHS[((q*7+r*13)%GLYPHS.length+GLYPHS.length)%GLYPHS.length], gx=Math.floor(dx)+9, gy=Math.floor(dy)+2;
+          if(gx>=0&&gx<3&&gy>=0&&gy<5&&gl[gy][gx]==="#") c=[236,224,196];
+          if(!gone&&dd<2.5&&n>0.9) c=[255,170,80]; }                 // a glint: salvage
       }
       let R0=c[0],G0=c[1],B0=c[2];
       const h=hl.get(q*10007+r);
-      if(h){ const a=h.a; R0=R0*(1-a)+h.c[0]*a; G0=G0*(1-a)+h.c[1]*a; B0=B0*(1-a)+h.c[2]*a; }
-      if(hv!==null&&q*10007+r===hv){ R0+=26; G0+=26; B0+=26; }
+      if(h){ const a=h.a*0.75; R0=R0*(1-a)+h.c[0]*a; G0=G0*(1-a)+h.c[1]*a; B0=B0*(1-a)+h.c[2]*a; }
+      if(hv!==null&&q*10007+r===hv){ R0+=20; G0+=16; B0+=8; }
       const edge=(x>0&&(qBuf[i-1]!==q||rBuf[i-1]!==r))||(y>0&&(qBuf[i-W]!==q||rBuf[i-W]!==r));
-      if(edge){ if(h&&h.sel){R0=255;G0=255;B0=255;} else {R0*=.62;G0*=.62;B0*=.66;} }
-      const dist=hexDist(q-ar,r-arr);
-      if(dist>5){ const f=Math.min(1,(dist-5)/4.5), lv=Math.floor(f*4+b)/4;
-        R0=R0*(1-lv)+PAL.fog[0]*lv; G0=G0*(1-lv)+PAL.fog[1]*lv; B0=B0*(1-lv)+PAL.fog[2]*lv; }
-      const k=i*4; d[k]=R0; d[k+1]=G0; d[k+2]=B0; d[k+3]=255;
+      if(edge){ if(h&&h.sel){R0=40;G0=24;B0=12;} else if(!top(x,y)&&((wx+wy)&1)===0){ R0*=.9;G0*=.88;B0*=.86; } }
+      const dist=hexDist(q-ar,r-arr), e=winE(x,y);
+      const fv=dist>5?Math.min(1,(dist-5)/4.5):0, fe=Math.max(0,Math.min(1,(e-0.38)/0.5)), f=Math.max(fv*0.85,fe);
+      if(f>0){ const bb=BAYER[((y>>1)&3)*4+((x>>1)&3)], lv=Math.min(1,Math.floor(f*5+bb)/5);
+        R0=R0*(1-lv)+22*lv; G0=G0*(1-lv)+15*lv; B0=B0*(1-lv)+8*lv; }
+      const o=i*4; d[o]=R0; d[o+1]=G0; d[o+2]=B0; d[o+3]=255;
     } }
-  ctx.putImageData(img,0,0);
+  ctx.putImageData(img,0,0); glowTiles();
 }
-// Ships, seen from above with the bow up. Lembo: regatta catamaran. Hulk and Trem: Chinese junks
-// with battened sails. Toma: an old-world manta ray. They hover over the dune sea (shadow + glow).
-// A = player colour, S = sail in the faction's colours, F = faction stripe.
-const SHIP_ART={"SKIFF": ["..o.....o..", ".oAo...oAo.", ".oEo...oEo.", ".oAo.S.oAo.", ".oAooSooAo.", ".oAotStoAo.", ".oAotmtoAo.", ".oAotStoAo.", ".oAooSooAo.", ".oAo.F.oAo.", ".osAo.oAso.", ".oso...oso.", "..g.....g.."], "HAULER": [".K......oooo......K.", ".K.....oAAAAo.....K.", ".K....oEwwwwEo....K.", ".K...oAwwwwwwAo...K.", ".K..oAwSSSSSSwAo..K.", ".K..oAwrrrrrrwAo..K.", ".K.oAwwSSSSSSwwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwrrrrrrrrwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwwxxmmxxwwAo.K.", ".K.oAwwxxwwxxwwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAwrrrrrrrrwAo.K.", ".K.oAwSSSSSSSSwAo.K.", ".K.oAddddddddddAo.K.", ".K.oAdFFFFFFFFdAo.K.", ".K.oAAAAAAAAAAAAo.K.", ".K..oooooooooooo..K.", ".....g..g..g..g....."], "DREAD": ["........oo........", ".......oAAo.......", ".......omdo.......", "......oEmmEo......", ".....oAwwwwAo.....", "....oAwSSSSwAo....", "...moAwrrrrwAom...", "....oAwSSSSwAo....", "....oAwwmmwwAo....", "...moAwSSSSwAom...", "....oAwrrrrwAo....", "....oAwwxxwwAo....", "...moAwwxxwwAom...", "....oAddddddAo....", "....oAdFFFFdAo....", "....oAAAAAAAAo....", ".....oooooooo.....", "........K.........", "......g...g......."], "RELIC": ["...oo...oo...", "...oAo.oAo...", "....oAoAo....", "..ooAGGGAoo..", ".oAAGFFFGAAo.", "oAAsAGGGAsAAo", "oAssAAAAAssAo", ".oo.oAAAo.oo.", ".....oAo.....", "......o......", "......o......", "......g......"]};
 // Side views for the ship choice (bow to the right).
-const SHIP_SIDE={"SKIFF": ["..........o...........", "..........oSo.........", "..........oSSo........", "..........oSrSo.......", "..........oSSSSo......", "..........oSSrSSo.....", "..........oSSSSSSo....", "..........oSSSrSSSo...", "..........ommmmmmmmo..", "....ooooooooooooooooo.", "..ooAAAAAAAAAAAAAEoAoo", "...oAAFFFFAAAAAAAAoo..", "....ossssssssssssoo...", ".....oooooooooooo.....", "......m.......m...K...", "....KKKKKKKKKKKKKKK...", "......g.......g.......", ".....kkkkkkkkkkkkk....", "..y........y.......y.."], "HAULER": ["..................zz.............", "........oo.......zz..oo..........", "........oSoo....zz...oSoo........", ".......oSSSSoo...zz.oSSSSoo......", ".......orrrrrro..xx.orrrrrro..oo.", ".......oSSSSSSo..xx.oSSSSSSo.oSo.", "......oSSSSSSSo..xxoSSSSSSSooSSo.", "......orrrrrrro..xxorrrrrrroorro.", "......oSSSSSSSo..xxoSSSSSSSooSSo.", ".....oSSSSSSSSo..xoSSSSSSSSooSSo.", ".....orrrrrrrro..xorrrrrrrroorro.", ".....ooooooooom..xooooooooomoooo.", "..oooo.......m...x.........m..m..", "..oddo.......m...x.........m..m..", "..oddddooooooooooooooooooooooooo.", "..oddddwwwwwwwwwwwwwwwwwwwwwwwwo.", "..oAAAAAAAAAAAAAAAAAAAAAAAEoAAo..", "..oAAFFFFFFFFFFFFFFFFFFFFFAAAo...", "...osssssssssssssssssssssssso....", "....oooooooooooooooooooooooo.....", "......m.........m.........m.K....", "...dKKKKKKKKKKKKKKKKKKKKKKKKK....", "....KKKKKKKKKKKKKKKKKKKKKKKKK.K..", "......g.....g.....g.....g........", ".....kkkkkkkkkkkkkkkkkkkkkkkk....", "..y.........y.........y.......y.."], "DREAD": ["...................zz..........", "..........oo......zz..oo.......", "..........oSoo...zz...oSoo.....", ".........oSSSSoo..zz.oSSSSoo...", ".........orrrrrro.xx.orrrrrro..", ".........oSSSSSSo.xx.oSSSSSSo..", "........oSSSSSSSo.xxoSSSSSSSo..", "........orrrrrrro.xxorrrrrrro..", "........oSSSSSSSo.xxoSSSSSSSo..", "........oooooooom.xxoooooooom..", "...ooo..........m.xx........m..", "...odo..........m.xx........m..", "...oddoooooooooooooooooooooo...", "...oddwwwwwwwwwwwwwwwwwwwwwwmmm", "...oAAAAAAAAAAAAAAAAAAAAEoAAoo.", "...oAmAAAmAAAmAAAmAAAmAAAAAAAoo", "...oAAFFFFFFFFFFFFFFFFFFFAAoo..", "....ossssssssssssssssssssoo....", ".....oooooooooooooooooooooo....", ".......m.........m.......m.K...", ".....KKKKKKKKKKKKKKKKKKKKKKK...", ".......g......g......g.........", "......kkkkkkkkkkkkkkkkkkkkk....", "..y.........y........y.......y."], "RELIC": ["......oooooo..........", "....ooAAAAAAoo........", "..ooAAAGGGAAAAoo....oo", ".oAAAsAGFGAAsAAAoooAAo", "oAAAAssAGAAssAAAAAAAAo", ".ooAAAAAAAAAAAAAAAoo.o", "...oooAAAAAAAAAooo....", "o.....ooooooooo.......", ".oGo......m...........", "..oGGo..KKKKKK.K......", "..........g...........", "......kkkkkkkkkk......", "..y........y.......y.."]};
-const STACKS={HAULER:[[7,10],[12,10]],DREAD:[[8,11]]};   // smokestack pixels (x,y) in the map sprites
+const SHIP_SIDE={"SKIFF": ["............oSro....................", "............oSro....................", "............oSSo....................", "............oSSo....................", "............oSSro...................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "...............oSSro................", "...............oSSro................", "............ooooSSro................", "...........oAcccSSrAo...............", "......ooooooAAAASSrAoooooooo........", ".ooo.ommmmmmmmmmmmmmmmmmmmmmo.......", "oAAAoooooooooooooooooooooooooooo....", ".oAAAAAAFFFAFFFAFFFAFFFAFAAExEAAoo..", "..osssssFssFFssFFssFFssFFssssssssso.", "...omoooooooooooooooooooomoooooooo..", "..ommmmo..............ooomooo.......", "...oooo..............ommmmmmmo......", "y.y.y.y...............ooooooo.......", "....................................", "...................................."], "HAULER": ["........................o.............", ".......................odoooooo.......", ".......................odrrrrrro......", ".......................odSSSSSo....o..", ".......................odrrrrrro..omo.", "....................oooodSSSSSSo.odmo.", "................oooommxodrrrrro.odomo.", ".........ooooooommmmoooodSSSSSSodoomo.", "........ommmmmmmoooo...odoooooodo.omo.", "........ommmmmmo.......odo...odo..oxo.", "........ommmmmmo..o....odo..odo....o..", ".........oooooooooAooooodooodo........", "........oomAAAAAAAmAAdAAAAmoo.........", "......ooAAmAAAAAAAmAAmAAAAmAAoo.......", ".....oAAAAmAAAAAAAmAAdAAAAmAExEo......", "....oAAAAAmAAAAAAAmAAmAAAAmAAAAAo.....", "....oAAAAAmAAAAAAAmAAdAAAAmAAAAAo.....", "...oAAAAFFFAFFFAFFFAFFFAFFFAFAAAAo....", "....oAAAFAmFFAAFFAmFFdAFFAmFFAAAo.....", "....osssssmsssssssmssmssssmssssso.....", ".....ossssmsssssssmssdssssmsssso......", "......oossmsssssssmssmssssmssoo.......", "........oomsssssssmssdssssmoo.........", ".......omooooooooosooooooooomo........", "......KKKKKKKKKKKKKKKKKKKKKKKKK.......", "......................................", "......................................", "......................................"], "DREAD": ["......................................", "..............oo......................", ".............oSro.....................", ".............oSro.....................", ".............oSSo....oo...............", ".............oSSro..oSro..............", ".............oSSro..oSro..............", "..............oSSro.oSSo..............", "..............oSSro.oSSro.............", "..............oSSro..oSSro............", "..............oSSrmoooSSro............", "..............oSSrmmmoSSro..oooooo....", "..............ommmmmmmoooooommmmmxo...", "............oooommmmmooommmmoooooo....", "...........owFFFwFFFwFFFwwoo..........", "...........owFwwFFwwFFwwwwooo.........", "...........owwwwwwwwwwExEwgggoo.......", ".........oooAAAAAAAAAAAAAAgggggo......", "........oAAAooooooooooooooAAAoo.......", ".....oooAooo..............oooAooo.....", "....oAAAo....................oAAAo....", "..ooAooo......................oooAoo..", ".oAAo............................oAAo.", ".KKKKKKKK.....................KKKKKKKK", "......................................", "......................................"], "RELIC": ["......oooooo..........", "....ooAAAAAAoo........", "..ooAAAGGGAAAAoo....oo", ".oAAAsAGFGAAsAAAoooAAo", "oAAAAssAGAAssAAAAAAAAo", ".ooAAAAAAAAAAAAAAAoo.o", "...oooAAAAAAAAAooo....", "o.....ooooooooo.......", ".oGo......m...........", "..oGGo..KKKKKK.K......", "..........g...........", "......kkkkkkkkkk......", "..y........y.......y.."]};
 const SAILS={MACHINE:["#9a4a24"],HEART:["#d8402c","#2f9fb0","#e8b830"],WIND:["#ecdcb4"]};
 const shipSprites={};
 function shade(hex,amt){ const n=parseInt(hex.slice(1),16); const f=v=>Math.max(0,Math.min(255,Math.round(v*(1+amt)))); return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`; }
-function artColors(color,fac,frame){
+function artColors(color,fac,frame){      // the side views (ship choice)
   const fc=(FACTIONS[fac]||{color:"#c0a070"}).color;
-  return {o:"#120e18",A:color,s:shade(color,-0.45),c:"#7fe8ff",m:"#8a909c",d:"#5a3a24",w:"#a8865a",t:"#3a3028",
-    F:fc,g:frame?"#ffd890":"#c08a40",G:frame?"#e0ffff":"#a0f0ff",k:"rgba(40,22,10,.35)",y:"#e8d0a0",
-    K:"#5a5a66",x:"#2a2622",z:"rgba(96,90,96,.8)",E:"#efe4c8"};   // E: the eye painted on the bow
+  return {o:"#140d08",A:color,h:shade(color,0.35),a:shade(color,-0.4),s:shade(color,-0.45),F:fc,m:"#a88452",M:"#5a4226",x:"#2e2015",
+    c:frame?"#d8fff0":"#a8e8d0",w:"#8e663c",K:"#3a2a18",G:frame?"#e0ffff":"#a0f0ff",g:"#40c8e0",E:"#f6ecd6",d:"#2e2015",t:"#140d08",
+    y:"#d6b076",k:"rgba(40,22,10,.35)",z:"rgba(46,32,21,.8)"};
 }
 function sailColor(fac,y){ const c=SAILS[fac]||["#d8c8a0"]; return c[Math.floor(y/2)%c.length]; }
 function paintArt(x,art,map,fac,ox=0,oy=0,scale=1){
@@ -302,16 +355,50 @@ function paintArt(x,art,map,fac,ox=0,oy=0,scale=1){
     if(col){ x.fillStyle=col; x.fillRect(ox+xx*scale,oy+yy*scale,scale,scale); }
   }));
 }
+// ---- the hulls, top-down, bow up, built from shapes and then pixelled: an ink outline all round, lit from the
+// upper left, shaded to the lower right, a dark seam where one part sits on another.
+// Keys: A hull (painted bronze), a hull seam, S sail (faction), r sail batten, F faction stripe, K runners and skids,
+// w wood, m deck metal, M dark metal, c canopy glass, G/g old-world glow, x vents.
+const El=(cx,cy,rx,ry)=>(x,y)=>((x-cx)/rx)**2+((y-cy)/ry)**2<=1;
+const SE=(cx,cy,rx,ry)=>(x,y)=>((x-cx)/rx)**4+((y-cy)/ry)**4<=1;
+const Re=(x0,y0,x1,y1)=>(x,y)=>x>=x0&&x<x1&&y>=y0&&y<y1;
+const Po=pts=>(x,y)=>{ let c=false; for(let i=0,j=pts.length-1;i<pts.length;j=i++){ const [xi,yi]=pts[i],[xj,yj]=pts[j];
+  if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi) c=!c; } return c; };
+const mir=(w,f)=>(x,y)=>f(x,y)||f(w-x,y);
+const HULLS={
+  SKIFF:{w:15,h:21,parts:[["K",mir(15,El(2.5,13,1.1,6.5))],["w",Re(2,10,13,11.3)],["w",Re(2,16,13,17.3)],["A",El(7.5,11,2.6,10.2)],
+    ["F",Re(6.9,18,8.1,20)],["c",El(7.5,14.5,1.2,2)],["S",Po([[8,5.5],[11.8,8.5],[13.4,12.5],[12.8,16.8],[9,14],[8,9.5]])],["r",Re(9,10.6,13,11.4)],["M",El(7.5,6,.9,.9)]]},
+  HAULER:{w:19,h:22,parts:[["K",mir(19,Re(0,4,2,19))],["A",SE(9.5,11.8,7.6,9.6)],["a",Re(3,15,16,15.9)],["a",Re(3,18,16,18.9)],
+    ["F",mir(19,Re(4,12,5.2,20))],["x",Re(6,20,13,20.9)],["M",Re(8.9,0,10.1,7)],["m",El(9.5,9,3.6,3.6)],["M",El(9.5,9,1.3,1.3)]]},
+  DREAD:{w:21,h:21,parts:[["S",mir(21,Po([[1,6.5],[8.2,9],[8.2,15],[1,17.5]]))],["r",mir(21,Re(1,9.6,8.2,10.4))],["r",mir(21,Re(1,13.6,8.2,14.4))],
+    ["w",Re(1,11.5,20,12.5)],["M",mir(21,Re(5.5,4.5,8.5,5.6))],["M",mir(21,Re(5.5,18.4,8.5,19.5))],["A",El(10.5,11,2.9,10.2)],
+    ["F",Re(9.9,14.5,11.1,19)],["c",El(10.5,6.5,1.3,1.8)]]},
+  RELIC:{w:19,h:17,parts:[["A",Po([[9.5,1],[13,4],[18.6,9.5],[13.5,11],[9.5,15],[5.5,11],[0.4,9.5],[6,4]])],["A",mir(19,Po([[6.2,4.2],[6.8,0.4],[8.6,2.6]]))],
+    ["a",mir(19,Re(3,9.6,6,10.4))],["F",mir(19,Re(11.8,7.4,13.8,8.4))],["M",Re(9,13,10,17)],["g",El(9.5,7.5,3,3)],["G",El(9.5,7.5,1.8,1.8)]]}};
+function hullRamp(k,color,fac,frame,y){
+  const fc=(FACTIONS[fac]||{color:"#c0a070"}).color, sc=sailColor(fac,y);
+  return ({A:["#c49a68","#8e6a44","#523a24"],a:["#523a24","#523a24","#3a2818"],
+    S:[shade(sc,0.25),sc,shade(sc,-0.35)],r:[shade(sc,-0.35),shade(sc,-0.35),shade(sc,-0.5)],F:[shade(fc,0.2),fc,shade(fc,-0.35)],
+    K:["#5a4226","#3a2a18","#22180c"],w:["#b08850","#8e663c","#5a4024"],m:["#d0b07a","#a88452","#6a5030"],M:["#6a5030","#4a3620","#2e2015"],
+    c:[frame?"#f0fff8":"#c8f4e4","#8ad8c0","#4a8a78"],G:[frame?"#ffffff":"#e0ffff",frame?"#e0ffff":"#a0f0ff","#60d8f0"],g:["#40c8e0","#2a90a8","#1a6070"],
+    x:["#2e2015","#2e2015","#2e2015"]})[k];
+}
 function shipSprite(cls,color,fac,frame){
-  cls=SHIP_ART[cls]?cls:"SKIFF";
-  const k=cls+color+fac+frame; if(shipSprites[k]) return shipSprites[k];
-  const art=SHIP_ART[cls], c=document.createElement("canvas"); c.width=art[0].length; c.height=art.length;
-  const x=c.getContext("2d"); paintArt(x,art,artColors(color,fac,frame),fac);
-  // hover shadow: the same silhouette, dark and transparent
-  const sh=document.createElement("canvas"); sh.width=c.width; sh.height=c.height; const y=sh.getContext("2d");
-  y.drawImage(c,0,0); y.globalCompositeOperation="source-in"; y.fillStyle="rgba(30,16,6,.45)"; y.fillRect(0,0,sh.width,sh.height);
+  cls=HULLS[cls]?cls:"SKIFF";
+  const key=cls+color+fac+frame; if(shipSprites[key]) return shipSprites[key];
+  const H0=HULLS[cls], w=H0.w+2, h=H0.h+2, K=new Array(w*h).fill(null);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const px=x-1+.5, py=y-1+.5; for(const [k,f] of H0.parts) if(f(px,py)) K[y*w+x]=k; }
+  const at=(x,y)=>x<0||y<0||x>=w||y>=h?null:K[y*w+x];
+  const c=document.createElement("canvas"); c.width=w; c.height=h; const g=c.getContext("2d");
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const k=at(x,y);
+    if(!k){ if(at(x-1,y)||at(x+1,y)||at(x,y-1)||at(x,y+1)){ g.fillStyle="#140d08"; g.fillRect(x,y,1,1); } continue; }
+    const R=hullRamp(k,color,fac,frame,y);
+    let i=1; if(!at(x,y-1)||!at(x-1,y)) i=0; else if(!at(x,y+1)||!at(x+1,y)) i=2; else if(at(x,y+1)!==k&&k!=="a"&&k!=="r") i=2;
+    g.fillStyle=R[i]; g.fillRect(x,y,1,1); }
+  const sh=document.createElement("canvas"); sh.width=w; sh.height=h; const s2=sh.getContext("2d");
+  s2.drawImage(c,0,0); s2.globalCompositeOperation="source-in"; s2.fillStyle="rgba(46,26,10,.42)"; s2.fillRect(0,0,w,h);
   c.shadow=sh;
-  return shipSprites[k]=c;
+  return shipSprites[key]=c;
 }
 function paintShips(){
   document.querySelectorAll("canvas[data-ship]").forEach(c=>{
@@ -330,8 +417,8 @@ function paintShips(){
     paintArt(x,art,artColors(P_COLORS[+c.dataset.pid-1]||P_COLORS[0],fac,0),fac,Math.floor((c.width-art[0].length)/2),c.height-art.length);
   });
 }
-const shipCanvas=(cls,pid,fac,cl="")=>`<canvas class="shipimg ${cl}" width="20" height="20" data-ship="${cls}" data-pid="${pid}" data-fac="${fac||""}" aria-hidden="true"></canvas>`;
-const sideCanvas=(cls,pid,fac)=>`<canvas class="sideimg" width="36" height="28" data-side="${cls}" data-pid="${pid}" data-fac="${fac||""}" aria-hidden="true"></canvas>`;
+const shipCanvas=(cls,pid,fac,cl="")=>`<canvas class="shipimg ${cl}" width="24" height="24" data-ship="${cls}" data-pid="${pid}" data-fac="${fac||""}" aria-hidden="true"></canvas>`;
+const sideCanvas=(cls,pid,fac)=>`<canvas class="sideimg" width="40" height="32" data-side="${cls}" data-pid="${pid}" data-fac="${fac||""}" aria-hidden="true"></canvas>`;
 function toScreen(q,r){ const [x,y]=hexPx(q,r); return [Math.round(x-cam.x+W/2),Math.round(y-cam.y+H/2)]; }
 const fx={
   shot(a,b){ const pa=shipPos(G.ships[a-1]),pb=shipPos(G.ships[b-1]); shots.push({a:hexPx(pa.q,pa.r),b:hexPx(pb.q,pb.r),t0:performance.now(),col:P_COLORS[a-1]}); },
@@ -391,9 +478,6 @@ function frame(now){
     const by=-Math.floor(sh2/2)-2;
     ctx.fillStyle="#120e18"; ctx.beginPath(); ctx.moveTo(0,by-6); ctx.lineTo(-5,by+1); ctx.lineTo(5,by+1); ctx.closePath(); ctx.fill();
     ctx.fillStyle=P_COLORS[sh.pid-1]; ctx.beginPath(); ctx.moveTo(0,by-4.5); ctx.lineTo(-3.5,by); ctx.lineTo(3.5,by); ctx.closePath(); ctx.fill();
-    for(const [px,py] of (STACKS[sh.cls]||[])) if(Math.random()<0.06&&!reduceMotion()){
-      const lx=px-sw/2, ly=py-sh2/2, [wx,wy]=hexPx(p.q,p.r);
-      parts.push({x:wx+lx*Math.cos(ang)-ly*Math.sin(ang),y:wy+lx*Math.sin(ang)+ly*Math.cos(ang),vx:.12+Math.random()*.2,vy:-.22,l:40,c:Math.random()<.5?"#6a6466":"#4a4448"}); }
     if(sh.cls==="RELIC"){ const a=now/400; for(let k=0;k<3;k++){ const b=a+k*2.094; ctx.fillStyle=k?"#60f0ff":"#e0ffff"; ctx.fillRect(Math.round(Math.cos(b)*9)-1,Math.round(Math.sin(b)*9)-1,2,2); } }
     ctx.restore();
     const w=16, f=Math.ceil(w*sh.hp/sh.maxHp), top=y-Math.ceil(Math.max(sw,sh2)/2)-11;
@@ -404,19 +488,22 @@ function frame(now){
   }
   drawWind();
   const o=other(G,fs);
-  if(o&&o.hp>0){
+  if(o&&o.hp>0){                                     // the other ship outside the glass: an arrow on the rim
     const op=shipPos(o), [x,y]=toScreen(op.q,op.r);
-    if(x<6||x>W-6||y<6||y>H-6){
-      const cx=W/2,cy=H/2,a=Math.atan2(y-cy,x-cx);
-      const k=Math.min((W/2-12)/Math.abs(Math.cos(a)||1e-6),(H/2-12)/Math.abs(Math.sin(a)||1e-6));
-      const px=cx+Math.cos(a)*k, py=cy+Math.sin(a)*k;
+    if(winE(x,y)>=0.72){
+      const a=Math.atan2(y-H/2,x-W/2), r=H/2*0.8, px=W/2+Math.cos(a)*r, py=H/2+Math.sin(a)*r;
       ctx.save(); ctx.translate(Math.round(px),Math.round(py)); ctx.rotate(a);
+      ctx.fillStyle="#140d08"; ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(-5,-7); ctx.lineTo(-5,7); ctx.fill();
       ctx.fillStyle=P_COLORS[o.pid-1]; ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(-4,-5); ctx.lineTo(-4,5); ctx.fill(); ctx.restore();
-      ctx.font='8px "Press Start 2P"'; ctx.fillStyle=P_COLORS[o.pid-1];
-      const dtx=`P${o.pid} ${hexDist(o.q-fs.q,o.r-fs.r)}`, tw=ctx.measureText(dtx).width;
-      ctx.fillText(dtx,Math.max(2,Math.min(W-tw-2,Math.round(px-Math.cos(a)*14-tw/2))),Math.max(10,Math.min(H-3,Math.round(py-Math.sin(a)*14+4))));
+      ctx.font='8px "Press Start 2P"'; const tx=`P${o.pid} ${hexDist(o.q-fs.q,o.r-fs.r)}`, tw=ctx.measureText(tx).width;
+      const lx=Math.round(px-Math.cos(a)*16-tw/2), ly=Math.round(py-Math.sin(a)*16+4);
+      ctx.fillStyle="#140d08"; ctx.fillText(tx,lx+1,ly+1); ctx.fillStyle=P_COLORS[o.pid-1]; ctx.fillText(tx,lx,ly);
     }
   }
+  if(!reduceMotion())                                 // a sand wake behind a ship while it moves
+  for(const s of G.ships){ const d=disp[s.pid]; if(!d||!d.anim||Math.random()<0.4) continue;
+    const p=shipPos(s), [x,y]=hexPx(p.q,p.r), a=s.o*Math.PI/3;
+    parts.push({x:x-Math.sin(a)*8+(Math.random()-.5)*6,y:y+Math.cos(a)*8+(Math.random()-.5)*6,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,l:26+Math.random()*20,c:Math.random()<.5?"#e8d6ac":"#c8a878"}); }
   shots=shots.filter(sh=>{
     const t=(now-sh.t0)/320; if(t>1.3) return false;
     const tt=Math.min(1,t);
@@ -468,7 +555,7 @@ function onHexClick(q,r){
 // HTML UI
 // ======================================================================
 const app=document.getElementById("app");
-const faceCanvas=key=>`<canvas width="16" height="16" data-face="${key}"></canvas>`;
+const faceCanvas=key=>typeof PLATES!=="undefined"&&PLATES["face-"+key]?`<img class="face" src="${PLATES["face-"+key]}" alt="">`:`<canvas width="16" height="16" data-face="${key}"></canvas>`;
 function paintFaces(){
   document.querySelectorAll("canvas[data-face]").forEach(c=>{
     const d=CREW_BY[c.dataset.face], x=c.getContext("2d"); x.clearRect(0,0,16,16);
@@ -496,14 +583,78 @@ const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your
   ["var(--atk)","ATK","Target a ship in your firing arc (lit red; it differs per ship). Lock on to cripple a system or stun crew, then fire."],
   ["var(--eng)","ENG","Spend energy on ENGINE, BOOST, DRIFT, WEAPONS. Repair with spare parts (d4 hull each)."],
   ["#6fbfa4","Online","Each turn becomes a short move code. Send it to your friend; their game replays your moves."]];
+// ---------------------------------------------------------------- story plates (art experiment)
+const HAS_PLATES=typeof PLATES!=="undefined";
+const plateImg=(k,alt,cl="plate")=>HAS_PLATES&&PLATES[k]?`<img class="${cl}" src="${PLATES[k]}" alt="${esc(alt)}">`:"";
+// the intro: three plates, shown when a new game starts (skippable; "don't show again" is remembered)
+const INTRO=[["drifters-gorge","Tethys. The old sea is dust now, but the wind still blows. Ships with sails and wings drift over it, along the gorges where the old cities fell."],
+  ["ruined-city","The old world is sand and scrap. Its towers lean over the canyons, and the old songs say one city burned for ten years over a single prize."],
+  ["bazaar","The bazaar burns behind you. Water, parts, rumours: everything was for sale here, and now everything is ash."],
+  ["departure-canyon","Somewhere past the dunes lies Europa. Two ships have heard the same rumour of a relic that points the way. Only one will carry it home."]];
+function introOff(){ try{ return localStorage.getItem("tethys.noIntro")==="1"; }catch(e){ return false; } }
+function setIntroOff(v){ try{ localStorage.setItem("tethys.noIntro",v?"1":"0"); }catch(e){} }
+// the chronicle's plate follows the latest moment in the log: story events, rolls and their outcomes, mishaps,
+// crew orders (the first time each), terrain landings, repairs and salvage
+const NAT={BOOST:["moment-boost","A perfect boost","moment-overshoot","Overshoot"],DRIFT:["moment-drift","A perfect drift","moment-spinout","Spin-out"],
+  ATTACK:["moment-hit","A perfect shot","moment-miss","A wild miss"]};
+const MOMENTS=[[/escapes with the relic/,"event-victory","Away with the relic"],[/hull breached/,"event-lost","A ship is lost"],
+  [/fire in the engines/i,"event-fire","Fire in the engines"],[/Collision!|^Ram!/,"event-ram","Hulls collide"],[/crashed into/,"event-crash","Into the rock"],
+  [/takes the relic/,"event-relic","The gilded hide"],[/drops the relic/,"ruins-gorge","The relic lost in the sand"],
+  [/^Order: (\w+) —/,"order","Crew order"],[/storm turns/,"storm-camp-wreck","The storm"],
+  [/salvages a wreck|strips a wreck/,"salvage-wreck","Stripping a wreck"],[/^Repaired|spends a spare part/,"lembo-repair","Repairs on the sand"],
+  [/stunned!$/,"moment-stunned","Crew down"],[/^Hit!|^Two hits!/,"moment-hit","A hit"],[/^Shot missed/,"moment-miss","A miss"],
+  [/^Lock confirmed/,"moment-lockon","Lock-on"],[/grinds down on scree/,"moment-scree","Scree"],[/ploughs into a dune/,"moment-dune","Into a dune"],
+  [/glides \d/,"moment-shutdown","Gliding"],[/^Drift stable/,"moment-drift","A clean drift"],[/^Drift failed/,"moment-spinout","Spin-out"],
+  [/^Boost success/,"moment-boost","Boost"],[/^Boost failed/,"moment-overshoot","Overshoot"],
+  [/^Critical:|^Chain shot d6 [1-4]/,"moment-crippled","A system crippled"],[/shuts every system down/,"moment-shutdown","Dead engines"],
+  [/^Mishap d6 [12]:/,"moment-spinout","Turned around"],[/^Mishap d6 [34]:/,"moment-shutdown","The engine stalls"],[/^Mishap d6 5:/,"moment-stunned","Disaster on deck"],
+  [/^(BOOST|DRIFT|ATTACK)[^:]*: d20 .*\(natural (20|1)!\)/,"nat",""],
+  [/^— Turn \d+/,"turn","A new turn"]];
+function draftStage(){
+  const pi=actor(G), s=G.ships[Math.max(0,pi)];
+  if(!G.cfg) return "setup"; if(pi===1&&G.cfg.storm===null) return "weather"; if(!s.cls) return "ship"; return "crew";
+}
+const DRAFT_PLATES={setup:["bazaar","The bazaar: water, parts and rumours"],weather:["storm-camp-wreck","The weather turns"],
+  ship:["stranded-repair","A stranded ship, stripped and mended on the sand"],crew:["deck-fight","A fight on deck"]};
+function momentPlate(){
+  const has=k=>HAS_PLATES&&PLATES[k];
+  if(G.st==="draft") return DRAFT_PLATES[draftStage()];
+  if(G.st==="over"){                                                       // the end: away toward the horizon, or the wreck
+    const me=MODE.mode==="ai"?(1-AI_SEAT)+1:MODE.mode==="online"?(MODE.seat||0)+1:G.winner;
+    return G.winner&&G.winner===me?["event-victory","Away toward the horizon"]:["event-lost","A ship is lost"]; }
+  for(const l of G.log) for(const [re,k,alt] of MOMENTS){ const m=l.t.match(re); if(!m) continue;
+    if(k==="order"){ const c=CREW.find(x=>x.name===m[1]); if(!c) continue;   // a crew order: only the first time in the game
+      const total=G.ships.reduce((a,s)=>a+s.crew.filter(x=>x.key===c.key).reduce((b,x)=>b+(x.n||0),0),0), pre="Order: "+c.name+" —";
+      const rank=G.log.slice(0,G.log.indexOf(l)+1).filter(x=>x.t.startsWith(pre)).length;   // lines of this order from here on
+      if(rank===total&&has("order-"+c.key)) return ["order-"+c.key,`${c.name}: ${c.order}`]; continue; }
+    if(k==="nat"){ const n=NAT[m[1]]; return m[2]==="20"?[n[0],n[1]]:[n[2],n[3]]; }
+    if(k==="turn"){ const s=S(G), ex=s.relic&&G.exits?G.exits[s.pid-1]:null;   // only the gate, when the carrier is near it
+      if(ex&&hexDist(ex.q-s.q,ex.r-s.r)<=5) return ["moment-gate","The gate ahead"]; continue; }
+    if(has(k)) return [k,alt]; }
+  if(G.cfg&&G.cfg.storm) return ["storm-camp-wreck","The storm"];
+  if(G.cfg&&G.cfg.map==="LABYRINTH") return ["ruins-gorge","The Labrint"];
+  const s=S(G), o=other(G,s), d=hexDist(o.q-s.q,o.r-s.r);                // before anything happens: what the lookout sees
+  if(d>4) return ["moment-horizon","A dust plume on the horizon"];
+  return lineOfSight(s.q,s.r,o.q,o.r)?["moment-close","Close enough to see their faces"]:["moment-hidden","Rock between them"];
+}
+function renderIntro(){
+  const [k,txt]=INTRO[UI.intro-1], last=UI.intro===INTRO.length;
+  app.innerHTML=header()+`<section class="full intro">${plateImg(k,txt,"plate big")}<p class="introtext">${esc(txt)}</p>
+    <div class="btnrow"><button class="go" data-ui="intronext" id="btn-intro-next">${last?"Begin ▸":"Next ▸"}</button><button data-ui="introskip" id="btn-intro-skip">Skip intro</button>
+    <label class="dim" style="font-size:18px"><input type="checkbox" id="intro-off" ${introOff()?"checked":""}> Don't show the intro again</label>
+    <span class="dim" style="font-size:18px">${UI.intro} / ${INTRO.length}</span></div></section>`;
+  const cb=document.getElementById("intro-off"); if(cb) cb.onchange=()=>setIntroOff(cb.checked);
+}
 function render(){
+  if(G) sideColors();
+  if(UI.intro&&HAS_PLATES) return renderIntro();
   if(UI.screen==="title"||!G) return renderTitle();
   if(G.st==="draft") return renderDraft();
   renderGame();
 }
 function renderTitle(){
   const sv=loadSave();
-  app.innerHTML=header()+`<section class="full"><div class="hero"><div><h1>TETHYS<small>DESERT DRIFTER</small></h1></div>
+  app.innerHTML=header()+`<section class="full"><div class="hero"><div><h1>TETHYS<small>DESERT DRIFTER</small></h1>${plateImg("drifters-gorge","Sail-ships drifting past a ruined city on the rim of a gorge","plate title")}</div>
   <div style="display:flex;flex-direction:column;gap:14px"><p>The old world is sand and scrap. Somewhere beyond the dunes lies Europa. Two ships have heard the same rumour of a relic that points the way, and only one will carry it home.</p>
   <div class="btnrow"><button class="go" data-ui="ai" id="btn-ai">Play vs computer</button><button data-ui="local" id="btn-local">Two players, one device</button><button data-ui="online" id="btn-online">Start online game</button>${sv?`<button data-ui="continue" id="btn-continue">Continue saved game</button>`:""}</div>
   <div class="join"><label class="prompt" for="join-code">JOIN A FRIEND'S GAME<span class="sub">Paste the move code your friend sent you.</span></label>
@@ -551,7 +702,7 @@ function setupBody(pi){
   return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 1: CHOOSE THE BATTLEFIELD<span class="sub">Pick a map and a game mode. Then choose your ship. Player 2 will pick the weather.</span></div>
     <div class="classes facs">${Object.entries(MAPS).map(([k,mp])=>`<button class="cls ${m===k?"picked":""}" data-ui="selmap" data-v="${k}" id="sel-map-${k}" aria-pressed="${m===k}">
       <canvas class="mapimg" width="110" height="110" data-map="${k}" aria-hidden="true"></canvas><span class="nm">${mp.name.toUpperCase()}</span><span>${esc(mp.text)}</span></button>`).join("")}</div>
-    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine. Or sink the other ship."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
+    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine, and a hit from a shot knocks the relic loose. Or sink the other ship."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
     <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${md==="RELIC"?"Gilt Fleece":"Duel"} ▸</button></div>`;
 }
 function weatherBody(pi){
@@ -571,9 +722,9 @@ function renderDraft(){
   else if(!s.cls){
     const cl=UI.pickCls, fa=UI.pickFac;
     body=`<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER ${s.pid}: CHOOSE YOUR SHIP<span class="sub">Pick a hull and the faction you sail under. You can change both until you confirm.</span></div>
-    <div class="classes">${Object.entries(CLASSES).map(([k,c])=>`<button class="cls ${cl===k?"picked":""} ${fa&&!shipAllowed(k,fa)?"taken":""}" data-ui="selcls" data-v="${k}" id="sel-${k}" aria-pressed="${cl===k}" ${fa&&!shipAllowed(k,fa)?"disabled":""}>
+    <div class="classes ships">${Object.entries(CLASSES).map(([k,c])=>`<button class="cls ${cl===k?"picked":""} ${fa&&!shipAllowed(k,fa)?"taken":""}" data-ui="selcls" data-v="${k}" id="sel-${k}" aria-pressed="${cl===k}" ${fa&&!shipAllowed(k,fa)?"disabled":""}>
       ${sideCanvas(k,s.pid,fa)}<span class="clshead">${shipCanvas(k,s.pid,fa,"big")}<span class="nm">${c.name.toUpperCase()}<em>${c.role.toUpperCase()} · ${c.size.toUpperCase()}</em></span></span>
-      <span class="row"><span>HULL ${c.hull}</span><span>ENERGY ${c.energy}</span><span>PARTS ${c.parts}</span></span><span>${esc(c.text)}</span><span class="dim">${esc(c.lore)}</span></button>`).join("")}</div>
+      <span class="row"><span>HULL ${c.hull}</span><span>ENERGY ${c.energy}</span><span>PARTS ${c.parts}</span></span><span>${esc(c.text)}</span><span class="dim lore">${esc(c.lore)}</span></button>`).join("")}</div>
     <div class="prompt">FACTION<span class="sub">Each crew member of your faction adds +${KINDRED_HULL} hull. Mirdun won't sail the Toma; Yol won't sail the Trem.</span></div>
     <div class="classes facs">${Object.entries(FACTIONS).map(([k,f])=>`<button class="cls fac ${fa===k?"picked":""} ${cl&&!shipAllowed(cl,k)?"taken":""}" style="--fc:${f.color}" data-ui="selfac" data-v="${k}" id="sel-${k}" aria-pressed="${fa===k}" ${cl&&!shipAllowed(cl,k)?"disabled":""}>
       <span class="nm" style="color:${f.color}">${f.name.toUpperCase()}<em>${esc(f.long.toUpperCase())}</em></span><span>${esc(f.perk)}</span><span class="dim">“${esc(f.creed)}”</span>
@@ -594,11 +745,12 @@ function renderDraft(){
     ${G.cfg?`<div class="picks"><div class="dim">${MAPS[G.cfg.map].name} · ${G.cfg.mode==="RELIC"?"Gilt Fleece":"Duel"}${G.cfg.storm===null?"":G.cfg.storm?" · storm":" · calm"}</div></div>`:""}
     <div class="picks">${G.ships.map(sh=>`<div style="color:${P_COLORS[sh.pid-1]}">P${sh.pid}: ${sh.cls?CLASSES[sh.cls].name:"—"} ${facChip(sh.fac)} · ${sh.crew.map(c=>CREW_BY[c.key].name).join(", ")||"no crew yet"}</div>`).join("")}</div></section>`;
   paintFaces(); paintShips(); paintMaps();
+  const st=draftStage()+actor(G); if(UI.draftAt!==st){ UI.draftAt=st; window.scrollTo(0,0); }
 }
 function storyHTML(){
   // the whole chronicle (newest first); older lines scroll. Only the newest line is announced to screen readers.
-  const [now,...old]=G.story;
-  return `<div class="story" id="story"><h4>THE CHRONICLE</h4><p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
+  const [now,...old]=G.story, [pk,palt]=HAS_PLATES?momentPlate():[null,""];
+  return `<div class="story ${pk?"withplate":""}" id="story">${pk?plateImg(pk,palt,"plate moment"):""}<h4>THE CHRONICLE</h4><p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
 }
 function paintStory(){ const el=document.getElementById("story"); if(el) el.outerHTML=storyHTML(); }
 function shipCard(s){
@@ -626,7 +778,7 @@ function shipCard(s){
     <h3><span class="shiphead">${shipCanvas(s.cls,s.pid,s.fac)}P${s.pid} · ${c?c.name.toUpperCase():""}${MODE.mode!=="local"&&MODE.seat===s.pid-1?" (YOU)":""}${MODE.mode==="ai"&&s.pid-1===AI_SEAT?" (COMPUTER)":""}</span><span>${s.hp}/${s.maxHp}</span></h3>
     <div class="flags">${facChip(s.fac)}<span class="flag" style="background:transparent;color:var(--dim)">${s.fac?esc(FACTIONS[s.fac].perk):""}${kindred(s)?` · KINDRED ${kindred(s)}`:""}</span></div>
     <div class="bar"><i class="${pct<HP_LOW?"lo":""}" style="width:${pct*100}%"></i></div>
-    <div class="stats"><div class="stat"><span>ENERGY</span>${used}/${cap}</div><div class="stat"><span>AC</span>${R.BASE_AC+(c.ac||0)}</div><div class="stat"><span>PARTS</span>${s.parts}</div><div class="stat"><span>HEAD</span>${DIR_NAMES[s.o]}</div>
+    <div class="stats"><div class="stat"><span>ENERGY</span>${used}/${cap}</div><div class="stat"><span>AC</span>${R.BASE_AC+(c.ac||0)}</div><div class="stat"><span>PARTS</span>${s.parts}/${R.MAX_PARTS}</div><div class="stat"><span>HEAD</span>${DIR_NAMES[s.o]}</div>
     ${SYS.map(sysCell).join("")}</div>
     ${flags.length?`<div class="flags">${flags.map(f=>`<span class="flag ${f[1]}">${f[0]}</span>`).join("")}</div>`:""}
     <div class="crew">${crew}</div></section>`;
@@ -694,14 +846,16 @@ function actionsHTML(){
       p=`COMBAT · P${t.pid} AT RANGE ${ai?ai.range:"—"}`;
       sub=`Lock on (needs a stable drift, no roll; once per turn): +${R.LOCK_BONUS} to hit OR cripple a system or crew. Fire: d20 vs AC ${ai?R.BASE_AC+R.AC_DIST[ai.range-1]:"—"}.`;
       rows.push(`<div class="btnrow">${btn("LOCK",s.f.drift?"Lock on":"Lock on (no drift)","",L)}${btn("FIRE","Fire","atk",L)}${end()}</div>`); break; }
-    case "atk_debuff": p="COMBAT · LOCK: +4 TO HIT, OR CRIPPLE"; sub="Take +4 to hit, or cripple a system (−2 to its rolls, for good) if the shot hits. CREW stuns a random enemy crew member.";
+    case "atk_debuff": p="COMBAT · LOCK: +4 TO HIT, OR CRIPPLE"; sub="Take +4 to hit, or cripple a system (−2 to its rolls until they spend a spare part on it) if the shot hits. CREW stuns a random enemy crew member.";
       rows.push(`<div class="btnrow">${DEBUFFS.map(([k,l])=>btn("AIM:"+k,l,"atk",L)).join("")}</div>`); break;
     case "atk_dmg": p="COMBAT · HIT!"; rows.push(`<div class="btnrow">${btn("DMG","Roll damage · d6","atk",L)}</div>`); break;
     case "eng": { const cap=energyCap(s), used=energyUsed(s);
       p=`ENGINEERING · ENERGY ${used}/${cap}`; sub=shutDown(s)?"Systems shut down: glide only, no attacks, no orders, no bonuses. + on ENGINE restarts the ship.":"Power stays allocated between turns; each system moves by at most 1 per ENG phase. Heavy hull damage lowers the cap. − on an engine at 0 shuts every system down (glide only).";
       rows.push(`<div class="eng-grid">${SYS.map(([k,lab])=>{ const K={eng:"ENG",bst:"BST",dft:"DFT",wpn:"WPN"}[k];
         return `<span class="sys">${lab}</span>${btn("-"+K,"−","",L)}<span>${s.sys[k]<0?"OFF":"+"+s.sys[k]}${k==="eng"?' <span class="dim">(max 2)</span>':""}</span>${btn("+"+K,"+","eng",L)}`; }).join("")}</div>`);
-      rows.push(`<div class="btnrow">${btn("REP",`Repair · ${s.parts} parts`,"eng",L)}${end()}</div>`); break; }
+      const fixes=L.filter(m=>m.startsWith("FIX:")).map(m=>btn(m,`Fix ${m.slice(4).toLowerCase()} (−${s.dmg[m.slice(4)]}) · 1 part`,"eng",L)).join("");
+      if(fixes) rows.push(`<div class="btnrow"><span class="lab">CRIPPLED</span>${fixes}</div>`);
+      rows.push(`<div class="btnrow">${btn("REP",`Repair hull · ${s.parts}/${R.MAX_PARTS} parts`,"eng",L)}${end()}</div>`); break; }
   }
   if(UI.busy) sub="…";
   const orders=L.filter(m=>m.startsWith("O:")).map(m=>{ const p=m.split(":"), c=s.crew[+p[1]-1], d=CREW_BY[c.key];
@@ -741,7 +895,7 @@ function renderGame(){
       <li>Engage: NAV → ATK → ENG, flying to a hex 1–3 from you and turning to face you. Escape: ENG → NAV → ATK, flying as far away as it can and turning away.</li>
       <li>It never turns its bow straight into rock: if rock lies right ahead, it takes the nearest open direction. Boxed in, it pivots toward the side with fewer rocks and keeps turning that way. It lands where it hurts least: sand before dunes, dunes before scree.</li>
       <li>Gilt Fleece: while the relic is free it flies for it; carrying it, it flies for its exit.</li>
-      <li>It gives a crew order as soon as it is useful: PARRI's Double Tap after the first shot, EKTO's Battle Stations for a second shot, PANDRA's Surge only if a roll is still coming, KABBA's All Hands only to call up someone resting, THESSA's Ram! only when it can reach you (and then it rams), MAKAO at 3+ missing hull, NYAS's Brace when you are close, TALO forges weapons first.</li>
+      <li>It gives a crew order as soon as it is useful: PARRI's Double Tap after the first shot, EKTO's Battle Stations for a second shot, PANDRA's Surge only if a roll is still coming, KABBA's All Hands when someone is resting, THESSA's Ram! only when it can reach you (and then it rams), MAKAO at 3+ missing hull, NYAS's Brace when you are close, TALO forges weapons first.</li>
       <li>It targets you when you are in its arc, locks on, then fires as often as it may. Lock aim d6: 1–2 +4 to hit, 3–4 weapons, 5 speed, 6 crew.</li>
       <li>Engineering: below half hull it repairs while it has parts, then powers up WPN, BST, DFT (escaping: ENGINE, BST, DFT).</li>
       <li>Its dice come from the game seed, so the same game always plays out the same way. You can run it with real dice using these rules.</li></ul></details>
@@ -749,14 +903,14 @@ function renderGame(){
       <li>Lembo: hard to hit (+1 AC), speed 4. Hulk: 22 hull, 4 crew, flies like the Trem but never at speed 1, −1 AC. Trem: broadside arc along both sides; twin guns, every shot rolls to hit twice, each hit does half damage. Toma: hovers (slides sideways, wide turns cost no DC), fires all round at range 1–2, only 12 hull. One captain per crew, of your own faction.</li>
       <li>Natural 20: +3 to your next roll this turn. Natural 1: the roll fails and a mishap follows (d6): 1–2 turned around, 3–4 engine stall (a boost also overshoots 2×), 5 disaster on deck, 6 lucky second chance.</li>
       <li><b>Rock</b> (grey slate, brown mesa) blocks: courses must not cross it, and a failed boost bounces back off the first rock it hits (crash, 3 damage). <b>Scree</b> (loose rubble) and <b>dunes</b> (light sand stripes) can be flown over, but ending a move on them deals 2 (scree) or 1 (dunes) damage.</li>
-      <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win.</li>
+      <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win. A hit from a shot knocks it loose onto the sand.</li>
       <li>Storm: the wind turns every two rounds. Into the wind DC +2; with the wind DC −1 and drag 1 hex; shots without a lock −2.</li>
       <li>Rolls: d20 + modifiers must meet the DC or AC. Boost and drift DC: 5 + hexes + turn.</li><li>Shut down (engine −1, set in ENG): every system off, no bonuses, no attacks, no orders. NAV becomes a glide: 1 or 2 hexes in any direction but straight back, no roll, then turn at most one step. Passives still work. + on the engine restarts the ship.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
       <li>Rock blocks shots: no firing through it (scree and dunes don't block). The red arc shows only hexes you can see.</li>
       <li>Rock crashes and rams deal 3 damage, landing on scree 2, on dunes 1. Old-world wrecks give +1 spare part the first time a ship lands on them.</li>
       <li>The open flats are in the middle. Rock gets denser further out, and canyons lead back in.</li>
       <li>Under 40% hull your energy cap drops to 1; under 20% it drops to 0 and all rolls get −1.</li>
-      <li>Hit damage: d6 + 4, plus half of all damage bonuses (rounded up); penalties count in full. A lock (once per turn) gives +4 to hit or cripples a system (−2 to its rolls; it can't be repaired) or stuns a crew member. A ship that held a stable drift is −2 to hit until its next turn. Energy moves by at most 1 per system per ENG phase. One shot per ATK phase; no ammo. Lock-on needs a stable drift but no roll.</li>
+      <li>Hit damage: d6 + 4 + weapon power and all other damage bonuses; penalties such as brace subtract. A lock (once per turn) gives +4 to hit or cripples a system (−2 to its rolls; a spare part fixes one crippling hit, in ENG) or stuns a crew member. A ship that held a stable drift is −2 to hit until its next turn. Energy moves by at most 1 per system per ENG phase. One shot per ATK phase; no ammo. Lock-on needs a stable drift but no roll.</li>
       <li>After an order, a crew member sits out your next 2 turns (Yol: 1). Stunned crew lose their passive until the end of their next turn.</li>
       <li>Factions: Mirdun +1 damage, epic orders after a hit. Vesti +1 to all rolls after a stable drift, epic orders after a stable drift. Yol +1 boost and drift, every order rests only 1 turn. Each crew member of your faction adds +1 hull.</li></ul></details>
       </div><div class="col" id="side"></div></div>`;
@@ -781,9 +935,11 @@ app.addEventListener("click",async e=>{
   if(b.dataset.m){ if(b.dataset.m==="B:none") return; await act(b.dataset.m); return; }
   const a=b.dataset.ui, v=b.dataset.v;
   switch(a){
-    case "local": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"local",seat:0}; UI.screen="game"; UI.share=null; UI.handoff=false; save(); break;
-    case "ai": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"ai",seat:0}; UI.screen="game"; UI.share=null; UI.handoff=false; save(); break;
-    case "online": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"online",seat:0}; UI.screen="game"; UI.share=null; UI.msg=""; save(); break;
+    case "local": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"local",seat:0}; UI.screen="game"; UI.intro=HAS_PLATES&&!introOff()?1:0; UI.share=null; UI.handoff=false; save(); break;
+    case "intronext": UI.intro=UI.intro>=INTRO.length?0:UI.intro+1; break;
+    case "introskip": UI.intro=0; break;
+    case "ai": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"ai",seat:0}; UI.screen="game"; UI.intro=HAS_PLATES&&!introOff()?1:0; UI.share=null; UI.handoff=false; save(); break;
+    case "online": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"online",seat:0}; UI.screen="game"; UI.intro=HAS_PLATES&&!introOff()?1:0; UI.share=null; UI.msg=""; save(); break;
     case "continue": { const sv=loadSave(); if(!sv||!restore(sv)){ UI.joinMsg="The saved game could not be loaded."; } else if(aiTurn()){ render(); runAI(); return; } break; }
     case "join": { const t=document.getElementById("join-code").value; await importCode(t); return; }
     case "reply": { const t=document.getElementById("reply-code").value; await importCode(t); return; }

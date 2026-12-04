@@ -7,7 +7,7 @@
 const R = {
   START_ENERGY:3, START_PARTS:2, START_AMMO:1,
   DC_BASE:5, DC_MOD_EASY:1, DC_MOD_HARD:2, ENG_DIST_BONUS:2,
-  BASE_AC:10, AC_DIST:[0,2,4], DMG_BONUS:4, CRIPPLE:2, LOCK_DC:8, LOCK_BONUS:4,
+  BASE_AC:10, AC_DIST:[0,2,4], DMG_BONUS:4, CRIPPLE:2, MAX_PARTS:5, LOCK_DC:8, LOCK_BONUS:4,
   HP_CRIT:0.40, HP_FAIL:0.20, CRASH_DMG:3, SCREE_DMG:2, DUNE_DMG:1, REST:2,   // REST = own turns a crew member sits out after an order
 };
 const DIRS = [[0,-1],[1,-1],[1,0],[0,1],[-1,1],[-1,0]];
@@ -196,11 +196,11 @@ const FORBIDDEN={MACHINE:["RELIC"],WIND:["DREAD"]};
 const shipAllowed=(cls,fac)=>!(FORBIDDEN[fac]||[]).includes(cls);
 const CLASSES = {
   SKIFF:{name:"Lembo",role:"Runner",size:"Small",hull:13,energy:3,parts:3,bst:1,dft:2,atk:0,dmg:0,rep:2,ac:1,speed:4,salvage:2,
-    text:"Small, easy to fly, easy to patch. Only 13 hull, but hard to hit (+1 AC), speed up to 4, +1 boost, +2 drift, 3 parts, repairs +2, wrecks give 2 parts.",lore:"A regatta catamaran of the dune sea: two knife hulls that skim like skis, a tall wing sail, no armour."},
+    text:"Small, easy to fly, easy to patch. Only 13 hull, but hard to hit (+1 AC), speed up to 4, +1 boost, +2 drift, 3 parts, repairs +2, wrecks give 2 parts.",lore:"A racing catamaran of the dune sea: two knife hulls on foils, a tall rigid wing sail, an eye painted on each bow."},
   HAULER:{name:"Hulk",role:"Fortress",size:"Huge",hull:22,energy:2,parts:2,bst:-1,dft:0,atk:0,dmg:0,rep:0,crew:4,ac:-1,minSpeed:2,
-    text:"Mobile fortress: 22 hull and room for 4 crew. Flies like the Trem but never at speed 1. A big target (−1 AC), only 2 energy and −1 to boost rolls.",lore:"A great junk with battened sails and two smokestacks, riding on a fluke at each side. It carries a whole camp on its back."},
+    text:"Mobile fortress: 22 hull and room for 4 crew. Flies like the Trem but never at speed 1. A big target (−1 AC), only 2 energy and −1 to boost rolls.",lore:"An old-world tank hull on skids, made into a ship: a gun turret on top, a cargo crane, a ragged sail and a key pattern along its flank."},
   DREAD:{name:"Trem",role:"Ripper",size:"Large",hull:17,energy:3,parts:1,bst:0,dft:0,atk:1,dmg:1,rep:0,twin:true,half:true,arc:"broadside",
-    text:"Twin guns: every shot rolls to hit twice, each hit does half damage (+1 before halving). Steadier damage, fewer clean misses. Broadside cannons: a wide firing arc along both sides. +1 attack, one fewer part.",lore:"A war junk on a single fluke: a ram at the bow, cannons along both rails and a stack that never stops smoking."},
+    text:"Twin guns: every shot rolls to hit twice, each hit does half damage (+1 before halving). Steadier damage, fewer clean misses. Broadside cannons: a wide firing arc along both sides. +1 attack, one fewer part.",lore:"A war hub on four long blades that reach down to the sand like oars, two small wing sails above, a bronze ram at the bow and an eye beside it."},
   RELIC:{name:"Toma",role:"Relic",size:"Small",hull:12,energy:5,crew:2,maxSide:4,hover:true,arc:"round",parts:2,bst:0,dft:0,atk:0,dmg:0,rep:0,
     text:"Old-world tech that hovers: it slides sideways (turns up to 4 steps, no extra DC for wide turns) and fires all round at range 1–2. 5 energy, but only 12 hull and room for just 2 crew.",lore:"A small manta ray of old-world metal on one glowing fluke. Nobody knows who built it. It hums when the wind dies."},
 };
@@ -215,7 +215,7 @@ const CREW = [
   {key:"QM",f:"MACHINE",name:"TERSY",role:"Scavenger",st:"ENG",passive:"+2 spare parts at the start",order:"Salvage",text:"+2 spare parts",pal:["#b88860","#6a4a30","#7a4a28","#c83c28"]},
   // Followers of the Heart — Vesti
   {key:"CAPTAIN",capt:true,f:"HEART",name:"EKTO",role:"Captain",st:"ANY",epic:"DRIFT",passive:"+1 to all rolls",order:"Battle Stations",text:"Repeat this phase once",pal:["#e0b088","#e8d8b8","#7a4a2a","#2f8fb0"]},
-  {key:"ELDER",capt:true,f:"HEART",name:"KABBA",role:"Caravan Mother",st:"ANY",epic:"DRIFT",passive:"While your drift holds, your crew can't be stunned",order:"All Hands",text:"Your next order this turn ignores rest",pal:["#c89a78","#d8c8a0","#6a3a24","#e85a30"]},
+  {key:"ELDER",capt:true,f:"HEART",name:"KABBA",role:"Caravan Mother",st:"ANY",epic:"DRIFT",passive:"While your drift holds, your crew can't be stunned",order:"All Hands",text:"Every other crew member is ready again: their rest resets",pal:["#c89a78","#d8c8a0","#6a3a24","#e85a30"]},
   {key:"GUNNER",f:"HEART",name:"PARRI",role:"Soldier",st:"ATK",epic:"DRIFT",passive:"+1 attack rolls",order:"Double Tap",text:"Fire again this phase",pal:["#d09870","#5a3a24","#6a4024","#d8402c"]},
   {key:"BULWARK",f:"HEART",name:"NYAS",role:"Bulwark",st:"ATK",passive:"Enemy attacks on you −1",order:"Brace",text:"Damage you take −3 until your next turn",pal:["#8a5a40","#b08048","#4a3020","#e8b830"]},
   {key:"ECO",f:"HEART",name:"KASSA",role:"Ecologist",st:"NAV",epic:"DRIFT",passive:"Rock crashes and scree deal only 1 damage",order:"Sandstorm",text:"Enemy −2 to all rolls on their next turn",pal:["#c8a078","#6a3020","#6a4a30","#3ab89a"]},
@@ -278,8 +278,10 @@ function energyCap(s){ const p=s.hp/s.maxHp; if(p<R.HP_FAIL) return 0; if(p<R.HP
 const energyUsed=s=>Math.max(0,s.sys.eng)+s.sys.bst+s.sys.dft+s.sys.wpn;
 const shutDown=s=>s.sys.eng<0;   // engine at −1: every system off; glide moves only, no attacks, no orders
 const hullPen=s=>(s.hp/s.maxHp<R.HP_FAIL?-1:0);
-// Crippled systems can't be repaired; PEYO's Jury-Rig makes them work normally until the end of the turn.
+// Crippled systems: a spare part fixes one crippling hit (in ENG); PEYO's Jury-Rig makes them work normally until the end of the turn.
 const crip=(s,k)=>s.jury?0:s.dmg[k];
+// spare parts: never more than 5 aboard
+const addParts=(s,n)=>{ const before=s.parts; s.parts=Math.min(R.MAX_PARTS,s.parts+n); return s.parts-before; };
 const effEngine=s=>Math.max(0,s.sys.eng-crip(s,"SPEED")-(s.relic?1:0));      // the relic is heavy: −1 engine
 function integrity(G,s){
   const cap=energyCap(s);
@@ -372,6 +374,7 @@ const TALES={
   mishap:["Everything goes wrong at once on {p}.","A bad gust, a snapped line, a scream: {p} is in trouble."],
   relic:["{p} hauls the relic aboard: a hide of gilded thread, older than anyone's grandmother's songs. It hums. Somewhere, two gates in the dunes light up."],
   escape:["{p} carries the relic through the gate. The road to Europa opens for them alone."],
+  relicLost:["The shot tears the gilded hide loose. It tumbles from {p}'s deck onto the sand.","{p} reels from the hit, and the relic slides over the rail into the dunes."],
   // the battlefield (Player 1's choice) and the weather (Player 2's)
   mapWASTE:["The Ilyan Flats: open flats ringed by broken stone. Canyons wind back toward the middle, and every crew knows them.",
             "Salt flats, then rubble, then mountains. In the Ilyan Flats you can run, but the desert always brings you back."],
@@ -590,7 +593,7 @@ function orderBlock(G,s,c){
   if(G.st==="over"||s!==S(G)||G.st==="draft") return "Not your turn";
   if(c.stun) return "Stunned";
   if(shutDown(s)) return "Systems shut down";
-  if(c.rest>0&&!(s.allHands&&c.key!=="ELDER")) return c.used===G.turn?"Order given this turn":`Resting: ready in ${c.rest} turn${c.rest>1?"s":""}`;
+  if(c.rest>0) return c.used===G.turn?"Order given this turn":`Resting: ready in ${c.rest} turn${c.rest>1?"s":""}`;
   if(G.phase==="CMD") return "Plan your phases first";
   if(d.st!=="ANY"&&d.st!==G.phase) return `Usable in the ${d.st} phase`;
   if(d.epic==="HIT"&&!s.f.hit) return "Epic: hit the enemy first this turn";
@@ -605,7 +608,7 @@ function orderBlock(G,s,c){
     case "JAMMER": return !t?"Target an enemy first":t.jamW?"Enemy already jammed":null;
     case "MECHANIC": return !Object.values(s.dmg).some(v=>v>0)?"No crippled system":s.jury?"Already jury-rigged":null;
     case "TECH": return s.surge?"Already active":null;
-    case "QM": return null;
+    case "QM": return s.parts>=R.MAX_PARTS?`Hold full (${R.MAX_PARTS} parts)`:null;
     case "IRONCAPT": { const o=other(G,s); return o.hp<=0?"No target":o.crew.every(c=>c.stun)?"Enemy crew already down":null; }
     case "HARPOON": return other(G,s).hp<=0?"No target":null;
     case "BULWARK": return s.brace?"Already active":null;
@@ -613,7 +616,7 @@ function orderBlock(G,s,c){
     case "MEDIC": return s.hp>=s.maxHp?"Hull is full":null;
     case "WINDCAPT": return G.st!=="nav_pick"?"Use before the boost roll":s.tailwind?"Already active":null;
     case "FORGE": return s.parts<1?"Needs a spare part":forgeChoices(s).length?null:"Every stat already forged";
-    case "ELDER": return s.allHands?"Already active":null;
+    case "ELDER": return s.crew.some(x=>x!==c&&x.rest>0)?null:"Nobody is resting";
     case "STORMCAPT": return G.st!=="nav_pick"?"Use before the boost roll":s.ram?"Already active":null;
   }
   return null;
@@ -664,6 +667,7 @@ function legal(G){
         if(used<cap&&!(k==="eng"&&s.sys.eng>=2)&&s.sys[k]<b0+1) L.push("+"+K);
         if((s.sys[k]>0||(k==="eng"&&s.sys.eng===0))&&s.sys[k]>b0-1) L.push("-"+K); }     // engine 0 → −1 shuts the ship down                  // engine 0 → −1 shuts the ship down
       if(s.parts>0&&s.hp<s.maxHp) L.push("REP");
+      if(s.parts>0) for(const k in s.dmg) if(s.dmg[k]>0) L.push("FIX:"+k);          // repair one crippling hit
       L.push("END"); break; }
   }
   return L;
@@ -728,6 +732,7 @@ function apply(G,a){
       const s=S(G);
       if(a==="END"){ endPhase(G); break; }
       if(a==="REP"){ doRepair(G); break; }
+      if(head==="FIX"){ s.parts--; s.dmg[arg]=Math.max(0,s.dmg[arg]-R.CRIPPLE); log(G,`${shipName(s)} spends a spare part on its ${arg.toLowerCase()}: ${s.dmg[arg]?"−"+s.dmg[arg]+" left":"working again"}.`,"ok"); break; }
       const k=SYS_KEYS[a.slice(1)]; s.sys[k]+=a[0]==="+"?1:-1;
       if(k==="eng"&&s.sys.eng<0){ s.sys.bst=s.sys.dft=s.sys.wpn=0; log(G,`${shipName(s)} shuts down every system: glide only, no attacks, no orders.`,"bad"); }
       if(k==="eng"&&s.sys.eng===0&&a[0]==="+") log(G,`${shipName(s)} restarts its systems.`,"ok");
@@ -738,10 +743,10 @@ function apply(G,a){
 function draftMove(G,head,key,fac){
   const s=G.ships[actor(G)];
   if(head==="C"){
-    const c=CLASSES[key]; s.cls=key; s.fac=fac; s.maxHp=s.hp=c.hull; s.baseEnergy=c.energy; s.parts=c.parts; s.ammo=c.ammo||R.START_AMMO;
+    const c=CLASSES[key]; s.cls=key; s.fac=fac; s.maxHp=s.hp=c.hull; s.baseEnergy=c.energy; s.parts=Math.min(R.MAX_PARTS,c.parts); s.ammo=c.ammo||R.START_AMMO;
     log(G,`P${s.pid} takes a ${c.name} under the ${FACTIONS[fac].name}.`,"p"+s.pid); return;
   }
-  for(const k of key.split(",")){ s.crew.push({key:k,rest:0,stun:false}); if(k==="QM") s.parts+=2; if(k==="FORGE") s.parts++; }
+  for(const k of key.split(",")){ s.crew.push({key:k,rest:0,stun:false}); if(k==="QM") addParts(s,2); if(k==="FORGE") addParts(s,1); }
   log(G,`P${s.pid} crew: ${s.crew.map(c=>CREW_BY[c.key].name).join(", ")}.`,"p"+s.pid);
   G.draft.idx++;
   if(G.draft.idx>=G.draft.order.length){
@@ -782,7 +787,7 @@ function landAt(G,s,dest,crashed){
   if(crashed){ log(G,`${shipName(s)} crashed into ${TERRAIN_NAMES[crashed].toLowerCase()} and bounced back!`,"bad"); tell(G,"crash",{p:cname(s)},s.fac); damage(G,s,has(s,"ECO")?1:R.CRASH_DMG); }
   if(landDmg(s,tt)&&moved&&s.hp>0){ log(G,tt===2?`${shipName(s)} grinds down on scree.`:`${shipName(s)} ploughs into a dune.`,"bad"); tell(G,tt===2?"scree":"dune",{p:cname(s)},s.fac); damage(G,s,landDmg(s,tt)); }
   const k=s.q+","+s.r;
-  if(tt===4&&!G.looted.includes(k)){ const n=cls(s).salvage||1; G.looted.push(k); s.parts+=n; log(G,`${shipName(s)} salvages a wreck: +${n} spare part${n>1?"s":""}.`,"ok"); tell(G,"wreck",{p:cname(s)},s.fac); }
+  if(tt===4&&!G.looted.includes(k)){ const n=addParts(s,cls(s).salvage||1); G.looted.push(k); log(G,n?`${shipName(s)} salvages a wreck: +${n} spare part${n>1?"s":""}.`:`${shipName(s)} strips a wreck, but the hold is full (${R.MAX_PARTS} parts).`,"ok"); tell(G,"wreck",{p:cname(s)},s.fac); }
   const o=other(G,s);
   if(o.hp>0&&o.q===s.q&&o.r===s.r){
     if(s.ram){ log(G,"Ram! THESSA drives the bow straight into the enemy.","bad"); tell(G,"ramKestrel",{p:cname(s)}); damage(G,o,6); damage(G,s,1); }
@@ -792,7 +797,7 @@ function landAt(G,s,dest,crashed){
   if(checkWin(G)) return true;
   // Gilt Fleece: pick the relic up by ending a move on it; bring it to your own exit to win
   if(G.relic&&s.hp>0){
-    if(!G.relic.carrier&&s.q===G.relic.q&&s.r===G.relic.r){ G.relic.carrier=s.pid; s.relic=true; G.exits=EXITS.map(e=>({q:e[0],r:e[1]}));
+    if(!G.relic.carrier&&moved&&s.q===G.relic.q&&s.r===G.relic.r){ G.relic.carrier=s.pid; s.relic=true; G.exits=EXITS.map(e=>({q:e[0],r:e[1]}));
       log(G,`${shipName(s)} takes the relic! The exits open. The carrier gets −1 engine.`,"ok"); tell(G,"relic",{p:cname(s)},s.fac); }
     const ex=G.exits&&G.exits[s.pid-1];
     if(s.relic&&ex&&s.q===ex.q&&s.r===ex.r){ G.winner=s.pid; G.st="over"; G.phase="OVER"; log(G,`${shipName(s)} escapes with the relic!`,"ok"); tell(G,"escape",{p:cname(s)},s.fac); return true; }
@@ -838,8 +843,6 @@ function doDamage(G){
   for(let i=0;i<hits&&t.hp>0;i++){
     const v=rnd(G,6), mods=[[R.DMG_BONUS,"base"],[s.sys.wpn,"WPN"],[s.upg.wpn,"forged"],[cls(s).dmg,"hull class"],[-crip(s,"WEAPONS"),"crippled"],
       [has(s,"HARPOON")?1:0,"FILOK"],[s.fac==="MACHINE"?1:0,"Mirdun"],[t.brace?-3:0,"brace"]].filter(x=>x[0]!==0);
-    const bon=mods.filter(x=>x[0]>0&&x[1]!=="base").reduce((a,x)=>a+x[0],0), cut=bon-Math.ceil(bon/2);   // bonuses count half
-    if(cut) mods.push([-cut,"bonuses ½"]);
     const raw=Math.max(1,v+mods.reduce((a,x)=>a+x[0],0)), n=cls(s).half?Math.ceil(raw/2):raw;
     if(cls(s).half) mods.push([n-raw,"twin guns ½"]);
     G.roll={label:hits>1?`DAMAGE ${i+1}/${hits}`:"DAMAGE",sides:6,die:v,mods,total:n,dmg:true,pid:s.pid};
@@ -847,9 +850,11 @@ function doDamage(G){
     damage(G,t,n);
   }
   G.hits=0;
+  if(t.hp>0&&t.relic){ t.relic=false; G.relic={q:t.q,r:t.r,carrier:null};             // a hit knocks the relic loose
+    log(G,`${shipName(t)} is hit and drops the relic! It lies on the sand, free for anyone.`,"bad"); tell(G,"relicLost",{p:cname(t)},t.fac); }
   if(t.hp>0&&s.f.debuff){
     if(s.f.debuff==="CREW") stunCrew(G,t,s);
-    else { t.dmg[s.f.debuff]+=R.CRIPPLE; log(G,`Critical: ${shipName(t)} ${s.f.debuff.toLowerCase()} −${R.CRIPPLE} for good.`,"bad"); tell(G,"crit",{t:cname(t),s:s.f.debuff.toLowerCase()},t.fac); }
+    else { t.dmg[s.f.debuff]+=R.CRIPPLE; log(G,`Critical: ${shipName(t)} ${s.f.debuff.toLowerCase()} −${R.CRIPPLE}.`,"bad"); tell(G,"crit",{t:cname(t),s:s.f.debuff.toLowerCase()},t.fac); }
   }
   s.f.debuff=null; s.f.locked=false; s.f.aimHit=false;
   if(checkWin(G)) return;
@@ -865,7 +870,6 @@ function doRepair(G){
 }
 function useOrder(G,i,arg){
   const s=S(G), c=s.crew[i], d=CREW_BY[c.key];
-  if(s.allHands&&c.key!=="ELDER"){ s.allHands=false; if(c.rest>0) log(G,`All hands: ${d.name} steps up despite resting.`,"crew"); }
   switch(c.key){
     case "CAPTAIN": G.queue.splice(G.qi+1,0,G.phase); G.repeated=true; log(G,`${G.phase} phase will repeat.`); break;
     case "ACE": s.autoBoost=true; break;
@@ -875,10 +879,10 @@ function useOrder(G,i,arg){
     case "JAMMER": tgt(G).jamW=true; break;
     case "MECHANIC": s.jury=true; log(G,"PEYO jury-rigs the crippled systems: they work normally until the end of this turn.","ok"); break;
     case "TECH": s.surge=5; break;
-    case "QM": s.parts+=2; break;
+    case "QM": addParts(s,2); break;
     case "IRONCAPT": stunCrew(G,other(G,s),s); break;
     case "HARPOON": { const t=other(G,s), r=rnd(G,6);
-      if(r<=4){ const k=["SPEED","BOOST","DRIFT","WEAPONS"][r-1]; t.dmg[k]+=R.CRIPPLE; log(G,`Chain shot d6 ${r}: ${shipName(t)} ${k.toLowerCase()} −${R.CRIPPLE} for good.`,"bad"); tell(G,"crit",{t:cname(t),s:k.toLowerCase()},t.fac); }
+      if(r<=4){ const k=["SPEED","BOOST","DRIFT","WEAPONS"][r-1]; t.dmg[k]+=R.CRIPPLE; log(G,`Chain shot d6 ${r}: ${shipName(t)} ${k.toLowerCase()} −${R.CRIPPLE}.`,"bad"); tell(G,"crit",{t:cname(t),s:k.toLowerCase()},t.fac); }
       else if(!t.lostPhase){ const r2=rnd(G,6); t.lostPhase=r2<=3?"NAV":"ENG"; log(G,`Chain shot d6 ${r}: fire in the engines! d6 ${r2}: ${shipName(t)} loses ${t.lostPhase} next turn.`,"bad"); tell(G,"fire",{p:cname(s),t:cname(t),s:t.lostPhase==="NAV"?"drive":"power plant"},s.fac); }
       else { t.dmg.SPEED++; log(G,`Chain shot d6 ${r}: the engines already burn; ${shipName(t)} speed −1.`,"bad"); }
       break; }
@@ -888,11 +892,12 @@ function useOrder(G,i,arg){
     case "WINDCAPT": s.tailwind=true; break;
     case "FORGE": { const k=FORGE_STATS.find(x=>x[0]===arg)[1]; s.parts--; s.upg[k]=1;
       if(k==="hull"){ s.maxHp+=2; s.hp+=2; } log(G,`TALO forges: ${arg==="HULL"?"+2 hull":"+1 "+arg} for the rest of the game.`,"ok"); break; }
-    case "ELDER": s.allHands=true; break;
+    case "ELDER": { const up=s.crew.filter(x=>x!==c&&x.rest>0); up.forEach(x=>x.rest=0);
+      log(G,`All hands: ${up.map(x=>CREW_BY[x.key].name).join(", ")} ready again.`,"crew"); break; }
     case "STORMCAPT": s.ram=true; break;
   }
   // counts down at the start of each of your turns: rest n+1 now = sits out your next n turns
-  c.rest=(s.fac==="WIND"?1:R.REST)+1; c.used=G.turn;
+  c.rest=(s.fac==="WIND"?1:R.REST)+1; c.used=G.turn; c.n=(c.n||0)+1;
   log(G,`Order: ${d.name} — ${d.order}. ${d.text}.`,"crew");
   if(CREW_TALES[d.key]){ const o=CREW_TALES[d.key], h=hashStr(G.seed+":"+G.moves.length+":"+d.key); let x=o[h%o.length];
     for(const [k,v] of [["p",cname(s)],["t",cname(other(G,s))]]) x=x.split("{"+k+"}").join(v); G.story.unshift(x); if(G.story.length>40) G.story.pop(); ev(G,{t:"story",text:x}); }
@@ -927,6 +932,8 @@ function useOrder(G,i,arg){
 //          After a stable drift, face the enemy (Escape: face away), unless rock lies right ahead:
 //          then take the nearest direction with two open hexes in front.
 //  SIGHT:  when engaging, prefers spots with no rock between it and you (rock blocks shots).
+//  ENG     Below half hull: repair the hull. Then fix crippled systems with spare parts (engaging: weapons first;
+//          escaping: speed first).
 //  BOXED IN, ENGINE 0: plan ENG first and shut down (engine −1) to glide out; restart once a course is open.
 //  GROUND: lands where it hurts least: sand before dunes, dunes before scree.
 //  BOXED IN (rock blocks every course): pivot toward the side with fewer rocks ahead (tie: right),
@@ -967,8 +974,7 @@ function aiOrder(G,s,o,P,L){
     case "CAPTAIN": return P.engage?G.st==="atk_menu"&&s.f.shots>=1&&!!arcInfo(s,o)      // repeat ATK: reload, shoot again
                                    :G.phase==="NAV"&&G.st==="done";                      // repeat NAV: run further
     case "TECH": return later("NAV")||later("ATK");                                     // surge must have a roll left to boost
-    case "ELDER": { const keep=s.allHands; s.allHands=true;                              // someone resting whose order
-      const r=s.crew.some(x=>x!==c&&x.rest>0&&!orderBlock(G,s,x)&&ok(x)); s.allHands=keep; return r; }   // would be useful now
+    case "ELDER": return s.crew.filter(x=>x!==c&&x.rest>0&&!x.stun).length>=1;   // someone resting: call them all back
     case "STORMCAPT": return rams();                                                    // only with a course onto the enemy
     case "ACE": case "WINDCAPT": return allNavOptions(s).length>0;
     case "MEDIC": return s.maxHp-s.hp>=3;
@@ -1034,6 +1040,7 @@ function aiMove(G){
     case "atk_dmg": return "DMG";
     case "eng":
       if(L.includes("REP")&&s.hp*2<s.maxHp) return "REP";
+      { const fx=(P.engage?["WEAPONS","SPEED","BOOST","DRIFT"]:["SPEED","BOOST","DRIFT","WEAPONS"]).find(k=>L.includes("FIX:"+k)); if(fx) return "FIX:"+fx; }   // fix crippled systems
       if(shutDown(s)) return allNavOptions({...s,sys:{...s.sys,eng:0}}).length?"+ENG":"END";   // restart once a course is open
       if(s.sys.eng===0&&!allNavOptions(s).length&&G.queue.slice(G.qi+1).includes("NAV")&&L.includes("-ENG")) return "-ENG";   // boxed in: shut down and glide
       for(const k of P.engage?["WPN","BST","DFT"]:["ENG","BST","DFT"]) if(L.includes("+"+k)) return "+"+k;

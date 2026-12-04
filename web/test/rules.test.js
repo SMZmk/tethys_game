@@ -356,8 +356,17 @@ test("crew: Surge adds +5 to the next roll only", () => {
   force(G, 20, v => v >= 19); L.apply(G, "B:1:0");
   assert.ok(G.roll.mods.some(m => m[0] === 5)); assert.strictEqual(sh(G, 0).surge, 0);
 });
+test("parts: never more than 5 aboard; a part repairs one crippling hit on the system you choose", () => {
+  const G = face(drafted({ f1: "MACHINE", crew1: ["QM", "FORGE", "MECHANIC"] })); const s = sh(G, 0);
+  assert.strictEqual(L.R.MAX_PARTS, 5); assert.strictEqual(s.parts, 5);           // Lembo 3 + TERSY 2 + TALO 1, capped
+  s.dmg = { SPEED: 0, BOOST: 4, DRIFT: 0, WEAPONS: 2 }; plan(G, "ENG", "NAV", "ATK");
+  assert.deepStrictEqual(L.legal(G).filter(m => m.startsWith("FIX:")).sort(), ["FIX:BOOST", "FIX:WEAPONS"]);
+  L.apply(G, "FIX:BOOST"); assert.strictEqual(s.dmg.BOOST, 2); assert.strictEqual(s.dmg.WEAPONS, 2); assert.strictEqual(s.parts, 4);
+  L.apply(G, "FIX:WEAPONS"); assert.strictEqual(s.dmg.WEAPONS, 0); assert.ok(!L.legal(G).includes("FIX:WEAPONS"));
+  s.parts = 0; assert.ok(!L.legal(G).some(m => m.startsWith("FIX:")));
+});
 test("crew: Salvage adds 2 spare parts; orders sit out 2 turns", () => {
-  const G = face(drafted({ f1: "MACHINE", crew1: ["QM", "GUNNER", "MECHANIC"] })); const s = sh(G, 0), p = s.parts;
+  const G = face(drafted({ f1: "MACHINE", crew1: ["QM", "GUNNER", "MECHANIC"] })); const s = sh(G, 0); s.parts = 1; const p = s.parts;
   plan(G, "ENG", "NAV", "ATK"); L.apply(G, "O:1"); assert.strictEqual(s.parts, p + 2);
   ["END", "END", "END"].forEach(m => L.apply(G, m));             // end P1 turn
   plan(G, "NAV", "ATK", "ENG"); ["END", "END", "END"].forEach(m => L.apply(G, m));
@@ -386,11 +395,11 @@ test("shut down (engine −1): glide 1-2 hexes but not straight back, no roll; t
   L.apply(G, "H:NE"); L.apply(G, "END");                                         // to ATK
   assert.deepStrictEqual(L.legal(G), ["END"]);                                    // no attacks
 });
-test("damage: bonuses count half (rounded up), penalties in full", () => {
+test("damage: bonuses count in full, penalties subtract", () => {
   const G = toAttack({ f1: "MACHINE", crew1: ["HARPOON", "MECHANIC", "TECH"] }), t = sh(G, 1), s = sh(G, 0);
   s.sys.wpn = 2; t.brace = true; L.apply(G, "TGT"); const hp = t.hp;
   force(G, 20, v => v >= 19); L.apply(G, "FIRE"); forceVal(G, 6, 3); L.apply(G, "DMG");
-  assert.strictEqual(hp - t.hp, 3 + 4 + Math.ceil((2 + 1 + 1) / 2) - 3);          // WPN 2, FILOK 1, Mirdun 1 → +2; brace −3
+  assert.strictEqual(hp - t.hp, 3 + 4 + 2 + 1 + 1 - 3);                          // WPN 2, FILOK 1, Mirdun 1; brace −3
 });
 test("ships: the Toma has room for 2 crew", () => {
   const G = drafted({ c1: "RELIC", f1: "HEART", crew1: ["GUNNER", "MEDIC"] });
@@ -418,7 +427,7 @@ test("faction: Mirdun deal +1 damage", () => {
   assert.strictEqual(t.hp, hp - (2 + 4 + 1));
 });
 test("faction: Yol orders rest only 1 turn", () => {
-  const G = face(drafted({ f1: "WIND", crew1: ["QM", "GUNNER", "TECH"] })); plan(G, "ENG", "NAV", "ATK");
+  const G = face(drafted({ f1: "WIND", crew1: ["QM", "GUNNER", "TECH"] })); sh(G, 0).parts = 1; plan(G, "ENG", "NAV", "ATK");
   L.apply(G, "O:1"); assert.strictEqual(sh(G, 0).crew[0].rest, 2);
   ["END", "END", "END"].forEach(m => L.apply(G, m)); plan(G, "NAV", "ATK", "ENG"); ["END", "END", "END"].forEach(m => L.apply(G, m));
   assert.strictEqual(sh(G, 0).crew[0].rest, 1);
@@ -454,7 +463,7 @@ test("crew: FILOK Chain Shot (Mirdun epic) after a hit, no lock: d6 1-4 cripples
   const G = toAttack({ f1: "MACHINE", crew1: ["HARPOON", "GUNNER", "TECH"] }), t = sh(G, 1), hp = t.hp;
   L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("O:1"));
   force(G, 20, v => v >= 19); L.apply(G, "FIRE"); forceVal(G, 6, 2); L.apply(G, "DMG");
-  assert.strictEqual(t.hp, hp - (2 + 4 + 1));                                  // FILOK +1, Mirdun +1: bonuses count half
+  assert.strictEqual(t.hp, hp - (2 + 4 + 1 + 1));                              // + FILOK + Mirdun
   forceVal(G, 6, 4); L.apply(G, "O:1"); assert.strictEqual(t.dmg.WEAPONS, 2);
 });
 test("crew: FILOK Chain Shot d6 5-6: fire in the engines, enemy loses NAV or ENG", () => {
@@ -583,10 +592,11 @@ test("computer: THESSA's Ram! only with a course onto the enemy, and then it ram
   const m = L.aiMove(G); assert.ok(m.startsWith("B:")); const hp = o.hp; force(G, 20, v => v >= 19); L.apply(G, m);
   assert.strictEqual(o.hp, hp - 6);
 });
-test("computer: KABBA's All Hands only when a resting crew member could act", () => {
+test("computer: KABBA's All Hands only when someone is resting", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["ELDER", "MECHANIC", "QM"] })); const s = sh(G, 0);
   plan(G, "NAV", "ATK", "ENG"); s.f.drift = true;
-  assert.ok(L.legal(G).includes("O:1")); assert.notStrictEqual(L.aiMove(G), "O:1");     // nobody resting
+  assert.ok(!L.legal(G).includes("O:1"));                                         // nobody resting: not even offered
+  s.crew[2].rest = 2; assert.ok(L.legal(G).includes("O:1")); assert.strictEqual(L.aiMove(G), "O:1");
 });
 test("computer: engages on 2+ when healthy, on 4+ when hurt; style 4+ is risky", () => {
   const G = face(drafted());
@@ -748,14 +758,21 @@ test("engine: each level adds 2 hexes of reach; DC = 5 + hexes + turn, the same 
   assert.strictEqual(L.navOption(s, 6, 0).dc, L.R.DC_BASE + 6);
   s.sys.eng = 2; assert.strictEqual(L.reach(s), 8);
 });
-test("captains: KABBA keeps the crew standing while her drift holds; All Hands ignores rest once", () => {
+test("relic: a hit from a shot knocks the relic loose; it is taken by ending a move on it", () => {
+  const G = face(drafted({ set: "WASTE:RELIC:CALM" })); const [a, b] = G.ships;
+  b.relic = true; G.relic.carrier = b.pid; G.exits = L.EXITS.map(e => ({ q: e[0], r: e[1] }));
+  plan(G, "ATK", "NAV", "ENG"); L.apply(G, "TGT"); force(G, 20, v => v >= 19); L.apply(G, "FIRE"); L.apply(G, "DMG");
+  assert.ok(!b.relic); assert.strictEqual(G.relic.carrier, null); assert.deepStrictEqual([G.relic.q, G.relic.r], [b.q, b.r]);
+});
+test("captains: KABBA keeps the crew standing while her drift holds; All Hands resets everyone's rest", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["ELDER", "GUNNER", "MEDIC"] })); const s = sh(G, 0);
   plan(G, "NAV", "ATK", "ENG"); stableDrift(G);
-  s.crew[1].rest = 2;                                                       // PARRI resting
-  L.apply(G, "O:1"); assert.ok(s.allHands);
+  s.crew[1].rest = 2; s.crew[2].rest = 3;                                   // PARRI and MAKAO resting
+  L.apply(G, "O:1"); assert.strictEqual(s.crew[1].rest, 0); assert.strictEqual(s.crew[2].rest, 0);
+  assert.ok(s.crew[0].rest > 0);                                            // KABBA herself rests as usual
   L.apply(G, "END"); L.apply(G, "TGT"); assert.ok(!L.legal(G).includes("O:2"));  // Double Tap: fire first
-  forceVal(G, 20, 2); L.apply(G, "FIRE"); assert.ok(L.legal(G).includes("O:2")); // PARRI despite rest
-  L.apply(G, "O:2"); assert.ok(!s.allHands);
+  forceVal(G, 20, 2); L.apply(G, "FIRE"); assert.ok(L.legal(G).includes("O:2")); // PARRI ready again
+  L.apply(G, "O:2");
   L.apply(G, "END"); L.apply(G, "END");                                     // enemy turn: try to stun
   plan(G, "ATK", "NAV", "ENG"); L.apply(G, "TGT"); L.apply(G, "O:2");        // P2's ARGI: auto-lock
   L.apply(G, "AIM:CREW"); force(G, 20, v => v >= 19); L.apply(G, "FIRE"); L.apply(G, "DMG");

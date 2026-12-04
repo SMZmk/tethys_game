@@ -149,7 +149,7 @@ Computer against computer, the factions win 44–56% against each other (before 
 - **Shut down / glide** (engine −1): every system off, no bonuses, attacks or orders (passives still work); NAV becomes
   a glide of 1–2 hexes in any direction but straight back, no roll, then turn at most one step. The computer uses it
   when boxed in and restarts once a course is open.
-- **Damage bonuses count half** (rounded up); penalties count in full.
+- ~~Damage bonuses count half~~: reverted, games got too slow; damage bonuses count in full again.
 
 - **Engine reach**: engine power used to multiply the whole boost DC (×1.5, ×2), so engine 2 needed 26+ on a d20 and
   engine 1 made the Lembo's 3–4 hex courses harder than at engine 0. Now each level adds 2 hexes of reach and every
@@ -161,8 +161,13 @@ Computer against computer, the factions win 44–56% against each other (before 
   power ramps (each system ±1 per ENG phase, visible on the ship card); a lock gives +4 to hit OR cripples, once per
   turn (a second shot can't reuse it); a stable drift makes you −2 to hit until your next turn.
 
-- **Crippling is permanent and harder**: a crippling hit (lock or Chain Shot) gives −2 to that system (was −1) and
-  can't be repaired. PEYO's Field Fix becomes **Jury-Rig**: crippled systems work normally until the end of the turn.
+- **Crippling is harder**: a crippling hit (lock or Chain Shot) gives −2 to that system (was −1). In ENG, a spare part
+  fixes one crippling hit on the system you choose. PEYO's Field Fix became **Jury-Rig**: crippled systems work
+  normally until the end of the turn. Ships carry at most **5 spare parts**.
+
+- **Gilt Fleece**: a hit from a shot knocks the relic loose; it drops on the sand and goes to whoever ends a move on it.
+- **KABBA's All Hands** (epic, after a stable drift): every other crew member's rest resets, so all their orders are
+  available again (was: the next order this turn ignores rest).
 
 Balance after this round (bot games, random builds, 1,500 per setting): ships 44–55%, factions 47–54%.
 Captains: KALI is the strongest (about 55–63%); KABBA and TALO are slightly below average (about 44–50%).

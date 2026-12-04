@@ -1,0 +1,179 @@
+/* The bridge of a desert U-boat: dusty bronze, green phosphor screens, a round porthole onto the desert. */
+:root{
+  --wall:#1d150b; --wall2:#2a1f12; --bronze:#8a6238; --brass:#b5813f; --brass-hi:#e0b870; --bezel:#3a2a16; --bezel-hi:#5a4224;
+  --phosphor:grayscale(1) sepia(1) hue-rotate(68deg) saturate(2.6) brightness(.92) contrast(1.1);
+  --ph:#9dffb4; --ph-dim:#46b06a; --ph-bg:#041009; --ph-line:#1d5a34;
+}
+body{background-color:var(--wall);
+  background-image:
+    radial-gradient(ellipse 70% 55% at 86% 0,rgba(255,200,110,.20),transparent 70%),
+    radial-gradient(circle at 1px 1px,rgba(255,214,140,.07) 1px,transparent 1.5px),
+    radial-gradient(circle at 8px 8px,#b5874f 0 1.5px,#0c0804 2px 2.6px,transparent 3px),
+    linear-gradient(#000a 0 2px,transparent 2px),
+    linear-gradient(90deg,#000a 0 2px,#ffd89010 2px 3px,transparent 3px),
+    linear-gradient(180deg,#2a1e10,#171008 60%,#120c06);
+  background-size:100% 100%,5px 5px,160px 120px,100% 120px,160px 100%,100% 100%;
+  background-attachment:fixed}
+.app{position:relative}
+#lightshaft{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden;
+  background:linear-gradient(118deg,transparent 0 50%,rgba(255,206,120,.13) 58%,rgba(255,206,120,.07) 70%,transparent 80%);mix-blend-mode:screen}
+#lightshaft i{position:absolute;width:3px;height:3px;background:rgba(255,226,160,.6);animation:mote linear infinite}
+@keyframes mote{0%{transform:translate(0,0);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translate(-80px,120px);opacity:0}}
+@media (prefers-reduced-motion:reduce){#lightshaft i{animation:none;opacity:.5}}
+
+/* header: brass nameplate and LED phase track */
+.logo{background:linear-gradient(180deg,#3a2a18,#22160c);border:2px solid var(--brass);padding:8px 12px;box-shadow:inset 0 1px 0 #e0b87055,2px 3px 0 #0008}
+.slot{background:#0c0804;border-color:var(--bezel-hi);border-radius:3px}
+.turnchip{background:#0c0804;border-radius:3px;box-shadow:0 0 10px currentColor}
+
+/* the bridge HUD: the user's drawings as the backdrop; the live screens sit over them and may outgrow the drawn ones */
+.app.hudmode{max-width:none;padding:0!important}
+.app.hudmode .main{display:block}
+.app.hudmode .screen{display:none}
+.app.hudmode #stagewrap{position:relative;margin:0 auto;overflow:hidden}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;background:#0c0804;line-height:1.25}
+#stage>*{position:absolute;z-index:2;margin:0;box-sizing:border-box}
+#stage>.hudimg{inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:1;pointer-events:none}
+#stage>canvas#map,#phone canvas#map{position:absolute;z-index:0;width:auto!important;max-width:none!important;aspect-ratio:384/264;transform:translateX(-50%);clip-path:circle(closest-side)}
+#stage>#hdr{z-index:3}
+#stage>#hdr .top,#phone>#hdr .top{background:rgba(12,8,4,.78);padding:4px 8px;border-radius:6px}
+#stage>#ovl,#phone .ps-port>#ovl{position:absolute;inset:0;pointer-events:none;z-index:7}
+#stage>#ovl>.overlay,#phone #ovl>.overlay{pointer-events:auto;position:absolute}
+#stage>#hud,#phone #hud{position:absolute;z-index:3;transform:translateX(-50%);bottom:auto}
+#stage>#storywrap>.story{height:100%;overflow:auto;margin:0;display:block!important;padding:8px 10px}
+#stage .story .plate.moment{width:100%!important;max-width:none;margin:0 0 6px;float:none}
+#stage>#log,#stage>#console{overflow:auto}
+#stage>#console{padding:4px 10px 8px}
+#stage>#side{display:grid;gap:0;align-content:start}
+#stage>#side>.ship{overflow:auto;margin:0;min-height:0}
+/* the screens: green glass, a thin bezel, the drawing faintly behind */
+#stage .story,#stage .log,#stage #console,#stage .ship,#stage>.mon,#stage>#cam,#stage>#bulb,
+#phone .story,#phone .log,#phone #console,#phone .ship,#phone .scr{
+  border:2px solid #2e8a50!important;border-radius:5px;background:rgba(3,14,7,.95)!important;
+  box-shadow:inset 0 0 18px #000c,0 0 0 2px #0c0804,0 0 10px #3dff7a22!important}
+#stage .ship.active,#phone .ship.active{border-color:var(--c)!important;box-shadow:inset 0 0 18px #000c,0 0 0 2px #0c0804,0 0 12px var(--c)!important}
+#stage .ship::before,#phone .ship::before{display:none}
+/* labels: a small tab in the top edge of each screen */
+#stage>[data-l]::before,#phone .scr[data-l]::before{content:attr(data-l);position:absolute;left:6px;top:2px;z-index:3;font-family:var(--f-pix);font-size:7px;letter-spacing:1px;color:var(--ph-dim);text-shadow:none}
+#stage>#log::before,#stage>#console::before{position:sticky;display:block;top:0;left:0;margin:0 -10px 4px;padding:3px 8px;background:#06190ef0}
+#stage>#log{padding-top:0}
+#stage>#log::before{order:999}
+.ship.foe .crew .tx,.ship.foe .crew .why,.ship.foe .flags:first-of-type{display:none}
+.ship.foe .crew{gap:4px}
+#stage>.mon{display:flex;font-size:12px;padding-top:14px}
+#stage>.mon .big{font-size:26px}
+#stage>.mon .led{width:11px;height:11px}
+#stage>.mon-sys .r{gap:4px}
+#stage>.mon-hull .tube{height:20px;width:94%}
+#stage>.mon .bars{height:26px}#stage>.mon .bars i{width:9px}
+#stage>.mon .ml{display:none}
+.mon-radar,#stage>.mon-radar{border-radius:5px}
+.mon .scope{position:relative;width:min(100%,84px);aspect-ratio:1;border-radius:50%;border:1px solid #1d5a34;overflow:hidden}
+.mon .scope .sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#3dff7a55,transparent 25%);animation:sweep 3s linear infinite}
+#stage>#bulb{transform:none;display:block}
+#stage>#bulb::after{content:"";position:absolute;left:50%;top:56%;width:34px;height:34px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#ffe6a0,#a07030 60%,#3a2410)}
+#stage>#bulb.alarm::after{background:radial-gradient(circle,#ffd0b0,#ff3a2a 55%,#5a1008);box-shadow:0 0 22px #ff3a2a;animation:flick 1s steps(2) infinite}
+#stage>#cam{padding:16px 6px 6px}
+#stage>#cam img,#phone #cam img{width:100%;height:calc(100% - 14px);object-fit:cover}
+.mon .ml{font-family:var(--f-pix);font-size:7px;color:var(--ph-dim)}
+.mon .hv,.mon .pv{font-size:13px}
+/* phone: a big porthole across the width, then a strip of four small screens, then the big screens stacked,
+   each band with its slice of the drawing behind (it shows around and faintly through the glass) */
+#phone,#stagewrap,#hudstash{display:none}
+.app.hudmode[data-hud=desk] #stagewrap{display:block}
+.app.hudmode[data-hud=phone] #phone{display:flex;flex-direction:column}
+#phone>#hdr{padding:4px 6px;background:#0c0804}
+#phone .psec{position:relative;background-color:#140d08;background-size:100% auto;background-repeat:no-repeat;image-rendering:pixelated;padding:5px 6px}
+#phone .ps-port{overflow:hidden;padding:0}
+#phone .ps-port>img.slice{image-rendering:pixelated;z-index:1;pointer-events:none}
+#phone .ps-status{display:grid;grid-template-columns:1.15fr 1fr .8fr 1fr;gap:5px;padding-block:6px}
+#phone .scr{position:relative;min-height:78px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:14px 4px 4px}
+#phone .scr .mon{position:static;display:flex;flex-direction:row;gap:4px;align-items:center;justify-content:center;background:none;padding:0;font-size:11px;overflow:visible;box-shadow:none;border:0}
+#phone .scr .mon::after{display:none}
+#phone .scr-sys .mon{flex-direction:column;gap:3px} #phone .scr-sys .led{width:8px;height:8px}
+#phone .scr-roll .mon{flex-direction:column;gap:2px} #phone .scr-roll .big{font-size:22px}
+#phone .scr-hull .mon-hull{flex-direction:column;gap:2px} #phone .scr-hull .tube{width:94%;height:10px}
+#phone .scr .bars{height:12px} #phone .scr .bars i{width:6px} #phone .scr .ml{font-size:6px}
+#phone .scr .hv,#phone .scr .pv{font-size:11px}
+#phone .scr-cam{padding:3px}
+#phone .scr-cam #cam{margin:0;width:100%;height:100%;float:none}
+#phone .scr-cam #cam img{height:calc(100% - 12px)}
+#phone .scr-cam figcaption{font-size:6px}
+#phone .psec>#console,#phone .psec>#storywrap>.story,#phone .psec>.log{margin:0}
+#phone .ps-crew>#side{display:flex;flex-direction:column;gap:6px}
+#phone .ps-log>.log{height:170px}
+.hud{background:#041009e8;color:var(--ph);border:1px solid var(--ph-line);text-align:center;z-index:3}
+.mon{position:absolute;z-index:2;box-sizing:border-box;overflow:hidden;font-family:var(--f-txt);font-size:clamp(7px,.95vw,12px);line-height:1;color:var(--ph);text-shadow:0 0 4px #3dff7a;
+  background:radial-gradient(ellipse at 50% 45%,#0b2a16e8,#041009f0);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:2px}
+.mon::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);pointer-events:none}
+.mon .r{display:flex;align-items:center;gap:2px}
+.mon .r b{font-weight:normal;width:1em;color:var(--ph-dim)}
+.mon .led{width:clamp(4px,.55vw,8px);height:clamp(4px,.55vw,8px)}
+.mon .big{font-family:var(--f-pix);font-size:clamp(9px,1.4vw,18px)}
+.mon .ok{color:#b8ff8a} .mon .bad{color:#ff8a5a} .mon .dim{color:var(--ph-dim)}
+.mon .tube{width:86%;height:22%;background:#1a1408;border:1px solid #6a5020;border-radius:3px;overflow:hidden}
+.mon .tube i{display:block;height:100%;background:linear-gradient(180deg,#fff0a0,#ffc830);box-shadow:0 0 8px #ffd040}
+.mon .tube.low i{background:linear-gradient(180deg,#ffb060,#e86a20);animation:flick 1.6s steps(2) infinite}
+.mon .bars{display:flex;gap:2px;height:40%;align-items:flex-end}
+.mon .bars i{width:clamp(3px,.5vw,7px);height:100%;background:#0f3a20}
+.mon .bars i[data-on]{background:#ffe6a0;box-shadow:0 0 5px #ffd040} .mon .bars i.over[data-on]{background:#ff3a2a}
+.mon-radar{border-radius:50%}
+.mon-radar .sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#3dff7a55,transparent 25%);animation:sweep 3s linear infinite}
+.mon-radar .blip{position:absolute;width:12%;height:12%;border-radius:50%;background:var(--bc);box-shadow:0 0 6px var(--bc);transform:translate(-50%,-50%)}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.bulb{position:absolute;z-index:2;width:6%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,226,150,.55),transparent 65%)}
+.bulb.alarm{background:radial-gradient(circle,rgba(255,60,30,.8),transparent 65%);animation:flick 1s steps(2) infinite}
+@media (prefers-reduced-motion:reduce){.mon-radar .sweep,.bulb.alarm,.mon .tube.low i{animation:none}}
+.led{border-radius:50%;flex:none;background:color-mix(in srgb,var(--lc) 18%,#120c06)}
+.led[data-on="1"]{background:radial-gradient(circle at 35% 35%,#fff9 0 20%,var(--lc) 45%);box-shadow:0 0 6px var(--lc)}
+.led.fault[data-on="1"]{border-radius:1px;transform:rotate(45deg)}
+.led.blink[data-on="1"],.led.fault[data-on="1"]{animation:flick 1s steps(2) infinite}
+@keyframes flick{0%{opacity:1}92%{opacity:1}96%{opacity:.4}}
+/* the camera feed in the console */
+.feed{float:right;margin:0 0 6px 12px;width:min(220px,40%);position:relative}
+.feed img{width:100%;display:block;image-rendering:pixelated;border:2px solid #0f3a20;box-shadow:0 0 14px #3dff7a44;filter:var(--phosphor)}
+.feed figcaption{font-family:var(--f-pix);font-size:7px;color:var(--ph);margin-top:3px}
+.feed::after{content:"";position:absolute;inset:0 0 14px;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);pointer-events:none}
+/* CRT monitors: ship panels, the command console, the chronicle, the log */
+.ship,#console,.log,.story{position:relative;background:radial-gradient(ellipse 90% 80% at 50% 45%,#0b2616,var(--ph-bg) 85%)!important;
+  border:9px solid var(--bezel);border-radius:14px;
+  box-shadow:inset 0 0 28px #000d,inset 0 0 0 1px #3dff7a33,0 0 0 2px #0c0804,0 0 0 3px var(--bezel-hi),5px 7px 0 2px #0009;
+  --ink:var(--ph);--dim:var(--ph-dim);--panel2:#06190e;--line:var(--ph-line);--line-hi:#2e8a50;--good:#b8ff8a;--bad:#ff8a5a;--verdigris:var(--ph);
+  color:var(--ph);text-shadow:0 0 4px #3dff7a55}
+.ship::after,#console::after,.log::after,.story::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:6px;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+.ship.active{box-shadow:inset 0 0 28px #000d,0 0 0 2px #0c0804,0 0 0 5px var(--c),0 0 18px var(--c),5px 7px 0 4px #0009}
+.ship::before{content:"";position:absolute;right:10px;bottom:-8px;width:6px;height:6px;border-radius:50%;background:#3dff7a;box-shadow:0 0 6px #3dff7a}
+.prompt{color:var(--ph)}
+.prompt .sub::after{content:"_";animation:blink 1s steps(1) infinite;margin-left:4px}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.prompt .sub::after{animation:none}}
+.ship button,#console button,.log button{background:transparent;color:var(--ph);text-shadow:inherit}
+#console button.sel{background:var(--ph);color:var(--ph-bg)}
+.dice{background:#020a05;border:2px solid var(--ph-line);border-radius:6px}
+.die{background:var(--ph);color:var(--ph-bg);box-shadow:0 0 10px #3dff7a88}
+.log{height:150px}
+.log div::before{content:"> ";color:var(--ph-dim)}
+.bar{background:#020a05;border:1px solid var(--ph-line);height:12px}
+.bar i{background:repeating-linear-gradient(90deg,#7dff8a 0 8px,transparent 8px 11px);filter:drop-shadow(0 0 3px #3dff7a)}
+.bar i.lo{background:repeating-linear-gradient(90deg,#ff8a5a 0 8px,transparent 8px 11px)}
+.bar::after{display:none}
+.stat{background:#020a05;border:1px solid #0f3a20}
+.flag{background:#0a2a16;color:var(--ph)} .flag.red{background:#3a120a;color:#ff8a5a}
+.cm{background:#03140a;border:1px solid #0f3a20;border-left:4px solid var(--st)}
+.cm .stt::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor;margin-right:5px;vertical-align:1px}
+.cm img.face{border-color:#0f3a20}
+/* the chronicle's pictures come in as a sepia feed on the screen */
+.story h4{color:var(--ph-dim)}
+.story p{color:var(--ph)} .story p.old{color:var(--ph-dim)}
+.story .plate{border:2px solid #0f3a20;box-shadow:0 0 0 1px #3dff7a33,0 0 14px #3dff7a44;filter:var(--phosphor)}
+.story.withplate{position:relative}
+/* voice pipes: the ORDER button is the brass mouth of a speaking tube */
+.cm button[data-m^="O:"]{width:58px;padding:36px 2px 3px;border:0;border-radius:6px;font-size:7px;color:var(--brass-hi);text-shadow:none;box-shadow:none;
+  background:radial-gradient(circle at 50% 17px,#0b0704 0 7px,#3a2410 8px,var(--brass-hi) 10px,var(--brass) 13px,#5a3818 16px,transparent 17px) no-repeat}
+.cm button[data-m^="O:"]:disabled{opacity:.45;filter:grayscale(.5)}
+.cm.usable{box-shadow:inset 0 0 0 1px var(--brass)}
+.cm.usable button[data-m^="O:"]{color:#fff1c8;background-color:transparent;filter:drop-shadow(0 0 6px #ffcf4a88)}
+details.help{background:var(--wall2);border:2px solid #0c0804;box-shadow:inset 0 1px 0 #ffd89014}
+body:has(.app.hudmode[data-hud=phone]){padding-inline:0}
