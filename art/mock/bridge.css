@@ -14,7 +14,7 @@ body{background-color:var(--wall);
   background-size:100% 100%,5px 5px,160px 120px,100% 120px,160px 100%,100% 100%;
   background-attachment:fixed}
 #ceiling{position:absolute;top:0;left:0;width:100%;height:102px;image-rendering:pixelated;pointer-events:none;z-index:3}
-.app{padding-top:84px;position:relative}
+.app{position:relative}
 #lightshaft{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden;
   background:linear-gradient(118deg,transparent 0 50%,rgba(255,206,120,.13) 58%,rgba(255,206,120,.07) 70%,transparent 80%);mix-blend-mode:screen}
 #lightshaft i{position:absolute;width:3px;height:3px;background:rgba(255,226,160,.6);animation:mote linear infinite}
@@ -31,58 +31,49 @@ body{background-color:var(--wall);
 .slot{background:#0c0804;border-color:var(--bezel-hi);border-radius:3px}
 .turnchip{background:#0c0804;border-radius:3px;box-shadow:0 0 10px currentColor}
 
-/* the window: round or hexagonal, a riveted bronze ring, a glint on the glass; the ship's instruments in the corners */
-.screen{border:0;padding:0;background:none;box-shadow:none;width:100%;align-self:stretch!important;line-height:1.2;
-  display:grid;grid-template-columns:minmax(80px,130px) minmax(0,1fr) minmax(160px,190px);align-items:center;gap:10px}
-.porthole{position:relative;aspect-ratio:1;width:min(560px,calc(100vh - 300px),100%);justify-self:center;overflow:hidden;border-radius:50%;
-  background:#160f08;box-shadow:0 0 0 6px #0c0804,10px 14px 0 4px #0009}
-.screen.hexwin .porthole{aspect-ratio:1.1547;border-radius:0;overflow:visible;box-shadow:none;background:none;width:min(600px,calc((100vh - 300px)*1.1547),100%)}
-.screen.hexwin .porthole canvas{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
-.screen.hexwin .porthole::before{content:"";position:absolute;inset:0;transform:translate(10px,14px);background:#0009;z-index:-1;
-  clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
-.porthole canvas{position:absolute;top:0;left:50%;height:100%!important;width:auto!important;max-width:none!important;aspect-ratio:384/264;transform:translateX(-50%)}
-.screen.hexwin .porthole canvas{width:auto!important}
-.porthole .ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.porthole::after{content:"";position:absolute;inset:4%;border-radius:50%;pointer-events:none;
-  background:linear-gradient(155deg,rgba(255,240,200,.14) 0 16%,transparent 28% 72%,rgba(255,240,200,.05) 86%)}
-.screen.hexwin .porthole::after{inset:3%;border-radius:0;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
-.hud{left:50%;bottom:14%;transform:translateX(-50%);background:#041009e8;color:var(--ph);border:1px solid var(--ph-line);text-align:center;z-index:2}
-.inst{position:relative;align-self:stretch;display:flex;flex-direction:column;gap:6px;justify-content:center;padding:10px 0;font-family:var(--f-pix)}
-.inst.left{align-items:center}
-.plaque{font-size:7px;letter-spacing:.1em;color:#2a1a0c;background:linear-gradient(180deg,#e0b870,#a07a40);padding:3px 6px;border:1px solid #3a2410;box-shadow:1px 2px 0 #0008;position:relative;z-index:1}
-.plaque.num{font-size:8px}
-/* the hull: a tube of yellow light, wired into the wall */
-.tube{position:relative;z-index:1;width:26px;height:min(300px,40vh);padding:4px;display:flex;flex-direction:column;gap:3px;border-radius:13px;
-  background:linear-gradient(90deg,#0c0804,#2a2014 40%,#0c0804);border:3px solid #6a4a24;box-shadow:inset 0 0 8px #000,2px 3px 0 #0008}
-.tube i{flex:1;border-radius:3px;background:#2a2410}
-.tube i[data-on]{background:linear-gradient(90deg,#c89a20,#fff0a0 45%,#e8b830);box-shadow:0 0 8px #ffd040,0 0 16px #ffc02088}
-.tube.low i[data-on]{background:linear-gradient(90deg,#c85a10,#ffb060 45%,#e86a20);box-shadow:0 0 8px #ff7020;animation:flick 1.6s steps(2) infinite}
-@keyframes flick{0%{opacity:1}92%{opacity:1}96%{opacity:.4}}
-.cable{position:absolute;pointer-events:none;border:3px solid #0c0804;border-color:#0c0804 transparent transparent transparent;border-radius:50%}
-.cable.c1{left:-30px;top:18%;width:calc(50% + 30px);height:60px;transform:rotate(-8deg)}
-.cable.c2{left:-30px;bottom:12%;width:calc(50% + 30px);height:50px;border-color:transparent transparent #5a2a1a transparent}
-.cable.c3{right:-30px;top:6%;width:70%;height:70px;border-color:#1f3a2a transparent transparent transparent}
-/* the systems: rows of LEDs in the system's colour, red faults, signal lamps */
-.inst.right{align-items:stretch}
-.sysrow{display:flex;align-items:center;gap:5px;background:#0c0804;border:2px solid #4a3820;padding:5px 7px;border-radius:4px;box-shadow:inset 0 0 6px #000,1px 2px 0 #0008;position:relative;z-index:1}
-.sysrow span{font-size:7px;color:#c8a060;min-width:56px}
-.led{width:10px;height:10px;border-radius:50%;background:#1a1410;box-shadow:inset 0 0 2px #000;flex:none;
-  background:radial-gradient(circle at 35% 35%,#ffffff22,transparent 50%),color-mix(in srgb,var(--lc) 18%,#120c06)}
-.led[data-on="1"]{background:radial-gradient(circle at 35% 35%,#fff9 0 20%,var(--lc) 45%);box-shadow:0 0 6px var(--lc),0 0 12px var(--lc)}
-.led.sq{border-radius:2px;width:8px;height:8px}
-.led.fault[data-on="1"]{border-radius:1px;transform:rotate(45deg);width:8px;height:8px}
+/* the room: the user's drawing in pixels across the page; the map shows through the porthole glass */
+.screen.room{border:0;padding:0;background:#0c0804;box-shadow:0 0 0 3px #0c0804,8px 12px 0 2px #0009;width:min(100%,calc((100vh - 40px)*560/313));
+  margin:0 auto;aspect-ratio:560/313;overflow:hidden;line-height:1.1;display:block}
+.roomin{position:absolute;left:0;top:0;width:100%;aspect-ratio:560/313}
+.roomin canvas#map{position:absolute;width:auto!important;max-width:none!important;aspect-ratio:384/264;transform:translateX(-50%);clip-path:circle(closest-side)}
+.roomimg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none;z-index:1}
+.hud{left:50%;bottom:22%;transform:translateX(-50%);background:#041009e8;color:var(--ph);border:1px solid var(--ph-line);text-align:center;z-index:3}
+.mon{position:absolute;z-index:2;overflow:hidden;font-family:var(--f-txt);font-size:clamp(7px,.95vw,12px);line-height:1;color:var(--ph);text-shadow:0 0 4px #3dff7a;
+  background:radial-gradient(ellipse at 50% 45%,#0b2a16e8,#041009f0);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:2px}
+.mon::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);pointer-events:none}
+.mon .r{display:flex;align-items:center;gap:2px}
+.mon .r b{font-weight:normal;width:1em;color:var(--ph-dim)}
+.mon .led{width:clamp(4px,.55vw,8px);height:clamp(4px,.55vw,8px)}
+.mon .big{font-family:var(--f-pix);font-size:clamp(9px,1.4vw,18px)}
+.mon .ok{color:#b8ff8a} .mon .bad{color:#ff8a5a} .mon .dim{color:var(--ph-dim)}
+.mon .tube{width:86%;height:22%;background:#1a1408;border:1px solid #6a5020;border-radius:3px;overflow:hidden}
+.mon .tube i{display:block;height:100%;background:linear-gradient(180deg,#fff0a0,#ffc830);box-shadow:0 0 8px #ffd040}
+.mon .tube.low i{background:linear-gradient(180deg,#ffb060,#e86a20);animation:flick 1.6s steps(2) infinite}
+.mon .bars{display:flex;gap:2px;height:40%;align-items:flex-end}
+.mon .bars i{width:clamp(3px,.5vw,7px);height:100%;background:#0f3a20}
+.mon .bars i[data-on]{background:#ffe6a0;box-shadow:0 0 5px #ffd040} .mon .bars i.over[data-on]{background:#ff3a2a}
+.mon-radar{border-radius:50%}
+.mon-radar .sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#3dff7a55,transparent 25%);animation:sweep 3s linear infinite}
+.mon-radar .blip{position:absolute;width:12%;height:12%;border-radius:50%;background:var(--bc);box-shadow:0 0 6px var(--bc);transform:translate(-50%,-50%)}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.bulb{position:absolute;z-index:2;width:6%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,226,150,.55),transparent 65%)}
+.bulb.alarm{background:radial-gradient(circle,rgba(255,60,30,.8),transparent 65%);animation:flick 1s steps(2) infinite}
+@media (prefers-reduced-motion:reduce){.mon-radar .sweep,.bulb.alarm,.mon .tube.low i{animation:none}}
+.led{border-radius:50%;flex:none;background:color-mix(in srgb,var(--lc) 18%,#120c06)}
+.led[data-on="1"]{background:radial-gradient(circle at 35% 35%,#fff9 0 20%,var(--lc) 45%);box-shadow:0 0 6px var(--lc)}
+.led.fault[data-on="1"]{border-radius:1px;transform:rotate(45deg)}
 .led.blink[data-on="1"],.led.fault[data-on="1"]{animation:flick 1s steps(2) infinite}
-.lamps{display:grid;grid-template-columns:1fr 1fr;gap:4px;position:relative;z-index:1}
-.lamp{font-size:6px;text-align:center;padding:5px 2px;border-radius:8px;border:2px solid #3a2a16;color:#5a4428;background:#120c06}
-.lamp[data-on="1"]{color:#140d08;background:radial-gradient(ellipse at 50% 30%,#fff8,var(--lc) 60%);border-color:var(--lc);box-shadow:0 0 10px var(--lc)}
-.winsw{font-size:7px;padding:5px;background:#2a1c0e;border-color:#a07a40;color:#e0b870;position:relative;z-index:1}
-@media (prefers-reduced-motion:reduce){.tube.low i,.led.blink,.led.fault{animation:none!important}}
+@keyframes flick{0%{opacity:1}92%{opacity:1}96%{opacity:.4}}
+/* the camera feed in the console */
+.feed{float:right;margin:0 0 6px 12px;width:min(220px,40%);position:relative}
+.feed img{width:100%;display:block;image-rendering:pixelated;border:2px solid #0f3a20;filter:sepia(.3) hue-rotate(50deg) saturate(.7) brightness(.9)}
+.feed figcaption{font-family:var(--f-pix);font-size:7px;color:var(--ph);margin-top:3px}
+.feed::after{content:"";position:absolute;inset:0 0 14px;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);pointer-events:none}
 @media (max-width:700px){
-  .screen{grid-template-columns:auto 1fr;grid-template-areas:"win win" "hull sys"}
-  .porthole{grid-area:win;width:100%}
-  .screen.hexwin .porthole{width:100%}
-  .inst.left{grid-area:hull;flex-direction:row}.tube{height:26px;width:120px;flex-direction:row-reverse}
-  .inst.right{grid-area:sys}.cable{display:none}
+  .screen.room{aspect-ratio:1;width:100%}
+  .roomin{width:240%;left:calc(50% - 120.2%);top:-15.3%}
+  .feed{width:42%;margin:0 0 6px 10px}
 }
 
 /* CRT monitors: ship panels, the command console, the chronicle, the log */

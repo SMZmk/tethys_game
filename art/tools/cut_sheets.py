@@ -15,7 +15,10 @@ SHEETS = {
     "f3a90000": ([(124, 739), (862, 1495), (1629, 2260)], "order", ["CAPTAIN", "ELDER", "GUNNER", "BULWARK", "ECO", "MEDIC"]),
     "91e2a79e": ([(114, 596), (698, 1174), (1281, 1750)], "order", ["IRONCAPT", "FORGE", "HARPOON", "MECHANIC", "TECH", "QM"]),
     "5ff76488": ([(122, 617), (719, 1206), (1316, 1792), (1879, 2355)], "moment", ["horizon", "close", "hidden", "scree", "dune", "crippled", "stunned", "gate"]),
-    "cee9ea2e": ([(122, 617), (719, 1206), (1315, 1793), (1879, 2355)], "moment", ["boost", "overshoot", "drift", "spinout", "lockon", "hit", "miss", "shutdown"]),
+    # second moment sheet, redrawn (replaces cee9ea2e with the same layout and names)
+    "90ed40bd": ([(122, 617), (719, 1206), (1315, 1793), (1879, 2355)], "moment", ["boost", "overshoot", "drift", "spinout", "lockon", "hit", "miss", "shutdown"]),
+    # the ship's rooms
+    "1bd9a54f": ([(124, 695), (823, 1542)], "room", ["bridge", "rear", "engines", "transmitter"]),
 }
 if __name__ == "__main__":
     src, dst = sys.argv[1], sys.argv[2]; os.makedirs(dst, exist_ok=True)
@@ -24,7 +27,8 @@ if __name__ == "__main__":
         cols = COLS[im.width]
         for i, n in enumerate(names):
             (x0, x1), (y0, y1) = cols[i % 2], rows[i // 2]
-            p = im.crop((x0 + 10, y0 + 10, x1 - 10, y1 - 10))
+            m = 22 if kind == "room" else 10                # the room panels have torn watercolour edges
+            p = im.crop((x0 + m, y0 + m, x1 - m, y1 - m))
             p = p.resize((1200, round(1200 * p.height / p.width)), Image.LANCZOS)
             p.save(os.path.join(dst, f"{kind}-{n}.jpg"), quality=85)
         print(sheet, kind, len(names))

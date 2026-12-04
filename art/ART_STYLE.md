@@ -51,6 +51,15 @@ The seven event panels (`art/sketches/event-*.jpg`, cut from the storyboard shee
 (a ship lost). The chronicle shows them at those moments.
 `art/tools/scenes.py` can still compose pixel event plates in code, as stand-ins for moments without a sketch.
 
+### The room: the UI frame (bridge mock)
+`art/sketches/bridge-room.jpg` (the user's drawing of the porthole room, no crew) is the look of the UI.
+`art/tools/room.py` enlarges the centre strip (porthole, ring, cables, console) 1.9x so the window is big enough
+for the map, moves the walls with the monitors outward, cuts to 560 px wide with the sepia ramp plus the green
+of the screens, and makes the glass transparent. In the mock the map shows through the glass; the drawn monitors
+show the ship's systems (LED rows), the last roll, the hull, a radar with the enemy, power and parts; the bulb
+turns red on an alarm. The console shows a camera feed of the room for the phase: bridge (NAV), rear gun (ATK),
+engines (ENG), transmitter (waiting for an online move).
+
 ### The title plate
 `drifters-gorge` (the user's own drawing: sail-ships drifting past a ruined city on a gorge) is the title picture and the first intro plate.
 

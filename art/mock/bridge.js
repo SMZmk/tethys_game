@@ -4,7 +4,7 @@
 const RAMP=[[20,13,8],[46,32,21],[74,52,33],[106,76,46],[142,102,60],[181,135,80],[214,176,118],[236,214,172],[246,236,214]];
 const rp=i=>RAMP[Math.max(0,Math.min(8,i))];
 // the window: round or hexagonal (flat top, like the hexes); e = squared distance from the centre, 1 at the rim
-let WIN="round"; try{ WIN=localStorage.getItem("tethys.win")||"round"; }catch(e){}
+const WIN="round";
 function winE(x,y){ const dx=Math.abs(x+.5-W/2), dy=Math.abs(y+.5-H/2), h=H/2;
   const m=WIN==="hex"?Math.max(dy/h,(dx*SQ3/2+dy/2)/h):Math.hypot(dx,dy)/h; return m*m; }
 drawTerrain=function(cs){
@@ -104,68 +104,63 @@ function drawCeiling(cv){
 }
 function setupRoom(){
   if(document.getElementById("ceiling")) return;
-  const c=document.createElement("canvas"); c.id="ceiling"; c.setAttribute("aria-hidden","true"); document.body.prepend(c);
+  const c=document.createElement("canvas"); c.id="ceiling";
   const l=document.createElement("div"); l.id="lightshaft"; l.setAttribute("aria-hidden","true");
   for(let i=0;i<22;i++){ const m=document.createElement("i"); m.style.left=(Math.random()*100)+"%"; m.style.top=(Math.random()*100)+"%"; m.style.animationDelay=(-Math.random()*14)+"s"; m.style.animationDuration=(10+Math.random()*10)+"s"; l.appendChild(m); }
   document.body.appendChild(l);
-  for(const side of ["l","r"]){ const p=document.createElement("div"); p.className="wallpipe "+side; p.setAttribute("aria-hidden","true"); document.body.appendChild(p); }
-  drawCeiling(c); window.addEventListener("resize",()=>drawCeiling(c));
+
 }
 setupRoom();
 
-// ---- the window and the ship's instruments around it
-const SYSC={eng:["ENGINE","#ffa030"],bst:["BOOST","#40e0ff"],dft:["DRIFT","#60ff80"],wpn:["WEAPONS","#ff4a3a"]};
+// ---- the room (the user's drawing, in pixels): the map behind the porthole glass, live readouts on the drawn screens
+const RM={w:560,h:313,cx:280.5,cy:152.5,r:100.5,
+  mon:{sys:[107,114,141,149],dice:[119,160,141,189],hull:[421,96,448,122],radar:[427,146,447,166],energy:[458,144,478,166],parts:[422,177,443,194]},
+  bulb:[392,31]};
+const pc=(v,d)=>(v/d*100).toFixed(3)+"%";
+const SYSC={eng:["E","#ffa030"],bst:["B","#40e0ff"],dft:["D","#60ff80"],wpn:["W","#ff4a3a"]};
 const led=(on,c,cl="")=>`<i class="led ${cl}" style="--lc:${c}" data-on="${on?1:0}"></i>`;
-function instruments(){
+function room(){
   const sc=document.querySelector(".screen"); if(!sc||!G||!G.ships) return;
-  if(!sc.querySelector(".porthole")){
-    const ph=document.createElement("div"); ph.className="porthole"; sc.insertBefore(ph,sc.firstChild);
-    ph.appendChild(document.getElementById("map")); ph.appendChild(document.getElementById("hud"));
-    ph.insertAdjacentHTML("beforeend",`<svg class="ring" aria-hidden="true"></svg>`);
-    sc.insertAdjacentHTML("afterbegin",`<div class="inst left" id="inst-l"></div>`);
-    ph.insertAdjacentHTML("afterend",`<div class="inst right" id="inst-r"></div>`);
+  if(!sc.classList.contains("room")){
+    sc.classList.add("room"); const app=document.getElementById("app"), main=app.querySelector(".main"); app.insertBefore(sc,main);
+    const inn=document.createElement("div"); inn.className="roomin"; sc.insertBefore(inn,sc.firstChild);
+    inn.appendChild(document.getElementById("map"));
+    const cvs=document.getElementById("map"), d=RM.r*2;
+    Object.assign(cvs.style,{top:pc(RM.cy-RM.r,RM.h),height:pc(d,RM.h),left:pc(RM.cx,RM.w)});
+    inn.insertAdjacentHTML("beforeend",`<img class="roomimg" src="${ROOM_IMG}" alt="" aria-hidden="true">`+
+      Object.entries(RM.mon).map(([k,[x0,y0,x1,y1]])=>`<div class="mon mon-${k}" id="mon-${k}" style="left:${pc(x0,RM.w)};top:${pc(y0,RM.h)};width:${pc(x1-x0,RM.w)};height:${pc(y1-y0,RM.h)}"></div>`).join("")+
+      `<div class="bulb" id="bulb" style="left:${pc(RM.bulb[0],RM.w)};top:${pc(RM.bulb[1],RM.h)}"></div>`);
+    inn.appendChild(document.getElementById("hud"));
   }
-  sc.classList.toggle("hexwin",WIN==="hex");
-  ringSVG(sc.querySelector(".ring"));
-  const s=S(G)||G.ships[0], pct=Math.max(0,s.hp/s.maxHp), cap=energyCap(s), used=energyUsed(s);
-  const seg=12, lit=Math.ceil(pct*seg), low=pct<HP_LOW;
-  const alarms=[[pct<R.HP_FAIL&&s.hp>0,"HULL CRIT","#ff3a2a"],[!!s.lostPhase,"FIRE","#ff6a20"],[shutDown(s),"SHUT DOWN","#ff3a2a"],
-    [!!s.relic,"RELIC","#ffe070"],[!!(s.f&&s.f.locked),"LOCK","#60ff80"],[!!(s.f&&s.f.drift),"DRIFT","#40e0ff"]];
-  document.getElementById("inst-l").innerHTML=`
-    <div class="cable c1"></div><div class="cable c2"></div>
-    <div class="plaque">HULL <b style="color:${P_COLORS[s.pid-1]}">P${s.pid}</b></div>
-    <div class="tube ${low?"low":""}">${Array.from({length:seg},(_,i)=>`<i ${seg-i<=lit?'data-on="1"':""}></i>`).join("")}</div>
-    <div class="plaque num">${s.hp}/${s.maxHp}</div>`;
-  document.getElementById("inst-r").innerHTML=`
-    <div class="cable c3"></div>
-    <div class="plaque">SYSTEMS</div>
-    ${SYS.map(([k,,dk])=>{ const v=s.sys[k], n=Math.round((s.dmg[dk]||0)/R.CRIPPLE);
-      return `<div class="sysrow" title="${SYSC[k][0]} ${v<0?"OFF":"+"+v}${n?", crippled":""}"><span>${SYSC[k][0]}</span>${[1,2,3].map(j=>led(v>=j,SYSC[k][1])).join("")}${v<0?led(true,"#ff3a2a","blink"):""}${Array.from({length:n},()=>led(true,"#ff3a2a","fault")).join("")}</div>`; }).join("")}
-    <div class="sysrow"><span>ENERGY</span>${Array.from({length:Math.max(cap,2)},(_,j)=>led(j<used,j<cap?"#ffe6a0":"#ff3a2a")).join("")}</div>
-    <div class="sysrow"><span>PARTS</span>${Array.from({length:R.MAX_PARTS},(_,j)=>led(j<s.parts,"#d8a050","sq")).join("")}</div>
-    <div class="lamps">${alarms.map(([on,l,c])=>`<span class="lamp" data-on="${on?1:0}" style="--lc:${c}">${l}</span>`).join("")}</div>
-    <button class="winsw" data-win="1" title="Switch the window shape">WINDOW: ${WIN==="hex"?"HEX":"ROUND"}</button>`;
+  const s=S(G)||G.ships[0], pct=Math.max(0,s.hp/s.maxHp), cap=energyCap(s), used=energyUsed(s), o=other(G,s);
+  const set=(id,h)=>{ const e=document.getElementById(id); if(e&&e.innerHTML!==h) e.innerHTML=h; };
+  set("mon-sys",SYS.map(([k,,dk])=>{ const v=s.sys[k], n=Math.round((s.dmg[dk]||0)/R.CRIPPLE);
+    return `<div class="r"><b>${SYSC[k][0]}</b>${[1,2,3].map(j=>led(v>=j,SYSC[k][1])).join("")}${v<0?led(true,"#ff3a2a","blink"):""}${n?led(true,"#ff3a2a","fault"):""}</div>`; }).join(""));
+  const r=UI.shown||G.roll;
+  set("mon-dice",r?`<div class="big">${r.auto?"✓":r.die}</div><div class="${r.ok===false?"bad":"ok"}">${r.dmg?"DMG":r.heal?"FIX":r.ok?"PASS":"FAIL"}</div>`:`<div class="big dim">--</div>`);
+  set("mon-hull",`<div>HULL P${s.pid}</div><div class="tube ${pct<HP_LOW?"low":""}"><i style="width:${(pct*100).toFixed(0)}%"></i></div><div>${s.hp}/${s.maxHp}</div>`);
+  let blip=""; if(o&&o.hp>0){ const [x1,y1]=hexPx(s.q,s.r),[x2,y2]=hexPx(o.q,o.r), a=Math.atan2(y2-y1,x2-x1), dd=Math.min(1,hexDist(o.q-s.q,o.r-s.r)/12)*42;
+    blip=`<i class="blip" style="left:${(50+Math.cos(a)*dd).toFixed(1)}%;top:${(50+Math.sin(a)*dd).toFixed(1)}%;--bc:${P_COLORS[o.pid-1]}"></i>`; }
+  set("mon-radar",`<div class="sweep"></div>${blip}`);
+  set("mon-energy",`<div>PWR</div><div class="bars">${Array.from({length:Math.max(cap,2)},(_,j)=>`<i ${j<used?'data-on="1"':""} ${j>=cap?'class="over"':""}></i>`).join("")}</div>`);
+  set("mon-parts",`<div>PARTS</div><div>${s.parts}/${R.MAX_PARTS}</div>`);
+  const alarm=(pct<R.HP_FAIL&&s.hp>0)||!!s.lostPhase||shutDown(s);
+  const b=document.getElementById("bulb"); if(b) b.classList.toggle("alarm",alarm);
+  // the camera feed in the console: the room that matters for the phase being planned
+  const con=document.getElementById("console");
+  if(con&&HAS_PLATES){ const waiting=MODE.mode==="online"&&!myTurn(), ph=G.phase;
+    const k=waiting?"room-transmitter":ph==="ATK"?"room-rear":ph==="ENG"?"room-engines":"room-bridge";
+    const cap2=waiting?"TRANSMITTER":ph==="ATK"?"REAR GUN":ph==="ENG"?"ENGINES":"BRIDGE";
+    let f=con.querySelector(".feed"); if(!f){ con.insertAdjacentHTML("afterbegin",`<figure class="feed"><img alt=""><figcaption></figcaption></figure>`); f=con.querySelector(".feed"); }
+    const im=f.querySelector("img"); if(im.dataset.k!==k){ im.dataset.k=k; im.src=PLATES[k]; f.querySelector("figcaption").textContent="CAM · "+cap2; } }
 }
-function ringSVG(svg){
-  if(!svg) return; const k=WIN; if(svg.dataset.k===k) return; svg.dataset.k=k;
-  let path, pts=[];
-  if(k==="hex"){ svg.setAttribute("viewBox","0 0 115.47 100"); const P=[[28.87,1.5],[86.6,1.5],[114,50],[86.6,98.5],[28.87,98.5],[1.47,50]];
-    path=`M${P.map(p=>p.join(",")).join(" L")} Z`; for(let i=0;i<6;i++){ const a=P[i],b=P[(i+1)%6]; for(let j=0;j<5;j++) pts.push([a[0]+(b[0]-a[0])*(j+.5)/5,a[1]+(b[1]-a[1])*(j+.5)/5]); } }
-  else { svg.setAttribute("viewBox","0 0 100 100"); path="M50,1.5 A48.5,48.5 0 1 1 49.99,1.5 Z"; for(let i=0;i<32;i++){ const a=i/32*6.2832; pts.push([50+48.5*Math.cos(a),50+48.5*Math.sin(a)]); } }
-  svg.innerHTML=`<path d="${path}" fill="none" stroke="#1a1006" stroke-width="5"/><path d="${path}" fill="none" stroke="#a07a40" stroke-width="3.4"/>
-    <path d="${path}" fill="none" stroke="#e0b870" stroke-width=".8" stroke-dasharray="2 3" opacity=".7"/>
-    ${pts.map(([x,y])=>`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".9" fill="#f0d090" stroke="#3a2410" stroke-width=".3"/>`).join("")}`;
-}
-document.addEventListener("click",e=>{ const b=e.target.closest("[data-win]"); if(!b) return;
-  WIN=WIN==="hex"?"round":"hex"; try{ localStorage.setItem("tethys.win",WIN); }catch(_){} terrainKey=""; instruments(); });
-const _render=render; render=function(){ _render(); try{ instruments(); }catch(e){ console.error(e); } };
-// the enemy marker: when the other ship is outside the window, an arrow on the window's rim
+const _render=render; render=function(){ _render(); try{ room(); }catch(e){ console.error(e); } };
+// the enemy marker: when the other ship is outside the glass, an arrow on its rim
 const _frame=frame; frame=function(now){ _frame(now);
   if(!cv||!cv.isConnected||!G||UI.screen!=="game"||G.st==="draft") return;
   const fs=focusShip(), o=other(G,fs); if(!o||o.hp<=0) return;
   const p=shipPos(o), [x,y]=toScreen(p.q,p.r); if(winE(x,y)<0.72) return;
-  const a=Math.atan2(y-H/2,x-W/2); let r=H/2*0.8; if(WIN==="hex"){ const c=Math.abs(Math.cos(a)),s2=Math.abs(Math.sin(a)); r=H/2*0.8/Math.max(s2,c*SQ3/2+s2/2); }
-  const px=W/2+Math.cos(a)*r, py=H/2+Math.sin(a)*r;
+  const a=Math.atan2(y-H/2,x-W/2), r=H/2*0.8, px=W/2+Math.cos(a)*r, py=H/2+Math.sin(a)*r;
   ctx.save(); ctx.translate(Math.round(px),Math.round(py)); ctx.rotate(a);
   ctx.fillStyle="#140d08"; ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(-5,-7); ctx.lineTo(-5,7); ctx.fill();
   ctx.fillStyle=P_COLORS[o.pid-1]; ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(-4,-5); ctx.lineTo(-4,5); ctx.fill(); ctx.restore();
