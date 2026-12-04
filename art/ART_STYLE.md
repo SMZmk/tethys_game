@@ -60,6 +60,10 @@ show the ship's systems (LED rows), the last roll, the hull, a radar with the en
 turns red on an alarm. The console shows a camera feed of the room for the phase: bridge (NAV), rear gun (ATK),
 engines (ENG), transmitter (waiting for an online move).
 
+### Setup pictures
+The chronicle during setup: the bazaar (map and mode), the storm camp (weather), the stranded ship being stripped
+and mended (`stranded-repair`, ship choice), the fight on deck (`deck-fight`, crew choice).
+
 ### The title plate
 `drifters-gorge` (the user's own drawing: sail-ships drifting past a ruined city on a gorge) is the title picture and the first intro plate.
 

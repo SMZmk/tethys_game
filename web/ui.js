@@ -404,7 +404,7 @@ function frame(now){
   }
   drawWind();
   const o=other(G,fs);
-  if(o&&o.hp>0){
+  if(o&&o.hp>0&&!window.ROUND_WINDOW){                // (a round window draws its own marker on the rim)
     const op=shipPos(o), [x,y]=toScreen(op.q,op.r);
     if(x<6||x>W-6||y<6||y>H-6){
       const cx=W/2,cy=H/2,a=Math.atan2(y-cy,x-cx);
@@ -523,8 +523,15 @@ const MOMENTS=[[/escapes with the relic/,"event-victory","Away with the relic"],
   [/^Mishap d6 [12]:/,"moment-spinout","Turned around"],[/^Mishap d6 [34]:/,"moment-shutdown","The engine stalls"],[/^Mishap d6 5:/,"moment-stunned","Disaster on deck"],
   [/^(BOOST|DRIFT|ATTACK)[^:]*: d20 .*\(natural (20|1)!\)/,"nat",""],
   [/^— Turn \d+/,"turn","A new turn"]];
+function draftStage(){
+  const pi=actor(G), s=G.ships[Math.max(0,pi)];
+  if(!G.cfg) return "setup"; if(pi===1&&G.cfg.storm===null) return "weather"; if(!s.cls) return "ship"; return "crew";
+}
+const DRAFT_PLATES={setup:["bazaar","The bazaar: water, parts and rumours"],weather:["storm-camp-wreck","The weather turns"],
+  ship:["stranded-repair","A stranded ship, stripped and mended on the sand"],crew:["deck-fight","A fight on deck"]};
 function momentPlate(){
   const has=k=>HAS_PLATES&&PLATES[k];
+  if(G.st==="draft") return DRAFT_PLATES[draftStage()];
   for(const l of G.log) for(const [re,k,alt] of MOMENTS){ const m=l.t.match(re); if(!m) continue;
     if(k==="order"){ const c=CREW.find(x=>x.name===m[1]); if(!c) continue;   // a crew order: only the first time in the game
       const total=G.ships.reduce((a,s)=>a+s.crew.filter(x=>x.key===c.key).reduce((b,x)=>b+(x.n||0),0),0), pre="Order: "+c.name+" —";
@@ -624,9 +631,9 @@ function renderDraft(){
   else if(!s.cls){
     const cl=UI.pickCls, fa=UI.pickFac;
     body=`<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER ${s.pid}: CHOOSE YOUR SHIP<span class="sub">Pick a hull and the faction you sail under. You can change both until you confirm.</span></div>
-    <div class="classes">${Object.entries(CLASSES).map(([k,c])=>`<button class="cls ${cl===k?"picked":""} ${fa&&!shipAllowed(k,fa)?"taken":""}" data-ui="selcls" data-v="${k}" id="sel-${k}" aria-pressed="${cl===k}" ${fa&&!shipAllowed(k,fa)?"disabled":""}>
+    <div class="classes ships">${Object.entries(CLASSES).map(([k,c])=>`<button class="cls ${cl===k?"picked":""} ${fa&&!shipAllowed(k,fa)?"taken":""}" data-ui="selcls" data-v="${k}" id="sel-${k}" aria-pressed="${cl===k}" ${fa&&!shipAllowed(k,fa)?"disabled":""}>
       ${sideCanvas(k,s.pid,fa)}<span class="clshead">${shipCanvas(k,s.pid,fa,"big")}<span class="nm">${c.name.toUpperCase()}<em>${c.role.toUpperCase()} · ${c.size.toUpperCase()}</em></span></span>
-      <span class="row"><span>HULL ${c.hull}</span><span>ENERGY ${c.energy}</span><span>PARTS ${c.parts}</span></span><span>${esc(c.text)}</span><span class="dim">${esc(c.lore)}</span></button>`).join("")}</div>
+      <span class="row"><span>HULL ${c.hull}</span><span>ENERGY ${c.energy}</span><span>PARTS ${c.parts}</span></span><span>${esc(c.text)}</span><span class="dim lore">${esc(c.lore)}</span></button>`).join("")}</div>
     <div class="prompt">FACTION<span class="sub">Each crew member of your faction adds +${KINDRED_HULL} hull. Mirdun won't sail the Toma; Yol won't sail the Trem.</span></div>
     <div class="classes facs">${Object.entries(FACTIONS).map(([k,f])=>`<button class="cls fac ${fa===k?"picked":""} ${cl&&!shipAllowed(cl,k)?"taken":""}" style="--fc:${f.color}" data-ui="selfac" data-v="${k}" id="sel-${k}" aria-pressed="${fa===k}" ${cl&&!shipAllowed(cl,k)?"disabled":""}>
       <span class="nm" style="color:${f.color}">${f.name.toUpperCase()}<em>${esc(f.long.toUpperCase())}</em></span><span>${esc(f.perk)}</span><span class="dim">“${esc(f.creed)}”</span>
@@ -647,6 +654,7 @@ function renderDraft(){
     ${G.cfg?`<div class="picks"><div class="dim">${MAPS[G.cfg.map].name} · ${G.cfg.mode==="RELIC"?"Gilt Fleece":"Duel"}${G.cfg.storm===null?"":G.cfg.storm?" · storm":" · calm"}</div></div>`:""}
     <div class="picks">${G.ships.map(sh=>`<div style="color:${P_COLORS[sh.pid-1]}">P${sh.pid}: ${sh.cls?CLASSES[sh.cls].name:"—"} ${facChip(sh.fac)} · ${sh.crew.map(c=>CREW_BY[c.key].name).join(", ")||"no crew yet"}</div>`).join("")}</div></section>`;
   paintFaces(); paintShips(); paintMaps();
+  const st=draftStage()+actor(G); if(UI.draftAt!==st){ UI.draftAt=st; window.scrollTo(0,0); }
 }
 function storyHTML(){
   // the whole chronicle (newest first); older lines scroll. Only the newest line is announced to screen readers.

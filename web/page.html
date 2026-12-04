@@ -160,6 +160,11 @@ details.help ul{margin:8px 0 0;padding-left:20px;font-size:18px;color:var(--dim)
 .msg{font-size:18px;color:var(--dim)}
 .msg.err{color:var(--bad)}
 .classes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.classes.ships{grid-template-columns:repeat(4,minmax(0,1fr))}
+.classes.ships .cls{font-size:16px;padding:8px;gap:4px}
+.classes.ships .sideimg{width:70%;margin:0 auto}
+.classes.ships .lore{display:none}
+@media (max-width:900px){.classes.ships{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:620px){.classes{grid-template-columns:minmax(0,1fr)}}
 .cls{background:var(--panel2);border:2px solid var(--line-hi);padding:10px;display:flex;flex-direction:column;gap:6px;text-align:left;font-family:var(--f-txt);font-size:18px;text-transform:none;letter-spacing:0;line-height:1.1}
 .cls .nm{font-family:var(--f-pix);font-size:10px;color:var(--sand)}

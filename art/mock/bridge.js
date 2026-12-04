@@ -4,7 +4,7 @@
 const RAMP=[[20,13,8],[46,32,21],[74,52,33],[106,76,46],[142,102,60],[181,135,80],[214,176,118],[236,214,172],[246,236,214]];
 const rp=i=>RAMP[Math.max(0,Math.min(8,i))];
 // the window: round or hexagonal (flat top, like the hexes); e = squared distance from the centre, 1 at the rim
-const WIN="round";
+const WIN="round"; window.ROUND_WINDOW=true;
 function winE(x,y){ const dx=Math.abs(x+.5-W/2), dy=Math.abs(y+.5-H/2), h=H/2;
   const m=WIN==="hex"?Math.max(dy/h,(dx*SQ3/2+dy/2)/h):Math.hypot(dx,dy)/h; return m*m; }
 drawTerrain=function(cs){
@@ -132,6 +132,10 @@ function room(){
       `<div class="bulb" id="bulb" style="left:${pc(RM.bulb[0],RM.w)};top:${pc(RM.bulb[1],RM.h)}"></div>`);
     inn.appendChild(document.getElementById("hud"));
   }
+  // the command console sits on the drawn console under the porthole (desktop); on phones it stays below the room
+  const con0=document.getElementById("console"), dock=window.matchMedia("(min-width:701px)").matches;
+  if(con0){ if(dock&&con0.parentNode!==sc){ sc.appendChild(con0); } else if(!dock&&con0.parentNode===sc){ sc.after(con0); } }
+  sc.style.marginBottom=dock&&con0?Math.max(0,con0.getBoundingClientRect().bottom-sc.getBoundingClientRect().bottom)+"px":"";
   const s=S(G)||G.ships[0], pct=Math.max(0,s.hp/s.maxHp), cap=energyCap(s), used=energyUsed(s), o=other(G,s);
   const set=(id,h)=>{ const e=document.getElementById(id); if(e&&e.innerHTML!==h) e.innerHTML=h; };
   set("mon-sys",SYS.map(([k,,dk])=>{ const v=s.sys[k], n=Math.round((s.dmg[dk]||0)/R.CRIPPLE);
@@ -168,5 +172,6 @@ const _frame=frame; frame=function(now){ _frame(now);
   const lx=Math.round(px-Math.cos(a)*16-tw/2), ly=Math.round(py-Math.sin(a)*16+4);
   ctx.fillStyle="#140d08"; ctx.fillText(tx,lx+1,ly+1); ctx.fillStyle=P_COLORS[o.pid-1]; ctx.fillText(tx,lx,ly);
 };
+window.addEventListener("resize",()=>{ try{ room(); }catch(e){} });
 render();
 })();
