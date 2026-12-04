@@ -1895,6 +1895,9 @@ const DRAFT_PLATES={setup:["bazaar","The bazaar: water, parts and rumours"],weat
 function momentPlate(){
   const has=k=>HAS_PLATES&&PLATES[k];
   if(G.st==="draft") return DRAFT_PLATES[draftStage()];
+  if(G.st==="over"){                                                       // the end: away toward the horizon, or the wreck
+    const me=MODE.mode==="ai"?(1-AI_SEAT)+1:MODE.mode==="online"?(MODE.seat||0)+1:G.winner;
+    return G.winner&&G.winner===me?["event-victory","Away toward the horizon"]:["event-lost","A ship is lost"]; }
   for(const l of G.log) for(const [re,k,alt] of MOMENTS){ const m=l.t.match(re); if(!m) continue;
     if(k==="order"){ const c=CREW.find(x=>x.name===m[1]); if(!c) continue;   // a crew order: only the first time in the game
       const total=G.ships.reduce((a,s)=>a+s.crew.filter(x=>x.key===c.key).reduce((b,x)=>b+(x.n||0),0),0), pre="Order: "+c.name+" —";

@@ -15,10 +15,26 @@ function vnoise(x,y,s){ const X=Math.floor(x/s), Y=Math.floor(y/s), fx=sm(x/s-X)
 function winE(x,y){ const dx=x+.5-W/2, dy=y+.5-H/2, h=H/2; return (dx*dx+dy*dy)/(h*h); }
 const PAD=12, EW=W+PAD*2, EH=H+PAD*2+E;
 let tB=null;
+// the sides: your ship glows green-cyan, the enemy pink-red (the same colours everywhere the players are marked)
+const OWN="#3dffb4", FOE="#ff4d7d";
+function sideColors(){ const me=MODE.mode==="ai"?(1-AI_SEAT):MODE.mode==="online"?(MODE.seat||0):0;
+  P_COLORS[me]=OWN; P_COLORS[1-me]=FOE; }
+sideColors();
+function glowTiles(){
+  if(!G||!G.ships||G.st==="draft") return;
+  const pulse=reduceMotion()?0.5:(Math.sin(performance.now()/380)+1)/2;
+  for(const s of G.ships){ if(s.hp<=0) continue;
+    const p=shipPos(s), [x,y]=toScreen(p.q,p.r), col=P_COLORS[s.pid-1];
+    ctx.save(); ctx.globalAlpha=0.22+pulse*0.1; ctx.fillStyle=col; hexPath(x,y,HS); ctx.fill();
+    ctx.globalAlpha=0.9; ctx.strokeStyle=col; ctx.lineWidth=1; hexOutline(x,y,HS-1);
+    ctx.globalAlpha=0.3+pulse*0.25; hexOutline(x,y,HS+1); ctx.globalAlpha=0.12+pulse*0.1; hexOutline(x,y,HS+2); ctx.restore(); }
+}
+function hexPath(x,y,s){ ctx.beginPath(); for(let i=0;i<6;i++){ const a=Math.PI/3*i, px=x+s*Math.cos(a), py=y+s*Math.sin(a); i?ctx.lineTo(px,py):ctx.moveTo(px,py);} ctx.closePath(); }
 drawTerrain=function(cs){
   setTerrain(G.seed,G.cfg?G.cfg.map:"WASTE");
   const key=[G.seed,G.cfg&&G.cfg.map,cam.x.toFixed(2),cam.y.toFixed(2),hover&&hover.join(","),G.st,UI.speed,UI.side,UI.heading,G.moves.length,showHints(),cs.q.toFixed(2),cs.r.toFixed(2),G.looted.length].join("|");
-  if(key===terrainKey){ ctx.putImageData(img,0,0); return; }
+  sideColors();
+  if(key===terrainKey){ ctx.putImageData(img,0,0); glowTiles(); return; }
   terrainKey=key;
   if(!tB) tB=new Int8Array(EW*EH);
   const d=img.data, hl=highlights(), hv=hover&&showHints()?hover[0]*10007+hover[1]:null;
@@ -93,7 +109,7 @@ drawTerrain=function(cs){
         R0=R0*(1-lv)+22*lv; G0=G0*(1-lv)+15*lv; B0=B0*(1-lv)+8*lv; }
       const o=i*4; d[o]=R0; d[o+1]=G0; d[o+2]=B0; d[o+3]=255;
     } }
-  ctx.putImageData(img,0,0);
+  ctx.putImageData(img,0,0); glowTiles();
 };
 // ---- the hulls, top-down, bow up, built from shapes and then pixelled: an ink outline all round, lit from the
 // upper left, shaded to the lower right, a dark seam where one part sits on another.
@@ -117,7 +133,7 @@ const HULLS={
     ["a",mir(19,Re(3,9.6,6,10.4))],["F",mir(19,Re(11.8,7.4,13.8,8.4))],["M",Re(9,13,10,17)],["g",El(9.5,7.5,3,3)],["G",El(9.5,7.5,1.8,1.8)]]}};
 function hullRamp(k,color,fac,frame,y){
   const fc=(FACTIONS[fac]||{color:"#c0a070"}).color, sc=sailColor(fac,y);
-  return ({A:[shade(color,0.35),color,shade(color,-0.4)],a:[shade(color,-0.4),shade(color,-0.4),shade(color,-0.55)],
+  return ({A:["#c49a68","#8e6a44","#523a24"],a:["#523a24","#523a24","#3a2818"],
     S:[shade(sc,0.25),sc,shade(sc,-0.35)],r:[shade(sc,-0.35),shade(sc,-0.35),shade(sc,-0.5)],F:[shade(fc,0.2),fc,shade(fc,-0.35)],
     K:["#5a4226","#3a2a18","#22180c"],w:["#b08850","#8e663c","#5a4024"],m:["#d0b07a","#a88452","#6a5030"],M:["#6a5030","#4a3620","#2e2015"],
     c:[frame?"#f0fff8":"#c8f4e4","#8ad8c0","#4a8a78"],G:[frame?"#ffffff":"#e0ffff",frame?"#e0ffff":"#a0f0ff","#60d8f0"],g:["#40c8e0","#2a90a8","#1a6070"],
@@ -155,4 +171,5 @@ const _frame2=frame; frame=function(now){ _frame2(now);
     const p=shipPos(s), [x,y]=hexPx(p.q,p.r), a=s.o*Math.PI/3;
     parts.push({x:x-Math.sin(a)*8+(Math.random()-.5)*6,y:y+Math.cos(a)*8+(Math.random()-.5)*6,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,l:26+Math.random()*20,c:Math.random()<.5?"#e8d6ac":"#c8a878"}); }
 };
+render();
 })();
