@@ -1521,15 +1521,14 @@ async function importCode(text){
 // ======================================================================
 const W=384,H=264,HS=11,SQ3=Math.sqrt(3);
 const hexPx=(q,r)=>[HS*1.5*q, HS*(SQ3/2*q+SQ3*r)];
-let cv,ctx,img,qBuf,rBuf,cam={x:0,y:0},hover=null,dust=[],parts=[],floats=[],shake=0,shots=[],disp={},terrainKey="";
+let cv,ctx,cam={x:0,y:0},hover=null,dust=[],parts=[],floats=[],shake=0,shots=[],disp={};
 // Old letters, bleached on wrecks of the old world (3x5): Σ Λ Π Δ Ξ Φ
 const GLYPHS=[["###","#..",".#.","#..","###"],[".#.","#.#","#.#","#.#","#.#"],["###","#.#","#.#","#.#","#.#"],
   [".#.",".#.","#.#","#.#","###"],["###","...","###","...","###"],[".#.","###","#.#","###",".#."]];
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
 function hash2(x,y){ let h=(x*374761393+y*668265263)|0; h=(h^(h>>>13))*1274126177|0; return ((h^(h>>>16))>>>0)/4294967295; }
 function initCanvas(el){
-  cv=el; ctx=cv.getContext("2d"); ctx.imageSmoothingEnabled=false; terrainKey="";
-  img=ctx.createImageData(W,H); qBuf=new Int32Array(W*H); rBuf=new Int32Array(W*H);
+  cv=el; ctx=cv.getContext("2d"); ctx.imageSmoothingEnabled=false;
   if(!dust.length) for(let i=0;i<220;i++) dust.push({x:Math.random()*W,y:Math.random()*H,s:.2+Math.random()*.5,c:Math.random(),ph:Math.random()*6.28});
   cv.addEventListener("pointermove",e=>{ hover=screenToHex(e); });
   cv.addEventListener("pointerleave",()=>{ hover=null; });
@@ -1595,8 +1594,7 @@ function vnoise(x,y,s){ const X=Math.floor(x/s), Y=Math.floor(y/s), fx=sm(x/s-X)
   const a=hash2(X,Y), b=hash2(X+1,Y), c=hash2(X,Y+1), d=hash2(X+1,Y+1);
   return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy; }
 function winE(x,y){ const dx=x+.5-W/2, dy=y+.5-H/2, h=H/2; return (dx*dx+dy*dy)/(h*h); }
-const PAD=12, EW=W+PAD*2, EH=H+PAD*2+E;
-let tB=null;
+const PAD=12;
 // the sides: your ship glows a soft blue, the enemy a soft orange (the same colours everywhere the players are marked)
 const OWN="#7fb6d6", FOE="#d99a62";
 function sideColors(){ const me=MODE.mode==="ai"?(1-AI_SEAT):MODE.mode==="online"?(MODE.seat||0):0;
@@ -1611,33 +1609,30 @@ function glowTiles(){
     ctx.globalAlpha=0.18+pulse*0.14; hexOutline(x,y,HS+1); ctx.restore(); }
 }
 function hexPath(x,y,s){ ctx.beginPath(); for(let i=0;i<6;i++){ const a=Math.PI/3*i, px=x+s*Math.cos(a), py=y+s*Math.sin(a); i?ctx.lineTo(px,py):ctx.moveTo(px,py);} ctx.closePath(); }
-function drawTerrain(cs){
-  setTerrain(G.seed,G.cfg?G.cfg.map:"WASTE");
-  const key=[G.seed,G.cfg&&G.cfg.map,cam.x.toFixed(2),cam.y.toFixed(2),hover&&hover.join(","),G.st,UI.speed,UI.side,UI.heading,G.moves.length,showHints(),cs.q.toFixed(2),cs.r.toFixed(2),G.looted.length].join("|");
-  sideColors();
-  if(key===terrainKey){ ctx.putImageData(img,0,0); glowTiles(); return; }
-  terrainKey=key;
-  if(!tB) tB=new Int8Array(EW*EH);
-  const d=img.data, hl=highlights(), hv=hover&&showHints()?hover[0]*10007+hover[1]:null;
-  const looted=new Set(G.looted), ox=cam.x-W/2, oy=cam.y-H/2, ar=Math.round(cs.q), arr=Math.round(cs.r);
-  const hexAt=(wx,wy)=>{ const fq=(2/3*wx)/HS, fr=(-wx/3+SQ3/3*wy)/HS, fy=-fq-fr;
-    let rx=Math.round(fq), ry=Math.round(fy), rz=Math.round(fr);
-    const ex=Math.abs(rx-fq), ey=Math.abs(ry-fy), ez=Math.abs(rz-fr);
-    if(ex>ey&&ex>ez) rx=-ry-rz; else if(ey>ez) ry=-rx-rz; else rz=-rx-ry; return [rx,rz]; };
-  for(let y=-PAD;y<H+PAD+E;y++) for(let x=-PAD;x<W+PAD;x++){
-    const wx=x+ox, wy=y+oy, i=(y+PAD)*EW+(x+PAD);
-    if(x>=0&&x<W&&y>=0&&y<H){ const [q,r]=hexAt(wx,wy); qBuf[y*W+x]=q; rBuf[y*W+x]=r; }
+// The desert is painted once into world tiles (TS x TS pixels, cached); each frame only blits the tiles in view and
+// lays the move highlights, the hover, the sight fog and the window's rim fog over them.
+const TS=96, tiles=new Map(); let tilesKey="";
+function hexAtPx(wx,wy){ const fq=(2/3*wx)/HS, fr=(-wx/3+SQ3/3*wy)/HS, fy=-fq-fr;
+  let rx=Math.round(fq), ry=Math.round(fy), rz=Math.round(fr);
+  const ex=Math.abs(rx-fq), ey=Math.abs(ry-fy), ez=Math.abs(rz-fr);
+  if(ex>ey&&ex>ez) rx=-ry-rz; else if(ey>ez) ry=-rx-rz; else rz=-rx-ry; return [rx,rz]; }
+function paintTile(tx,ty,looted){
+  const ox=tx*TS, oy=ty*TS, EWt=TS+PAD*2, tB=new Int8Array(EWt*(TS+PAD*2+E)), qT=new Int32Array((TS+1)*(TS+1)), rT=new Int32Array((TS+1)*(TS+1));
+  for(let y=-PAD;y<TS+PAD+E;y++) for(let x=-PAD;x<TS+PAD;x++){
+    const wx=x+ox, wy=y+oy;
+    if(x>=-1&&x<TS&&y>=-1&&y<TS){ const [q,r]=hexAtPx(wx,wy), j=(y+1)*(TS+1)+(x+1); qT[j]=q; rT[j]=r; }
     const jx=(vnoise(wx,wy,5)-.5)*3+(vnoise(wx+40,wy,13)-.5)*2.5, jy=(vnoise(wx,wy+70,5)-.5)*3+(vnoise(wx,wy+20,13)-.5)*2.5;
-    const [q2,r2]=hexAt(wx+jx,wy+jy); tB[i]=terrain(q2,r2); }
-  const T=(x,y)=>tB[(y+PAD)*EW+(x+PAD)];
-  const rock=(x,y)=>{ if(x<-PAD||x>=W+PAD||y<-PAD||y>=H+PAD+E) return false; const t=T(x,y); return t===1||t===3; };
+    const [q2,r2]=hexAtPx(wx+jx,wy+jy); tB[(y+PAD)*EWt+(x+PAD)]=terrain(q2,r2); }
+  const T=(x,y)=>tB[(y+PAD)*EWt+(x+PAD)];
+  const rock=(x,y)=>{ if(x<-PAD||x>=TS+PAD||y<-PAD||y>=TS+PAD+E) return false; const t=T(x,y); return t===1||t===3; };
   // a mesa's top sits exactly on its hex; its cliff face drops onto the hex below it
   const top=(x,y)=>rock(x,y);
   const cliffK=(x,y)=>{ if(rock(x,y)) return 0; for(let k=1;k<=E;k++) if(rock(x,y-k)) return k; return 0; };
   const cliff=(x,y)=>cliffK(x,y)>0;
-  for(let y=0;y<H;y++){ const wy=Math.floor(y+oy);
-    for(let x=0;x<W;x++){
-      const i=y*W+x, q=qBuf[i], r=rBuf[i], wx=Math.floor(x+ox), t=T(x,y);
+  const c0=document.createElement("canvas"); c0.width=c0.height=TS; const g=c0.getContext("2d"), im=g.createImageData(TS,TS), d=im.data;
+  for(let y=0;y<TS;y++){ const wy=y+oy;
+    for(let x=0;x<TS;x++){
+      const j=(y+1)*(TS+1)+(x+1), q=qT[j], r=rT[j], wx=x+ox, t=T(x,y);
       const b=BAYER[(wy&3)*4+(wx&3)], n=hash2(wx,wy), nb=vnoise(wx,wy,26), nm=vnoise(wx+91,wy+37,7);
       let c;
       if(top(x,y)){                                                  // the top of a mesa, seen from above
@@ -1679,18 +1674,65 @@ function drawTerrain(cs){
           if(!gone&&dd<2.5&&n>0.9) c=[255,170,80]; }                 // a glint: salvage
       }
       let R0=c[0],G0=c[1],B0=c[2];
-      const h=hl.get(q*10007+r);
-      if(h){ const a=h.a*0.75; R0=R0*(1-a)+h.c[0]*a; G0=G0*(1-a)+h.c[1]*a; B0=B0*(1-a)+h.c[2]*a; }
-      if(hv!==null&&q*10007+r===hv){ R0+=20; G0+=16; B0+=8; }
-      const edge=(x>0&&(qBuf[i-1]!==q||rBuf[i-1]!==r))||(y>0&&(qBuf[i-W]!==q||rBuf[i-W]!==r));
-      if(edge){ if(h&&h.sel){R0=40;G0=24;B0=12;} else if(!top(x,y)&&((wx+wy)&1)===0){ R0*=.9;G0*=.88;B0*=.86; } }
-      const dist=hexDist(q-ar,r-arr), e=winE(x,y);
-      const fv=dist>5?Math.min(1,(dist-5)/4.5):0, fe=Math.max(0,Math.min(1,(e-0.38)/0.5)), f=Math.max(fv*0.85,fe);
-      if(f>0){ const bb=BAYER[((y>>1)&3)*4+((x>>1)&3)], lv=Math.min(1,Math.floor(f*5+bb)/5);
-        R0=R0*(1-lv)+22*lv; G0=G0*(1-lv)+15*lv; B0=B0*(1-lv)+8*lv; }
-      const o=i*4; d[o]=R0; d[o+1]=G0; d[o+2]=B0; d[o+3]=255;
+      if((qT[j-1]!==q||rT[j-1]!==r||qT[j-TS-1]!==q||rT[j-TS-1]!==r)&&!top(x,y)&&((wx+wy)&1)===0){ R0*=.9;G0*=.88;B0*=.86; }   // the hex grid, faint
+      const o=(y*TS+x)*4; d[o]=R0; d[o+1]=G0; d[o+2]=B0; d[o+3]=255;
     } }
-  ctx.putImageData(img,0,0); glowTiles();
+  g.putImageData(im,0,0); return c0;
+}
+// paint the tiles just outside the view while the browser is idle, so a moving camera rarely meets an unpainted one
+let warming=false;
+function prewarm(ox,oy,looted){
+  if(warming||typeof requestIdleCallback!=="function") return;
+  const tx0=Math.floor(ox/TS)-1, ty0=Math.floor(oy/TS)-1, tx1=Math.floor((ox+W)/TS)+1, ty1=Math.floor((oy+H)/TS)+1;
+  for(let ty=ty0;ty<=ty1;ty++) for(let tx=tx0;tx<=tx1;tx++){ const k=tx+","+ty; if(tiles.has(k)) continue;
+    warming=true; const key=tilesKey;
+    requestIdleCallback(()=>{ warming=false; if(key===tilesKey&&!tiles.has(k)) tiles.set(k,paintTile(tx,ty,looted)); },{timeout:1000});
+    return; }
+}
+// fog: the sight fog by distance and the window's rim fog, the stronger of the two, dithered in five steps.
+// Both are drawn as grey levels into a small canvas ("lighten" keeps the larger), then turned into a dithered overlay.
+let fogG=null, fogOut=null, fogImg=null, rimMask=null;
+function makeRimMask(){ const c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d"), im=g.createImageData(W,H);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const v=Math.round(Math.max(0,Math.min(1,(winE(x,y)-0.38)/0.5))*255), o=(y*W+x)*4;
+    im.data[o]=im.data[o+1]=im.data[o+2]=v; im.data[o+3]=255; }
+  g.putImageData(im,0,0); return c; }
+function fogBegin(){
+  if(!fogG){ const c=document.createElement("canvas"); c.width=W; c.height=H; fogG=c.getContext("2d",{willReadFrequently:true});
+    fogOut=document.createElement("canvas"); fogOut.width=W; fogOut.height=H; fogImg=fogOut.getContext("2d").createImageData(W,H); rimMask=makeRimMask(); }
+  fogG.globalCompositeOperation="source-over"; fogG.drawImage(rimMask,0,0); fogG.globalCompositeOperation="lighten"; return fogG; }
+function fogEnd(){
+  const src=fogG.getImageData(0,0,W,H).data, d=fogImg.data;
+  for(let y=0;y<H;y++){ const by=((y>>1)&3)*4; for(let x=0;x<W;x++){ const o=(y*W+x)*4, f=src[o]/255;
+    if(f<=0){ d[o+3]=0; continue; }
+    const lv=Math.min(1,Math.floor(f*5+BAYER[by+((x>>1)&3)])/5); d[o]=22; d[o+1]=15; d[o+2]=8; d[o+3]=lv*255; } }
+  fogOut.getContext("2d").putImageData(fogImg,0,0); ctx.drawImage(fogOut,0,0); }
+function drawTerrain(cs){
+  setTerrain(G.seed,G.cfg?G.cfg.map:"WASTE");
+  sideColors();
+  const tk=[G.seed,G.cfg&&G.cfg.map,G.looted.join(";")].join("|");
+  if(tk!==tilesKey||tiles.size>400){ tiles.clear(); tilesKey=tk; }
+  const looted=new Set(G.looted), ox=Math.floor(cam.x-W/2), oy=Math.floor(cam.y-H/2);
+  ctx.fillStyle="#16100a"; ctx.fillRect(0,0,W,H);
+  for(let ty=Math.floor(oy/TS);ty*TS<oy+H;ty++) for(let tx=Math.floor(ox/TS);tx*TS<ox+W;tx++){
+    const k=tx+","+ty; let t=tiles.get(k); if(!t){ t=paintTile(tx,ty,looted); tiles.set(k,t); }
+    ctx.drawImage(t,tx*TS-ox,ty*TS-oy); }
+  prewarm(ox,oy,looted);
+  // the hexes in view: highlights, hover, sight fog
+  const hl=highlights(), hv=hover&&showHints()?hover[0]*10007+hover[1]:null, ar=Math.round(cs.q), arr=Math.round(cs.r);
+  const fg=fogBegin();
+  const q0=Math.floor((ox-HS)/(HS*1.5))-1, q1=Math.ceil((ox+W+HS)/(HS*1.5))+1;
+  for(let q=q0;q<=q1;q++){
+    const r0=Math.floor((oy-HS*2)/(HS*SQ3)-q/2)-1, r1=Math.ceil((oy+H+HS*2)/(HS*SQ3)-q/2)+1;
+    for(let r=r0;r<=r1;r++){
+      const [x,y]=toScreen(q,r), h=hl.get(q*10007+r), dist=hexDist(q-ar,r-arr);
+      if(h){ ctx.globalAlpha=h.a*0.75; ctx.fillStyle=`rgb(${h.c[0]},${h.c[1]},${h.c[2]})`; hexPath(x,y,HS); ctx.fill(); ctx.globalAlpha=1;
+        if(h.sel){ ctx.strokeStyle="#281808"; ctx.lineWidth=1; hexOutline(x,y,HS-0.5); } }
+      if(hv!==null&&q*10007+r===hv){ ctx.fillStyle="rgba(255,226,170,.12)"; hexPath(x,y,HS); ctx.fill(); }
+      if(dist>5){ const v=Math.round(Math.min(1,(dist-5)/4.5)*0.85*255); fg.fillStyle=`rgb(${v},${v},${v})`; fg.beginPath();
+        for(let i=0;i<6;i++){ const a=Math.PI/3*i; fg.lineTo(x+(HS+0.5)*Math.cos(a),y+(HS+0.5)*Math.sin(a)); } fg.fill(); }
+    } }
+  fogEnd();
+  glowTiles();
 }
 // Side views for the ship choice (bow to the right).
 const SHIP_SIDE={"SKIFF": ["............oSro....................", "............oSro....................", "............oSSo....................", "............oSSo....................", "............oSSro...................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "...............oSSro................", "...............oSSro................", "............ooooSSro................", "...........oAcccSSrAo...............", "......ooooooAAAASSrAoooooooo........", ".ooo.ommmmmmmmmmmmmmmmmmmmmmo.......", "oAAAoooooooooooooooooooooooooooo....", ".oAAAAAAFFFAFFFAFFFAFFFAFAAExEAAoo..", "..osssssFssFFssFFssFFssFFssssssssso.", "...omoooooooooooooooooooomoooooooo..", "..ommmmo..............ooomooo.......", "...oooo..............ommmmmmmo......", "y.y.y.y...............ooooooo.......", "....................................", "...................................."], "HAULER": ["........................o.............", ".......................odoooooo.......", ".......................odrrrrrro......", ".......................odSSSSSo....o..", ".......................odrrrrrro..omo.", "....................oooodSSSSSSo.odmo.", "................oooommxodrrrrro.odomo.", ".........ooooooommmmoooodSSSSSSodoomo.", "........ommmmmmmoooo...odoooooodo.omo.", "........ommmmmmo.......odo...odo..oxo.", "........ommmmmmo..o....odo..odo....o..", ".........oooooooooAooooodooodo........", "........oomAAAAAAAmAAdAAAAmoo.........", "......ooAAmAAAAAAAmAAmAAAAmAAoo.......", ".....oAAAAmAAAAAAAmAAdAAAAmAExEo......", "....oAAAAAmAAAAAAAmAAmAAAAmAAAAAo.....", "....oAAAAAmAAAAAAAmAAdAAAAmAAAAAo.....", "...oAAAAFFFAFFFAFFFAFFFAFFFAFAAAAo....", "....oAAAFAmFFAAFFAmFFdAFFAmFFAAAo.....", "....osssssmsssssssmssmssssmssssso.....", ".....ossssmsssssssmssdssssmsssso......", "......oossmsssssssmssmssssmssoo.......", "........oomsssssssmssdssssmoo.........", ".......omooooooooosooooooooomo........", "......KKKKKKKKKKKKKKKKKKKKKKKKK.......", "......................................", "......................................", "......................................"], "DREAD": ["......................................", "..............oo......................", ".............oSro.....................", ".............oSro.....................", ".............oSSo....oo...............", ".............oSSro..oSro..............", ".............oSSro..oSro..............", "..............oSSro.oSSo..............", "..............oSSro.oSSro.............", "..............oSSro..oSSro............", "..............oSSrmoooSSro............", "..............oSSrmmmoSSro..oooooo....", "..............ommmmmmmoooooommmmmxo...", "............oooommmmmooommmmoooooo....", "...........owFFFwFFFwFFFwwoo..........", "...........owFwwFFwwFFwwwwooo.........", "...........owwwwwwwwwwExEwgggoo.......", ".........oooAAAAAAAAAAAAAAgggggo......", "........oAAAooooooooooooooAAAoo.......", ".....oooAooo..............oooAooo.....", "....oAAAo....................oAAAo....", "..ooAooo......................oooAoo..", ".oAAo............................oAAo.", ".KKKKKKKK.....................KKKKKKKK", "......................................", "......................................"], "RELIC": ["......oooooo..........", "....ooAAAAAAoo........", "..ooAAAGGGAAAAoo....oo", ".oAAAsAGFGAAsAAAoooAAo", "oAAAAssAGAAssAAAAAAAAo", ".ooAAAAAAAAAAAAAAAoo.o", "...oooAAAAAAAAAooo....", "o.....ooooooooo.......", ".oGo......m...........", "..oGGo..KKKKKK.K......", "..........g...........", "......kkkkkkkkkk......", "..y........y.......y.."]};
