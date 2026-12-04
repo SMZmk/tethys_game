@@ -1,37 +1,12 @@
-// MOCK: "the bridge of a desert U-boat". Loaded after ui.js; overrides the map and ship look and adds the room.
-// Map = the desert seen through an oval porthole, the edges lost in pixel fog. Ships in the players' colours, ink outlines.
+// The bridge of a desert U-boat: the screen layer over ui.js. Loaded after it (and after hud.js, map.js);
+// lays the game out on the user's HUD drawings and adds the live readouts, the camera feed and the alarm lamp.
 (function(){
-const RAMP=[[20,13,8],[46,32,21],[74,52,33],[106,76,46],[142,102,60],[181,135,80],[214,176,118],[236,214,172],[246,236,214]];
-const rp=i=>RAMP[Math.max(0,Math.min(8,i))];
-// the window: round or hexagonal (flat top, like the hexes); e = squared distance from the centre, 1 at the rim
-const WIN="round"; window.ROUND_WINDOW=true;
-function winE(x,y){ const dx=Math.abs(x+.5-W/2), dy=Math.abs(y+.5-H/2), h=H/2;
-  const m=WIN==="hex"?Math.max(dy/h,(dx*SQ3/2+dy/2)/h):Math.hypot(dx,dy)/h; return m*m; }
+window.ROUND_WINDOW=true;                         // the map is seen through a round porthole
+function winE(x,y){ const dx=x+.5-W/2, dy=y+.5-H/2, h=H/2; return (dx*dx+dy*dy)/(h*h); }   // 1 at the rim of the glass
 
-// ---- the room: hanging cables and parts from the ceiling, a hatch with light, voice pipes, pipes on the walls
-function px(x,c,X,Y,w=1,h=1){ x.fillStyle=c; x.fillRect(X,Y,w,h); }
-function drawCeiling(cv){
-  const S=3, w=Math.ceil(window.innerWidth/S), h=34; cv.width=w; cv.height=h; const x=cv.getContext("2d");
-  x.clearRect(0,0,w,h);
-  for(let i=0;i<w;i++){ px(x,"#1a1208",i,0,1,5); px(x,i%40===0?"#0c0804":"#4a3820",i,5); px(x,"#0c0804",i,6); if(i%20===10) px(x,"#a07a40",i,2); }
-  // hatch grate (right), where the light comes in
-  const hx=Math.floor(w*0.86); px(x,"#0c0804",hx-14,0,30,7); for(let k=0;k<6;k++) px(x,"#ffe6a0",hx-12+k*5,1,3,4);
-  // cables: sagging curves
-  const cab=[[0.08,0.42,15,"#0c0804"],[0.18,0.6,20,"#5a2a1a"],[0.3,0.52,12,"#1f3a2a"],[0.47,0.74,22,"#0c0804"],[0.62,0.95,17,"#5a4428"],[0.7,0.83,10,"#5a2a1a"]];
-  for(const [a,bb,sag,c] of cab){ const x0=a*w,x1=bb*w; for(let X=Math.floor(x0);X<=x1;X++){ const t=(X-x0)/(x1-x0); const Y=6+Math.round(4*sag*t*(1-t)); px(x,c,X,Y,1,2); } }
-  // a circuit board on two wires
-  let bx=Math.floor(w*0.38); px(x,"#0c0804",bx,7,1,12); px(x,"#0c0804",bx+14,7,1,10);
-  px(x,"#123a22",bx-2,17,19,10); px(x,"#0c0804",bx-2,27,19,1); for(let k=0;k<4;k++) px(x,"#c8a040",bx+k*4,19+(k%2)*3,3,1); px(x,"#5a4428",bx+3,22,5,3); px(x,"#3dff7a",bx+12,19,1,1);
-  // a caged lamp, glowing warm
-  bx=Math.floor(w*0.56); px(x,"#0c0804",bx,7,1,14); px(x,"#5a4428",bx-3,21,7,2); px(x,"#ffd890",bx-2,23,5,4); px(x,"#5a4428",bx-3,23,1,5); px(x,"#5a4428",bx+3,23,1,5); px(x,"#5a4428",bx-3,27,7,1);
-  // a valve wheel and a spare gear on a hook
-  bx=Math.floor(w*0.72); px(x,"#0c0804",bx,7,1,8); for(let a=0;a<16;a++){ const X=bx+Math.round(Math.cos(a/16*6.283)*4), Y=19+Math.round(Math.sin(a/16*6.283)*4); px(x,"#8a3a22",X,Y); } px(x,"#8a3a22",bx-4,19,9,1); px(x,"#8a3a22",bx,15,1,9);
-  bx=Math.floor(w*0.24); px(x,"#0c0804",bx,7,1,6); px(x,"#8a6a3a",bx-1,13,3,1);
-  for(let a=0;a<12;a++){ const X=bx+Math.round(Math.cos(a/12*6.283)*3), Y=18+Math.round(Math.sin(a/12*6.283)*3); px(x,"#b5813f",X,Y,a%2?1:2,a%2?1:2); } px(x,"#1a1208",bx,18);
-}
+// ---- dust motes in a shaft of desert light
 function setupRoom(){
-  if(document.getElementById("ceiling")) return;
-  const c=document.createElement("canvas"); c.id="ceiling";
+  if(document.getElementById("lightshaft")) return;
   const l=document.createElement("div"); l.id="lightshaft"; l.setAttribute("aria-hidden","true");
   for(let i=0;i<22;i++){ const m=document.createElement("i"); m.style.left=(Math.random()*100)+"%"; m.style.top=(Math.random()*100)+"%"; m.style.animationDelay=(-Math.random()*14)+"s"; m.style.animationDuration=(10+Math.random()*10)+"s"; l.appendChild(m); }
   document.body.appendChild(l);

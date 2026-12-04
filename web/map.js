@@ -1,4 +1,4 @@
-// MOCK: the map behind the porthole as a painted desert, and top-down hulls after the drawings.
+// The map behind the porthole as a painted desert, and top-down hulls after the drawings. Loaded after ui.js.
 // Sun from the upper left: mesas stand up (a lit top, a cliff face below it, a shadow cast to the lower right),
 // dunes are shaded by their slope, scree is loose pebbles, wrecks are rusted ribs. The hex grid is only a faint trace.
 (function(){
@@ -15,8 +15,8 @@ function vnoise(x,y,s){ const X=Math.floor(x/s), Y=Math.floor(y/s), fx=sm(x/s-X)
 function winE(x,y){ const dx=x+.5-W/2, dy=y+.5-H/2, h=H/2; return (dx*dx+dy*dy)/(h*h); }
 const PAD=12, EW=W+PAD*2, EH=H+PAD*2+E;
 let tB=null;
-// the sides: your ship glows green-cyan, the enemy pink-red (the same colours everywhere the players are marked)
-const OWN="#3dffb4", FOE="#ff4d7d";
+// the sides: your ship glows a soft blue, the enemy a soft orange (the same colours everywhere the players are marked)
+const OWN="#7fb6d6", FOE="#d99a62";
 function sideColors(){ const me=MODE.mode==="ai"?(1-AI_SEAT):MODE.mode==="online"?(MODE.seat||0):0;
   P_COLORS[me]=OWN; P_COLORS[1-me]=FOE; }
 sideColors();
@@ -25,9 +25,9 @@ function glowTiles(){
   const pulse=reduceMotion()?0.5:(Math.sin(performance.now()/380)+1)/2;
   for(const s of G.ships){ if(s.hp<=0) continue;
     const p=shipPos(s), [x,y]=toScreen(p.q,p.r), col=P_COLORS[s.pid-1];
-    ctx.save(); ctx.globalAlpha=0.22+pulse*0.1; ctx.fillStyle=col; hexPath(x,y,HS); ctx.fill();
-    ctx.globalAlpha=0.9; ctx.strokeStyle=col; ctx.lineWidth=1; hexOutline(x,y,HS-1);
-    ctx.globalAlpha=0.3+pulse*0.25; hexOutline(x,y,HS+1); ctx.globalAlpha=0.12+pulse*0.1; hexOutline(x,y,HS+2); ctx.restore(); }
+    ctx.save(); ctx.globalAlpha=0.16+pulse*0.06; ctx.fillStyle=col; hexPath(x,y,HS); ctx.fill();
+    ctx.globalAlpha=0.85; ctx.strokeStyle=col; ctx.lineWidth=1; hexOutline(x,y,HS-1);
+    ctx.globalAlpha=0.18+pulse*0.14; hexOutline(x,y,HS+1); ctx.restore(); }
 }
 function hexPath(x,y,s){ ctx.beginPath(); for(let i=0;i<6;i++){ const a=Math.PI/3*i, px=x+s*Math.cos(a), py=y+s*Math.sin(a); i?ctx.lineTo(px,py):ctx.moveTo(px,py);} ctx.closePath(); }
 drawTerrain=function(cs){

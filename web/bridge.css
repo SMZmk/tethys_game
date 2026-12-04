@@ -1,4 +1,4 @@
-/* MOCK: the bridge of a desert U-boat. Dusty bronze room, green phosphor screens, an oval porthole onto the desert. */
+/* The bridge of a desert U-boat: dusty bronze, green phosphor screens, a round porthole onto the desert. */
 :root{
   --wall:#1d150b; --wall2:#2a1f12; --bronze:#8a6238; --brass:#b5813f; --brass-hi:#e0b870; --bezel:#3a2a16; --bezel-hi:#5a4224;
   --phosphor:grayscale(1) sepia(1) hue-rotate(68deg) saturate(2.6) brightness(.92) contrast(1.1);
@@ -14,18 +14,12 @@ body{background-color:var(--wall);
     linear-gradient(180deg,#2a1e10,#171008 60%,#120c06);
   background-size:100% 100%,5px 5px,160px 120px,100% 120px,160px 100%,100% 100%;
   background-attachment:fixed}
-#ceiling{position:absolute;top:0;left:0;width:100%;height:102px;image-rendering:pixelated;pointer-events:none;z-index:3}
 .app{position:relative}
 #lightshaft{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden;
   background:linear-gradient(118deg,transparent 0 50%,rgba(255,206,120,.13) 58%,rgba(255,206,120,.07) 70%,transparent 80%);mix-blend-mode:screen}
 #lightshaft i{position:absolute;width:3px;height:3px;background:rgba(255,226,160,.6);animation:mote linear infinite}
 @keyframes mote{0%{transform:translate(0,0);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translate(-80px,120px);opacity:0}}
 @media (prefers-reduced-motion:reduce){#lightshaft i{animation:none;opacity:.5}}
-.wallpipe{position:fixed;top:0;bottom:0;width:18px;pointer-events:none;z-index:1;
-  background:linear-gradient(90deg,#1a1006,#6a4a24 30%,#c8a060 45%,#6a4a24 65%,#1a1006)}
-.wallpipe.l{left:4px} .wallpipe.r{right:4px}
-@media (max-width:1290px){.wallpipe{display:none}}
-@media (max-width:640px){#ceiling{height:60px}.app{padding-top:50px}}
 
 /* header: brass nameplate and LED phase track */
 .logo{background:linear-gradient(180deg,#3a2a18,#22160c);border:2px solid var(--brass);padding:8px 12px;box-shadow:inset 0 1px 0 #e0b87055,2px 3px 0 #0008}
