@@ -214,7 +214,7 @@ const CREW = [
   {key:"TECH",f:"MACHINE",name:"PANDRA",role:"Reactor Tech",st:"ENG",passive:"+1 energy cap",order:"Surge",text:"Next roll this turn +5",pal:["#d8a888","#8a5a3a","#3a2a22","#5ab8b0"]},
   {key:"QM",f:"MACHINE",name:"TERSY",role:"Scavenger",st:"ENG",passive:"+2 spare parts at the start",order:"Salvage",text:"+2 spare parts",pal:["#b88860","#6a4a30","#7a4a28","#c83c28"]},
   // Followers of the Heart — Vesti
-  {key:"CAPTAIN",capt:true,f:"HEART",name:"EKTO",role:"Captain",st:"ANY",epic:"DRIFT",passive:"+1 to all rolls",order:"Battle Stations",text:"Repeat this phase once",pal:["#e0b088","#e8d8b8","#7a4a2a","#2f8fb0"]},
+  {key:"CAPTAIN",capt:true,f:"HEART",name:"EKTO",role:"Captain",st:"ANY",epic:"DRIFT",passive:"+1 to all rolls",order:"Battle Stations",text:"Repeat this NAV or ENG phase once (not ATK)",pal:["#e0b088","#e8d8b8","#7a4a2a","#2f8fb0"]},
   {key:"ELDER",capt:true,f:"HEART",name:"KABBA",role:"Caravan Mother",st:"ANY",epic:"DRIFT",passive:"While your drift holds, your crew can't be stunned",order:"All Hands",text:"Every other crew member is ready again: their rest resets",pal:["#c89a78","#d8c8a0","#6a3a24","#e85a30"]},
   {key:"GUNNER",f:"HEART",name:"PARRI",role:"Soldier",st:"ATK",epic:"DRIFT",passive:"+1 attack rolls",order:"Double Tap",text:"Fire again this phase",pal:["#d09870","#5a3a24","#6a4024","#d8402c"]},
   {key:"BULWARK",f:"HEART",name:"NYAS",role:"Bulwark",st:"ATK",passive:"Enemy attacks on you −1",order:"Brace",text:"Damage you take −3 until your next turn",pal:["#8a5a40","#b08048","#4a3020","#e8b830"]},
@@ -600,7 +600,7 @@ function orderBlock(G,s,c){
   if(d.epic==="DRIFT"&&!s.f.drift) return "Epic: needs a stable drift this turn";
   const t=tgt(G);
   switch(c.key){
-    case "CAPTAIN": return G.repeated?"A phase was already repeated":null;
+    case "CAPTAIN": return G.phase==="ATK"?"Battle Stations repeats NAV or ENG only":G.repeated?"A phase was already repeated":null;
     case "ACE": return G.st!=="nav_pick"?"Use before the boost roll":s.autoBoost?"Already active":null;
     case "DRIFTER": return s.evasive?"Already active":null;
     case "GUNNER": return s.f.shots<maxShots(s)?"Fire first, then fire again":null;
@@ -921,8 +921,8 @@ function useOrder(G,i,arg){
 //          Style:  1–3 EASY (always take the lowest DC), 4–6 RISKY (always take the highest DC).
 //  PLAN    Engage: NAV → ATK → ENG.   Escape: ENG → NAV → ATK.
 //  ORDERS  Give a crew order as soon as it is useful (first crew first):
-//          PARRI Double Tap after the first shot. EKTO Battle Stations: engaging, repeat ATK after a shot with the
-//          enemy in arc; escaping, repeat NAV. PANDRA Surge only with a NAV or ATK phase still to come. KABBA All
+//          PARRI Double Tap after the first shot. EKTO Battle Stations: repeat NAV (close in, or run further);
+//          never ATK. PANDRA Surge only with a NAV or ATK phase still to come. KABBA All
 //          Hands only when someone is resting. THESSA Ram! only with a course onto the enemy (then takes it).
 //          IKKAR, KALI only when a course is open. MAKAO when 3+ hull is missing. NYAS Brace when the enemy is
 //          within 6 hexes. TALO forges weapons, then hull (escaping: hull first). Everything else: at once.
@@ -971,8 +971,7 @@ function aiOrder(G,s,o,P,L){
   const later=p=>G.queue.slice(G.qi+1).includes(p), rams=()=>allNavOptions(s).some(x=>x.q===o.q&&x.r===o.r);
   const ok=c=>{ switch(c.key){
     case "GUNNER": return G.st==="atk_menu"&&s.f.shots>=maxShots(s);                  // after the shot
-    case "CAPTAIN": return P.engage?G.st==="atk_menu"&&s.f.shots>=1&&!!arcInfo(s,o)      // repeat ATK: reload, shoot again
-                                   :G.phase==="NAV"&&G.st==="done";                      // repeat NAV: run further
+    case "CAPTAIN": return G.phase==="NAV"&&G.st==="done";                              // repeat NAV: close in or run further
     case "TECH": return later("NAV")||later("ATK");                                     // surge must have a roll left to boost
     case "ELDER": return s.crew.filter(x=>x!==c&&x.rest>0&&!x.stun).length>=1;   // someone resting: call them all back
     case "STORMCAPT": return rams();                                                    // only with a course onto the enemy

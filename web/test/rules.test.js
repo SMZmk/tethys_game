@@ -310,6 +310,10 @@ test("crew: Battle Stations (Vesti epic) needs a stable drift, then repeats the 
   stableDrift(G); L.apply(G, "O:1"); assert.deepStrictEqual(G.queue, ["NAV", "NAV", "ATK", "ENG"]);
   assert.strictEqual(sh(G, 0).crew[0].rest, 3); assert.ok(!L.legal(G).includes("O:1"));
 });
+test("crew: Battle Stations never repeats the ATK phase", () => {
+  const G = toAttack({ f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "TECH"] });   // drifted, now in ATK
+  assert.strictEqual(G.phase, "ATK"); assert.ok(!L.legal(G).includes("O:1"));
+});
 test("crew: Afterburn makes the next boost succeed without a roll", () => {
   const G = face(drafted({ crew1: ["ACE", "GUNNER", "TECH"] })); plan(G, "NAV", "ATK", "ENG");
   L.apply(G, "O:1"); forceVal(G, 20, 2); L.apply(G, "B:1:0");

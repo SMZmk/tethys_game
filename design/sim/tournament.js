@@ -71,9 +71,15 @@ const CFG = { turns: 28, sunkHull: 0.5, sunkLose: 2, bazaarScrap: 2, scrapHeal: 
   vestiNormal: false,  // Vesti earn a point only for drifts at normal or harder
   allDigPts: false,    // every faction earns a point for a successful dig
   hardEnd: 0,
-  smallShips: false }; // the Lembo/Toma roles: cheaper upgrades, relic odds and scouting, Toma's high ceiling, Lembo's sting        // >0: the tournament ends after this many stages (most stage wins, then hull)
+  smallShips: false,
+  ektoCost: 1, ektoCd: 3, ektoOff: false,   // EKTO's Battle Stations
+  wreckMul: 1,         // more wrecks per map
+  hulkDig: 2,          // the Hulk's digging bonus
+  tomaStack: false,    // each relic the Toma installs gives +1 more than the last
+  minStages: 0 };      // "two in a row" only ends the tournament from this stage on // the Lembo/Toma roles: cheaper upgrades, relic odds and scouting, Toma's high ceiling, Lembo's sting        // >0: the tournament ends after this many stages (most stage wins, then hull)
 // overrides from the environment, e.g.  SIM="sunkLose=1,basePts=1"
 for (const kv of (process.env.SIM || "").split(",").filter(Boolean)) { const [k, v] = kv.split("="); CFG[k] = v === "true" ? true : v === "false" ? false : +v; }
+AB.EKTO.cost = CFG.ektoCost; AB.EKTO.cd = CFG.ektoOff ? 999 : CFG.ektoCd; SHIPS.HULK.dig = CFG.hulkDig;
 
 // ---------------- a ship in the tournament ----------------
 function makeShip(cls, fac, crew) {
@@ -101,7 +107,7 @@ const senses = s => s.b.sense || small(s);
 // ---------------- a stage ----------------
 function newStage(G, mapKey, lostCargo) {
   const M = MAPS[mapKey]; G.map = mapKey; G.M = M; G.turn = 0; G.wrecks = [];
-  for (let i = 0; i < M.wrecks; i++) {
+  for (let i = 0; i < Math.round(M.wrecks * CFG.wreckMul); i++) {
     const a = rnd() * 2 * Math.PI, r = 1 + rnd() * 6, u = rnd(), depth = u < M.depth[0] ? 0 : u < M.depth[0] + M.depth[1] ? 1 : 2;
     G.wrecks.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, depth, digs: CFG.digsPerWreck, trap: null, relicHint: rnd() < LOOT[depth][0] });
   }
@@ -391,7 +397,7 @@ function take(G, s, item) {
     if (G.finale) {    // in the Great Run a relic only makes an installed piece legendary
       const k = s.installed.find(t => t !== "HULL" && t !== "ENG" && s.st[t] < ceil(s, true));
       if (!keep && k) { s.st[k] = Math.min(ceil(s, true), s.st[k] + (small(s) ? 3 : 2)); G.stats.legendary++; return; }
-    } else if (!keep || holdUsed(s) >= s.b.hold) { for (const k of s.b.prio) if (install(s, k, s.b.relicBonus || 2)) { G.stats.relicInstalled++; return; } }
+    } else if (!keep || holdUsed(s) >= s.b.hold) { for (const k of s.b.prio) if (install(s, k, (s.b.relicBonus || 2) + (CFG.tomaStack && s.cls === "TOMA" ? (s.relicsIn = (s.relicsIn || 0) + 1) - 1 : 0))) { G.stats.relicInstalled++; return; } }
     if (holdUsed(s) < s.b.hold) s.hold.push("RELIC");
     return;
   }
@@ -446,7 +452,7 @@ function tournament(specA, specB, stats) {
     if (!res.winner) { if (CFG.drawBreaksStreak) streak = { who: null, n: 0 }; map = pick(Object.keys(MAPS)); continue; }
     const wi = G.ships.indexOf(res.winner); wins[wi]++;
     streak = streak.who === wi ? { who: wi, n: streak.n + 1 } : { who: wi, n: 1 };
-    if (streak.n >= 2 && !CFG.neverEnd) return { winner: wi, stages, finales };
+    if (streak.n >= 2 && !CFG.neverEnd && k + 1 >= CFG.minStages) return { winner: wi, stages, finales };
     map = FAVORITE[G.ships[1 - wi].cls];
   }
   if (CFG.hardEnd) { const [a, b] = G.ships; return { winner: wins[0] !== wins[1] ? (wins[0] > wins[1] ? 0 : 1) : a.hull !== b.hull ? (a.hull > b.hull ? 0 : 1) : -1, stages, finales, decided: true }; }
