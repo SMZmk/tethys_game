@@ -925,7 +925,7 @@ test("tournament: every crew member is unique — P2 cannot take P1's crew", () 
   assert.ok(!L.isLegal(G, "CREW:ACE,SPOTTER,TECH"), "IKKAR is taken");
   assert.ok(L.isLegal(G, "CREW:DRIFTER,SPOTTER,TECH"));
 });
-test("tournament: dig a wreck in ENG (moved 1 hex or less); a piece installs for good, small hulls +3", () => {
+test("tournament: dig in ENG before moving; it ends the turn; a piece installs for good, small hulls +3", () => {
   const G = tour(); const w = onWreck(G, 0, true); plan(G, "ENG", "NAV", "ATK");
   assert.ok(L.legal(G).includes("DIG"), "can dig on a wreck");
   const relicP = L.TOUR.LOOT[0][0] * (w.hint ? 1.4 : 0.6) * L.TOUR.RELIC_ODDS * 1.5;   // small hull
@@ -938,12 +938,13 @@ test("tournament: dig a wreck in ENG (moved 1 hex or less); a piece installs for
   if (it === "WPN") assert.strictEqual(s.upg.wpn, before.wpn + 3);
   if (it === "HULL") assert.strictEqual(s.maxHp, before.hp + 3);
   if (it === "ENG") assert.strictEqual(s.baseEnergy, before.e);   // half a point: two pieces per energy
-  assert.strictEqual(G.st, "eng"); assert.strictEqual(L.wreckAt(G, s.q, s.r).digs, L.TOUR.DIGS - 1);
+  assert.strictEqual(L.wreckAt(G, s.q, s.r).digs, L.TOUR.DIGS - 1);
+  assert.strictEqual(G.st, "cmd"); assert.strictEqual(G.active, 1, "digging took the rest of the turn: NAV and ATK skipped");
 });
 test("tournament: no dig after a long move; big hulls +1 a piece; energy costs two pieces", () => {
   const G = tour({ c1: "HAULER", f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "MEDIC", "BULWARK"] }); onWreck(G);
-  plan(G, "ENG", "NAV", "ATK"); sh(G, 0).f.moved = 2;
-  assert.ok(!L.legal(G).includes("DIG"), "moved 2: too fast to dig");
+  plan(G, "ENG", "NAV", "ATK"); sh(G, 0).f.moved = 1;
+  assert.ok(!L.legal(G).includes("DIG"), "moved 1: too late to dig (only the Lembo digs on the move)");
   const s = sh(G, 0); L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, 1, "big hull: one level a piece");
   const e = s.baseEnergy; L.install(G, s, "ENG", 1); assert.strictEqual(s.baseEnergy, e, "energy: half a point"); L.install(G, s, "ENG", 1); assert.strictEqual(s.baseEnergy, e + 1);
 });
@@ -992,6 +993,36 @@ test("tournament: the computer plays whole tournaments to a result", () => {
     while (G.st !== "over" && n++ < 30000) L.apply(G, L.aiMove(G));
     assert.strictEqual(G.st, "over"); assert.ok(G.tour.history.length >= 2 && G.tour.history.length <= 5);
   }
+});
+
+test("tournament: faction points — +1 a turn and per faction success, bank 3, abilities cost points", () => {
+  const G = face(tour({ c1: "SKIFF", f1: "WIND", crew1: ["WINDCAPT", "ACE", "GUNNER"] }));
+  const s = sh(G, 0); assert.strictEqual(s.pts, 1, "+1 at the start of the turn");
+  plan(G, "NAV", "ATK", "ENG");
+  const i = s.crew.findIndex(c => c.key === "ACE"); L.apply(G, "O:" + (i + 1));      // Afterburn: 1 point
+  assert.strictEqual(s.pts, 0); assert.ok(s.crew[i].rest > 0, "cooldown");
+  L.apply(G, "B:1:0"); assert.strictEqual(s.pts, 1, "Yol: +1 for a successful boost");
+  assert.ok(!L.legal(G).some(m => m === "O:1"), "Song of the Wind needs 3 points");
+});
+test("tournament: crew passives and faction perks are off", () => {
+  const G = tour({ c1: "SKIFF", f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "MEDIC"] });
+  const s = sh(G, 0); s.f.drift = true;
+  assert.strictEqual(L.CLASSES.SKIFF.hull, s.maxHp, "no kindred hull");
+});
+test("tournament: Evasive stops lock-on, Hold the Line stops theft, a booby trap blows up the enemy's dig", () => {
+  const G = face(tour({ c1: "DREAD", f1: "MACHINE", crew1: ["IRONCAPT", "HARPOON", "QM"] }));
+  const t = sh(G, 1); t.evasive = true; t.hold = ["RELIC"];
+  plan(G, "NAV", "ATK", "ENG"); stableDrift(G, "N"); L.apply(G, "END"); L.apply(G, "TGT");
+  assert.ok(!L.legal(G).includes("LOCK"), "evasive: no lock-on");
+  t.evasive = false; t.holdLine = true; L.apply(G, "LOCK");
+  assert.ok(!L.legal(G).includes("AIM:STEAL"), "holding the line: no theft");
+  // the trap
+  const G2 = tour({ c1: "DREAD", f1: "MACHINE", crew1: ["IRONCAPT", "HARPOON", "QM"] }); const w = onWreck(G2, 0); onWreck(G2, 1);
+  sh(G2, 0).pts = 3; plan(G2, "ENG", "NAV", "ATK"); const q = sh(G2, 0).crew.findIndex(c => c.key === "QM"); L.apply(G2, "O:" + (q + 1));
+  assert.strictEqual(G2.traps[w.k], 1);
+  L.apply(G2, "END"); L.apply(G2, "END"); L.apply(G2, "END");                       // P1's turn ends
+  const hp = sh(G2, 1).hp; plan(G2, "ENG", "NAV", "ATK"); L.apply(G2, "DIG");
+  assert.strictEqual(sh(G2, 1).hp, hp - 3); assert.strictEqual(G2.active, 0, "the dig still took the turn");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

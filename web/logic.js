@@ -163,7 +163,7 @@ const dirOf=(dq,dr)=>{ const x=1.5*dq, y=Math.sqrt(3)/2*dq+Math.sqrt(3)*dr; retu
 const isObstacle=(q,r)=>{ const t=terrain(q,r); return t===1||t===3; };
 const isScree=(q,r)=>terrain(q,r)===2;
 const isDune=(q,r)=>terrain(q,r)===5;
-const landDmg=(s,t)=>t===2?(has(s,"ECO")?1:R.SCREE_DMG):t===5?R.DUNE_DMG:0;   // damage for ending a move here
+const landDmg=(s,t)=>t===2?(pas(s,"ECO")?1:R.SCREE_DMG):t===5?R.DUNE_DMG:0;   // damage for ending a move here
 // How sharp a course is for its length. The Toma hovers: wide turns cost nothing, and it may slide
 // sideways and slightly back (deviation up to 2).
 function angleDifficulty(dir,tq,tr,sq,sr,c){
@@ -255,7 +255,7 @@ function newGame(seed){
     draft:{order:[0,1],idx:0},
     phase:"DRAFT",queue:[],qi:0,repeated:false,st:"draft",target:null,dc:0,aim:null,
     roll:null,winner:null,looted:[],turn:0,hits:0,log:[],story:[],ev:[],
-    cfg:null,relic:null,exits:null,tour:null,wrecks:{},loot:null};
+    cfg:null,relic:null,exits:null,tour:null,wrecks:{},loot:null,traps:{}};
   tell(G,"open",{});
   return G;
 }
@@ -272,10 +272,12 @@ function ev(G,e){ G.ev.push(e); }
 const cls=s=>CLASSES[s.cls]||{bst:0,dft:0,atk:0,dmg:0,rep:0};
 const maxSpeed=s=>cls(s).speed||3;
 const crewSlots=s=>cls(s).crew||3;
-const songOfWind=s=>has(s,"WINDCAPT")&&s.hp*2<s.maxHp;
+const songOfWind=s=>pas(s,"WINDCAPT")&&s.hp*2<s.maxHp;
 const maxShots=s=>cls(s).shots||1;
 const has=(s,key)=>s.crew.some(c=>c.key===key&&!c.stun);
-function energyCap(s){ const p=s.hp/s.maxHp; if(p<R.HP_FAIL) return 0; if(p<R.HP_CRIT) return 1; return s.baseEnergy+(has(s,"TECH")?1:0)+(s.mastery&&s.mastery.ENG?1:0); }
+// crew passives and faction perks: off in the Grand Tournament (crew bring one ability each, paid with faction points)
+const pas=(s,key)=>!s.tour&&has(s,key);
+function energyCap(s){ const p=s.hp/s.maxHp; if(p<R.HP_FAIL) return 0; if(p<R.HP_CRIT) return 1; return s.baseEnergy+(pas(s,"TECH")?1:0)+(s.mastery&&s.mastery.ENG?1:0); }
 const energyUsed=s=>Math.max(0,s.sys.eng)+s.sys.bst+s.sys.dft+s.sys.wpn;
 const shutDown=s=>s.sys.eng<0;   // engine at −1: every system off; glide moves only, no attacks, no orders
 const hullPen=s=>(s.hp/s.maxHp<R.HP_FAIL?-1:0);
@@ -294,25 +296,29 @@ function integrity(G,s){
 }
 function crewMods(s,kind,target,consume){
   const m=[];
-  if(has(s,"CAPTAIN")) m.push([1,"EKTO"]);
-  if(kind==="ATK"&&has(s,"IRONCAPT")) m.push([1,"AYAS"]);
-  if((kind==="BOOST"||kind==="DRIFT")&&s.fac==="WIND") m.push([1,"Yol"]);
-  if(s.fac==="HEART"&&s.f&&s.f.drift) m.push([1,"Vesti"]);
-  if(kind==="ATK"&&s.jamW) m.push([-2,"jammed"]);
-  if(s.storm) m.push([-2,"sandstorm"]);
-  if(kind==="BOOST"&&has(s,"ACE")) m.push([2,"IKKAR"]);
+  if(pas(s,"CAPTAIN")) m.push([1,"EKTO"]);
+  if(kind==="ATK"&&pas(s,"IRONCAPT")) m.push([1,"AYAS"]);
+  if((kind==="BOOST"||kind==="DRIFT")&&s.fac==="WIND"&&!s.tour) m.push([1,"Yol"]);
+  if(s.fac==="HEART"&&s.f&&s.f.drift&&!s.tour) m.push([1,"Vesti"]);
+  if(kind==="ATK"&&s.jamW) m.push([s.tour?-4:-2,"jammed"]);
+  if(s.storm) m.push([s.tour?-4:-2,"sandstorm"]);
+  if(s.iron) m.push([4,"Iron Rule"]);
+  if(s.song&&(kind==="BOOST"||kind==="DRIFT")) m.push([4,"Song of the Wind"]);
+  if(kind==="DIG"&&s.forge) m.push([4,"Deep Forge"]);
+  if(target&&kind==="ATK"&&target.song) m.push([-4,"Song of the Wind"]);
+  if(kind==="BOOST"&&pas(s,"ACE")) m.push([2,"IKKAR"]);
   if(kind==="BOOST"&&songOfWind(s)) m.push([2,"Song of the Wind"]);
-  if(kind==="DRIFT"&&has(s,"DRIFTER")) m.push([2,"TIFS"]);
-  if(kind==="ATK"&&has(s,"GUNNER")) m.push([1,"PARRI"]);
-  if(kind==="ATK"&&has(s,"SPOTTER")) m.push([2,"ARGI"]);
+  if(kind==="DRIFT"&&pas(s,"DRIFTER")) m.push([2,"TIFS"]);
+  if(kind==="ATK"&&pas(s,"GUNNER")) m.push([1,"PARRI"]);
+  if(kind==="ATK"&&pas(s,"SPOTTER")) m.push([2,"ARGI"]);
   if(s.surge>0){ m.push([s.surge,"surge"]); if(consume) s.surge=0; }
   if(s.momentum>0){ m.push([s.momentum,"natural 20"]); if(consume) s.momentum=0; }
   if(s.upg){ if(kind==="BOOST"&&s.upg.bst) m.push([s.upg.bst,"forged"]); if(kind==="DRIFT"&&s.upg.dft) m.push([s.upg.dft,"forged"]);
     if((kind==="LOCK"||kind==="ATK")&&s.upg.wpn) m.push([s.upg.wpn,"forged"]); }
   if(target){
-    if(kind==="ATK"&&has(target,"JAMMER")&&hexDist(target.q-s.q,target.r-s.r)>=3) m.push([-2,"LIJA"]);
-    if(kind==="ATK"&&target.evasive) m.push([-3,"evasive"]);
-    if(kind==="ATK"&&has(target,"BULWARK")) m.push([-1,"NYAS"]);
+    if(kind==="ATK"&&pas(target,"JAMMER")&&hexDist(target.q-s.q,target.r-s.r)>=3) m.push([-2,"LIJA"]);
+    if(kind==="ATK"&&target.evasive&&!target.tour) m.push([-3,"evasive"]);
+    if(kind==="ATK"&&pas(target,"BULWARK")) m.push([-1,"NYAS"]);
     if(kind==="ATK"&&target.f&&target.f.drift) m.push([-2,"target drifting"]);   // a stable drift is defence too
   }
   return m;
@@ -323,7 +329,7 @@ function crewMods(s,kind,target,consume){
 function rollCheck(G,label,sides,mods,vs,vsLabel,pid,second){
   const s=G.ships[pid-1];
   let v=rnd(G,sides);
-  if(sides===20&&v===1&&!second&&s&&has(s,"STORMCAPT")){ log(G,"THESSA laughs off the bad luck: reroll.","crew"); v=rnd(G,sides); }
+  if(sides===20&&v===1&&!second&&s&&pas(s,"STORMCAPT")){ log(G,"THESSA laughs off the bad luck: reroll.","crew"); v=rnd(G,sides); }
   const m=mods.filter(x=>x[0]!==0), total=v+m.reduce((a,x)=>a+x[0],0);
   const nat=sides===20&&(v===1||v===20)?v:0, ok=nat===1?false:total>=vs;
   G.roll={label,sides,die:v,mods:m,total,vs:`${vsLabel} ${vs}`,ok,pid,nat};
@@ -336,7 +342,7 @@ function rollCheck(G,label,sides,mods,vs,vsLabel,pid,second){
     if(r<=2){ s.o=mod(aiDirToward(s,o.q,o.r)+3,6); log(G,`Mishap d6 ${r}: turned around! ${shipName(s)} shows its stern to the enemy.`,"bad"); tell(G,"mishap",{p:cname(s)}); }
     else if(r<=4){ s.sys.eng=Math.min(s.sys.eng,1); G.stall=true; log(G,`Mishap d6 ${r}: engine stall! Engine power drops to 1.`,"bad"); tell(G,"mishap",{p:cname(s)}); }
     else if(r===5){ log(G,`Mishap d6 ${r}: disaster on deck! 1 damage, a crew member down, a spare part lost.`,"bad"); s.parts=Math.max(0,s.parts-1);
-      const pool=s.crew.filter(c=>!c.stun); if(pool.length&&!(has(s,"ELDER")&&s.f.drift)){ const c=pool[rnd(G,pool.length)-1]; c.stun=true; log(G,`${CREW_BY[c.key].name} is down.`,"bad"); }
+      const pool=s.crew.filter(c=>!c.stun); if(pool.length&&!(pas(s,"ELDER")&&s.f.drift)){ const c=pool[rnd(G,pool.length)-1]; c.stun=true; log(G,`${CREW_BY[c.key].name} is down.`,"bad"); }
       tell(G,"mishap",{p:cname(s)}); damage(G,s,1); }
     else { log(G,`Mishap d6 ${r}: lucky second chance! Roll again.`,"ok"); tell(G,"lucky",{p:cname(s)}); return rollCheck(G,label,sides,mods,vs,vsLabel,pid,true); }
   }
@@ -496,14 +502,15 @@ function startTurn(G,idx){
   G.active=idx; const s=S(G); G.turn++;
   const w=windNow(G); s.windFrom=w; if(w!==null&&G.turn>1&&w!==G.lastWind){ log(G,`The storm turns: wind from the ${DIR_NAMES[w]}.`,"bad"); tell(G,"windTurn",{p:cname(s)},s.fac); } G.lastWind=w;
   s.f={targeted:false,reloaded:false,shots:0,drift:false,locked:false,debuff:null,glide:false,lockUsed:false,aimHit:false,moved:0,dug:false};
-  s.evasive=false; s.brace=false; s.crew.forEach(c=>{ if(c.rest>0) c.rest--; });
-  if(has(s,"MEDIC")&&s.crew.some(c=>c.stun)){ s.crew.forEach(c=>c.stun=false); log(G,`MAKAO tends the wounded: ${shipName(s)} crew back on their feet.`,"ok"); }
+  s.evasive=false; s.brace=false; s.song=false; s.holdLine=false; s.crew.forEach(c=>{ if(c.rest>0&&c.rest<50) c.rest--; });
+  if(pas(s,"MEDIC")&&s.crew.some(c=>c.stun)){ s.crew.forEach(c=>c.stun=false); log(G,`MAKAO tends the wounded: ${shipName(s)} crew back on their feet.`,"ok"); }
   G.repeated=false; G.phase="CMD"; G.queue=[]; G.qi=0; G.st="cmd"; G.target=null; G.roll=null; G.aim=null;
   log(G,`— Turn ${isTour(G)?G.turn-G.stageStart:G.turn}: Player ${s.pid} —`,"p"+s.pid);
   if(s.lostPhase) log(G,`Fire in the engines! ${shipName(s)} cannot use ${s.lostPhase} this turn.`,"bad");
   if(s.jamW) log(G,`${shipName(s)} weapons jammed: −2 to lock and attack this turn.`,"bad");
   if(s.storm) log(G,`${shipName(s)} is caught in a sandstorm: −2 to all rolls this turn.`,"bad");
   if(s.slowed) log(G,`${shipName(s)} is stung and slowed: 1 hex at most this turn.`,"bad");
+  gainPts(G,s,1,"");
   integrity(G,s);
   const o=other(G,s);
   const near=hexDist(o.q-s.q,o.r-s.r)<=4;
@@ -513,7 +520,7 @@ function startTurn(G,idx){
 function endTurn(G){
   const s=S(G);
   s.jamW=false; s.lostPhase=null; s.surge=0; s.autoBoost=false; s.tailwind=false; s.storm=false; s.crew.forEach(c=>c.stun=false);
-  s.momentum=0; s.allHands=false; s.ram=false; s.jury=false; s.slowed=false;
+  s.momentum=0; s.allHands=false; s.ram=false; s.jury=false; s.slowed=false; s.iron=false; s.forge=false;
   if(isTour(G)&&G.turn-G.stageStart>=TOUR.STAGE_TURNS){ log(G,"The stage clock runs out.","bad"); stageEnd(G,0,"draw"); return; }
   startTurn(G,G.ships.indexOf(other(G,s)));
 }
@@ -586,7 +593,7 @@ function checkWin(G){
   return false;
 }
 function stunCrew(G,t,by){
-  if(has(t,"ELDER")&&t.f.drift){ log(G,`KABBA holds ${shipName(t)}'s crew together: nobody goes down.`,"ok"); return; }
+  if(pas(t,"ELDER")&&t.f.drift){ log(G,`KABBA holds ${shipName(t)}'s crew together: nobody goes down.`,"ok"); return; }
   const pool=t.crew.filter(c=>!c.stun);
   if(!pool.length){ log(G,"No crew left to stun."); return; }
   const c=pool[rnd(G,pool.length)-1]; c.stun=true;
@@ -599,12 +606,26 @@ function orderBlock(G,s,c){
   if(G.st==="over"||s!==S(G)||G.st==="draft") return "Not your turn";
   if(c.stun) return "Stunned";
   if(shutDown(s)) return "Systems shut down";
-  if(c.rest>0) return c.used===G.turn?"Order given this turn":`Resting: ready in ${c.rest} turn${c.rest>1?"s":""}`;
+  if(c.rest>0) return c.used===G.turn?"Used this turn":c.rest>50?"Once per stage: used":`${s.tour?"Cooldown":"Resting"}: ready in ${c.rest} turn${c.rest>1?"s":""}`;
   if(G.phase==="CMD") return "Plan your phases first";
   if(d.st!=="ANY"&&d.st!==G.phase) return `Usable in the ${d.st} phase`;
-  if(d.epic==="HIT"&&!s.f.hit) return "Epic: hit the enemy first this turn";
-  if(d.epic==="DRIFT"&&!s.f.drift) return "Epic: needs a stable drift this turn";
+  if(s.tour&&(s.pts||0)<TAB[c.key].cost) return `Needs ${TAB[c.key].cost} faction point${TAB[c.key].cost>1?"s":""} (you have ${s.pts||0})`;
+  if(!s.tour&&d.epic==="HIT"&&!s.f.hit) return "Epic: hit the enemy first this turn";
+  if(!s.tour&&d.epic==="DRIFT"&&!s.f.drift) return "Epic: needs a stable drift this turn";
   const t=tgt(G);
+  if(s.tour) switch(c.key){
+    case "IRONCAPT": return s.iron?"Already active":null;
+    case "FORGE": return s.forge?"Already active":!canDig(G,s)?"Stand on a wreck you can dig":null;
+    case "HARPOON": return !s.f.hit?"Hit the enemy first this turn":other(G,s).slowed?"Already slowed":null;
+    case "TECH": return s.surge?"Already active":null;
+    case "QM": { const w=wreckAt(G,s.q,s.r); return !w||w.digs<=0?"Stand on a wreck with digs left":G.traps[w.k]?"Already trapped":null; }
+    case "ELDER": return s.holdLine?"Already active":null;
+    case "WINDCAPT": return s.song?"Already active":null;
+    case "DRIFTER": return s.evasive?"Already active":null;
+    case "SPOTTER": return G.st!=="atk_menu"?"Target an enemy first":s.f.lockUsed?"Lock already used this turn":tgt(G).evasive?"The enemy flies evasive":null;
+    case "JAMMER": { const o=other(G,s); return o.jamW?"Enemy already jammed":null; }
+    case "ECO": { const o=other(G,s); return o.storm?"Already in a storm":null; }
+  }
   switch(c.key){
     case "CAPTAIN": return G.phase==="ATK"?"Battle Stations repeats NAV or ENG only":G.repeated?"A phase was already repeated":null;
     case "ACE": return G.st!=="nav_pick"?"Use before the boost roll":s.autoBoost?"Already active":null;
@@ -662,10 +683,10 @@ function legal(G){
     case "atk_acquire": if(!shutDown(s)&&arcInfo(s,other(G,s))) L.push("TGT"); L.push("END"); break;
     case "atk_menu": {
       const t=tgt(G);
-      if(!s.f.targeted&&!s.f.locked&&!s.f.lockUsed&&s.f.drift) L.push("LOCK");   // one lock per turn; one shot per ATK phase, no ammo
+      if(!s.f.targeted&&!s.f.locked&&!s.f.lockUsed&&s.f.drift&&!(t.tour&&t.evasive)) L.push("LOCK");   // one lock per turn; one shot per ATK phase, no ammo
       if(s.f.shots<maxShots(s)&&arcInfo(s,t)) L.push("FIRE");
       L.push("END"); break; }
-    case "atk_debuff": for(const [k] of DEBUFFS) L.push("AIM:"+k); if(isTour(G)&&relicsHeld(tgt(G))) L.push("AIM:STEAL"); break;
+    case "atk_debuff": for(const [k] of DEBUFFS) L.push("AIM:"+k); if(isTour(G)&&relicsHeld(tgt(G))&&!tgt(G).holdLine) L.push("AIM:STEAL"); break;
     case "atk_dmg": L.push("DMG"); break;
     case "eng": {
       const cap=energyCap(s), used=energyUsed(s);
@@ -762,11 +783,11 @@ function draftMove(G,head,key,fac){
     const c=CLASSES[key]; s.cls=key; s.fac=fac; s.maxHp=s.hp=c.hull; s.baseEnergy=c.energy; s.parts=Math.min(R.MAX_PARTS,c.parts); s.ammo=c.ammo||R.START_AMMO;
     log(G,`P${s.pid} takes a ${c.name} under the ${FACTIONS[fac].name}.`,"p"+s.pid); return;
   }
-  for(const k of key.split(",")){ s.crew.push({key:k,rest:0,stun:false}); if(k==="QM") addParts(s,2); if(k==="FORGE") addParts(s,1); }
+  for(const k of key.split(",")){ s.crew.push({key:k,rest:0,stun:false}); if(!s.tour&&k==="QM") addParts(s,2); if(!s.tour&&k==="FORGE") addParts(s,1); }
   log(G,`P${s.pid} crew: ${s.crew.map(c=>CREW_BY[c.key].name).join(", ")}.`,"p"+s.pid);
   G.draft.idx++;
   if(G.draft.idx>=G.draft.order.length){
-    for(const sh of G.ships){ const k=kindred(sh); if(k){ sh.maxHp+=k*KINDRED_HULL; sh.hp=sh.maxHp; log(G,`P${sh.pid} kindred crew: ${k} × +${KINDRED_HULL} hull.`,"p"+sh.pid); } }
+    for(const sh of G.ships){ const k=sh.tour?0:kindred(sh); if(k){ sh.maxHp+=k*KINDRED_HULL; sh.hp=sh.maxHp; log(G,`P${sh.pid} kindred crew: ${k} × +${KINDRED_HULL} hull.`,"p"+sh.pid); } }
     startTurn(G,0);
   }
 }
@@ -779,7 +800,7 @@ function doBoost(G,speed,side){
   else ok=rollCheck(G,"BOOST",20,[[s.sys.bst,"BST"],[cls(s).bst,"hull class"],[hullPen(s),"hull"],[-crip(s,"BOOST"),"crippled"],...crewMods(s,"BOOST",null,true)],opt.dc,"DC",s.pid);
   if(G.st==="over"||checkWin(G)) return;
   let want;
-  if(ok){ log(G,"Boost success.","ok"); want={q:opt.q,r:opt.r}; tell(G,"boostOk",{p:cname(s)},s.fac); }
+  if(ok){ log(G,"Boost success.","ok"); want={q:opt.q,r:opt.r}; tell(G,"boostOk",{p:cname(s)},s.fac); if(s.fac==="WIND") gainPts(G,s,1,"a successful boost"); }
   else { const f=G.nat===1?2:1.5;                                        // a natural 1 overshoots 2x
     log(G,`Boost failed! Overshooting ${f===2?"2×":"+50%"}.`,"bad");
     const [q,r]=hexRound(s.q+(opt.q-s.q)*f, s.r+(opt.r-s.r)*f); want={q,r}; tell(G,"boostFail",{p:cname(s)},s.fac); }
@@ -787,7 +808,7 @@ function doBoost(G,speed,side){
   let dest={q:s.q,r:s.r}, crashed=false;
   for(const [q,r] of hexLine(s.q,s.r,want.q,want.r)){ if(isObstacle(q,r)){ crashed=terrain(q,r); break; } dest={q,r}; }
   // storm drag: moving with the wind pushes the ship one more hex downwind
-  if(!crashed&&ok&&opt.wind==="with"&&s.cls!=="HAULER"&&!has(s,"STORMCAPT")){
+  if(!crashed&&ok&&opt.wind==="with"&&s.cls!=="HAULER"&&!pas(s,"STORMCAPT")){
     const dw=mod(s.windFrom+3,6), q=dest.q+DIRS[dw][0], r=dest.r+DIRS[dw][1];
     if(isObstacle(q,r)) crashed=terrain(q,r); else { dest={q,r}; log(G,"The storm drags the ship one hex downwind.","bad"); }
   }
@@ -801,14 +822,15 @@ function landAt(G,s,dest,crashed){
   s.f.moved=(s.f.moved||0)+hexDist(dest.q-s.q,dest.r-s.r);
   s.q=dest.q; s.r=dest.r;
   const tt=terrain(s.q,s.r);
-  if(isTour(G)&&tt===4&&moved){ const w=wreckAt(G,s.q,s.r); if(w.digs>0) log(G,`${shipName(s)} is over a ${DEPTH_NAMES[w.depth]} wreck (${w.digs} digs left). Dig it in ENG: d20 vs DC ${digDC(s,w)}${s.f.moved<=digSpeed(s)?", this turn":" — next turn, with ENG planned before NAV (too fast to dig now)"}.`,"ok"); }
-  if(crashed){ log(G,`${shipName(s)} crashed into ${TERRAIN_NAMES[crashed].toLowerCase()} and bounced back!`,"bad"); tell(G,"crash",{p:cname(s)},s.fac); damage(G,s,has(s,"ECO")?1:R.CRASH_DMG); }
+  if(isTour(G)&&tt===4&&moved){ const w=wreckAt(G,s.q,s.r); if(w.digs>0) log(G,`${shipName(s)} is over a ${DEPTH_NAMES[w.depth]} wreck (${w.digs} digs left). Dig it in ENG: d20 vs DC ${digDC(s,w)}${s.f.moved<=digSpeed(s)?", this turn":" — next turn, with ENG planned first"}. Digging takes the rest of the turn.`,"ok"); }
+  if(crashed){ log(G,`${shipName(s)} crashed into ${TERRAIN_NAMES[crashed].toLowerCase()} and bounced back!`,"bad"); tell(G,"crash",{p:cname(s)},s.fac); damage(G,s,pas(s,"ECO")?1:R.CRASH_DMG); }
   if(landDmg(s,tt)&&moved&&s.hp>0){ log(G,tt===2?`${shipName(s)} grinds down on scree.`:`${shipName(s)} ploughs into a dune.`,"bad"); tell(G,tt===2?"scree":"dune",{p:cname(s)},s.fac); damage(G,s,landDmg(s,tt)); }
   const k=s.q+","+s.r;
   if(tt===4&&!G.looted.includes(k)&&!isTour(G)){ const n=addParts(s,cls(s).salvage||1); G.looted.push(k); log(G,n?`${shipName(s)} salvages a wreck: +${n} spare part${n>1?"s":""}.`:`${shipName(s)} strips a wreck, but the hold is full (${R.MAX_PARTS} parts).`,"ok"); tell(G,"wreck",{p:cname(s)},s.fac); }
   const o=other(G,s);
   if(o.hp>0&&o.q===s.q&&o.r===s.r){
-    if(s.ram){ log(G,"Ram! THESSA drives the bow straight into the enemy.","bad"); tell(G,"ramKestrel",{p:cname(s)}); damage(G,o,6); damage(G,s,1); }
+    if(s.ram){ log(G,"Ram! THESSA drives the bow straight into the enemy.","bad"); tell(G,"ramKestrel",{p:cname(s)}); damage(G,o,6); damage(G,s,1);
+      if(s.tour&&o.hp>0&&s.hp>0&&relicsHeld(o)&&!o.holdLine){ s.ram=false; if(checkWin(G)||steal(G,s,o,1)) return true; } }
     else { log(G,"Collision! Both ships rammed.","bad"); tell(G,"ram",{}); damage(G,s,R.CRASH_DMG); damage(G,o,R.CRASH_DMG); }
   }
   s.ram=false;
@@ -827,9 +849,9 @@ function doDrift(G){
   const ok=rollCheck(G,"DRIFT",20,[[s.sys.dft,"DFT"],[cls(s).dft,"hull class"],[hullPen(s),"hull"],[-crip(s,"DRIFT"),"crippled"],...crewMods(s,"DRIFT",null,true)],G.dc,"DC",s.pid);
   if(G.st==="over"||checkWin(G)) return;
   s.f.drift=ok;
-  if(ok){ log(G,"Drift stable. Set your heading.","ok"); G.st="nav_heading"; tell(G,"driftOk",{p:cname(s)},s.fac); }
+  if(ok){ log(G,"Drift stable. Set your heading.","ok"); G.st="nav_heading"; tell(G,"driftOk",{p:cname(s)},s.fac); if(s.fac==="HEART") gainPts(G,s,1,"a stable drift"); }
   else if(s.mastery&&s.mastery.DFT){ log(G,"Drift failed, but a master's hand keeps the helm. Set your heading.","bad"); G.st="nav_heading"; }
-  else if(has(s,"WINDCAPT")){ log(G,"Drift failed, but KALI keeps the helm. Set your heading (no lock-on this turn).","bad"); tell(G,"driftFail",{p:cname(s)},s.fac); G.st="nav_heading"; }
+  else if(pas(s,"WINDCAPT")){ log(G,"Drift failed, but KALI keeps the helm. Set your heading (no lock-on this turn).","bad"); tell(G,"driftFail",{p:cname(s)},s.fac); G.st="nav_heading"; }
   else { if(G.nat!==1) s.o=mod(s.o+(rnd(G,2)===1?-1:1),6); log(G,`Drift failed — spun out to ${DIR_NAMES[s.o]}.`,"bad"); tell(G,"driftFail",{p:cname(s)},s.fac); G.st="done"; }
 }
 function doLock(G){
@@ -852,6 +874,7 @@ function doFire(G){
     if(hit&&G.roll.die>=19&&s.mastery&&s.mastery.WPN) s.f.dbl=true;
   }
   G.hits=hits;
+  if(hits&&s.fac==="MACHINE") gainPts(G,s,1,"a hit");
   const ok=hits>0;
   if(ok){ log(G,hits>1?"Two hits! Roll damage.":"Hit! Roll damage.","ok"); G.st="atk_dmg"; }
   else { log(G,"Shot missed.","bad"); tell(G,"miss",{p:cname(s),t:cname(t)},s.fac); ev(G,{t:"miss",pid:t.pid}); s.f.locked=false; s.f.debuff=null; s.f.aimHit=false; G.st="atk_menu"; }
@@ -862,7 +885,7 @@ function doDamage(G){
   tell(G,"hit",{p:cname(s),t:cname(t)},s.fac);
   for(let i=0;i<hits&&t.hp>0;i++){
     const tour=isTour(G), mods=[[R.DMG_BONUS,"base"],[s.sys.wpn,"WPN"],[tour?0:s.upg.wpn,"forged"],[cls(s).dmg,"hull class"],[-crip(s,"WEAPONS"),"crippled"],
-      [has(s,"HARPOON")?1:0,"FILOK"],[s.fac==="MACHINE"?1:0,"Mirdun"],[t.brace?-3:0,"brace"],[tour&&s.cls==="SKIFF"?-2:0,"light guns"],
+      [pas(s,"HARPOON")?1:0,"FILOK"],[s.fac==="MACHINE"&&!s.tour?1:0,"Mirdun"],[t.brace?-3:0,"brace"],[tour&&s.cls==="SKIFF"?-2:0,"light guns"],
       [tour&&t.cls==="HAULER"?-TOUR.HULK_ARMOR:0,"Hulk plating"],[tour&&t.mastery.HULL&&!t.hardHit?-2:0,"mastered hull"]].filter(x=>x[0]!==0), v=rnd(G,6);
     let raw=Math.max(1,v+mods.reduce((a,x)=>a+x[0],0)); if(s.f.dbl){ raw*=2; mods.push([raw/2,"mastered weapons ×2"]); }
     if(tour&&t.mastery.HULL) t.hardHit=true;
@@ -890,7 +913,7 @@ function doDamage(G){
 }
 function doRepair(G){
   const s=S(G);
-  const v=rnd(G,4), extra=(has(s,"MECHANIC")?1:0)+(has(s,"FORGE")?1:0)+cls(s).rep, heal=Math.max(1,v+extra);
+  const v=rnd(G,4), extra=(pas(s,"MECHANIC")?1:0)+(pas(s,"FORGE")?1:0)+cls(s).rep, heal=Math.max(1,v+extra);
   s.parts--; s.hp=Math.min(s.maxHp,s.hp+heal);
   G.roll={label:"REPAIR",sides:4,die:v,mods:[[extra,"crew/class/faction"]].filter(x=>x[0]),total:heal,heal:true,pid:s.pid};
   ev(G,{t:"roll",roll:{...G.roll}});
@@ -898,6 +921,31 @@ function doRepair(G){
 }
 function useOrder(G,i,arg){
   const s=S(G), c=s.crew[i], d=CREW_BY[c.key];
+  if(s.tour){ const a=TAB[c.key]; s.pts-=a.cost; c.rest=a.cd+1; c.used=G.turn; c.n=(c.n||0)+1;
+    switch(c.key){
+      case "IRONCAPT": s.iron=true; break;
+      case "FORGE": s.forge=true; break;
+      case "HARPOON": other(G,s).slowed=true; break;
+      case "MECHANIC": s.jury=true; break;
+      case "TECH": s.surge=3; break;
+      case "QM": G.traps[wreckAt(G,s.q,s.r).k]=s.pid; break;
+      case "CAPTAIN": G.queue.splice(G.qi+1,0,G.phase); G.repeated=true; break;
+      case "ELDER": s.holdLine=true; break;
+      case "GUNNER": s.f.shots=Math.max(0,s.f.shots-1); break;
+      case "BULWARK": s.brace=true; break;
+      case "ECO": other(G,s).storm=true; break;
+      case "MEDIC": { const h=Math.min(3,s.maxHp-s.hp); s.hp+=h; integrity(G,s); break; }
+      case "WINDCAPT": s.song=true; break;
+      case "STORMCAPT": s.ram=true; break;
+      case "ACE": s.autoBoost=true; break;
+      case "DRIFTER": s.evasive=true; break;
+      case "SPOTTER": s.f.locked=true; s.f.lockUsed=true; G.st="atk_debuff"; break;
+      case "JAMMER": other(G,s).jamW=true; break;
+    }
+    log(G,`${d.name}: ${a.name}! ${a.text}. (−${a.cost} point${a.cost>1?"s":""}, ${s.pts} left)`,"crew");
+    tell(G,"order",{c:d.name,p:cname(s),o:a.name},s.fac); ev(G,{t:"order",pid:s.pid,text:a.name});
+    return;
+  }
   switch(c.key){
     case "CAPTAIN": G.queue.splice(G.qi+1,0,G.phase); G.repeated=true; log(G,`${G.phase} phase will repeat.`); break;
     case "ACE": s.autoBoost=true; break;
@@ -935,12 +983,38 @@ function useOrder(G,i,arg){
 }
 
 // ---------------- THE GRAND TOURNAMENT ----------------
+// Faction points: +1 every turn, +1 per successful dig, +1 per faction success (Mirdun a hit, Vesti a stable
+// drift, Yol a successful boost). They bank up to 3 (Great Run 5) and reset each stage. Each crew member
+// brings one ability: generalists change every roll and cost 3, specialists do one thing and cost 1-2.
+// Cooldowns count your own turns; 99 = once per stage. One step on the ladder = 4 points on the d20.
+const TAB={
+  IRONCAPT:{name:"Iron Rule",cost:3,cd:4,gen:true,text:"All your rolls +4 this turn"},
+  FORGE:   {name:"Deep Forge",cost:2,cd:3,text:"This turn: dig +4, and deep wrecks are DC 15 for you"},
+  HARPOON: {name:"Harpoon",cost:2,cd:3,text:"After a hit: the enemy flies 1 hex at most on its next turn"},
+  MECHANIC:{name:"Jury-Rig",cost:1,cd:2,text:"Your crippled systems work normally this turn"},
+  TECH:    {name:"Surge",cost:1,cd:2,text:"+3 to your next roll this turn"},
+  QM:      {name:"Booby Trap",cost:2,cd:3,text:"Trap the wreck you are on: the enemy's next dig there fails and takes 3 damage"},
+  CAPTAIN: {name:"Battle Stations",cost:1,cd:5,text:"Repeat this NAV or ENG phase once"},
+  ELDER:   {name:"Hold the Line",cost:1,cd:2,text:"No theft from your hold until your next turn"},
+  GUNNER:  {name:"Double Tap",cost:2,cd:2,text:"Fire again this phase"},
+  BULWARK: {name:"Brace",cost:2,cd:2,text:"Damage you take −3 until your next turn"},
+  ECO:     {name:"Sandstorm",cost:3,cd:99,gen:true,text:"All enemy rolls −4 on their next turn (once per stage)"},
+  MEDIC:   {name:"Patch Up",cost:1,cd:3,text:"Heal 3 hull"},
+  WINDCAPT:{name:"Song of the Wind",cost:3,cd:4,gen:true,text:"Your boost and drift +4 this turn; enemy attacks on you −4 until your next turn"},
+  STORMCAPT:{name:"Ram!",cost:2,cd:99,text:"End this move on the enemy: they take 6, you take 1, and you steal a relic (once per stage)"},
+  ACE:     {name:"Afterburn",cost:1,cd:2,text:"Your next boost succeeds"},
+  DRIFTER: {name:"Evasive",cost:1,cd:2,text:"No lock-on against you until your next turn"},
+  SPOTTER: {name:"Spotter",cost:1,cd:2,text:"Lock on without a stable drift"},
+  JAMMER:  {name:"Jam",cost:1,cd:2,text:"Enemy attacks −4 on their next turn"},
+};
+const POINT_FOR={MACHINE:"a hit",HEART:"a stable drift",WIND:"a successful boost"};
+function gainPts(G,s,n,why){ if(!s.tour||n<=0) return; const cap=G.tour&&G.tour.great?5:3, b=s.pts||0; s.pts=Math.min(cap,b+n); if(s.pts>b&&why) log(G,`${shipName(s)} +${s.pts-b} faction point${s.pts-b>1?"s":""} (${why}): ${s.pts}/${cap}.`,"crew"); }
 // A festival of the bazaars and the faction conglomerates: one ship, one crew, stage after stage.
 // A stage is won by sinking the enemy or by holding 3 relics. Two stage wins in a row win the tournament
 // (after 5 stages: the most stage wins). At match point the next stage is the Great Run.
 // Wrecks are dug in the ENG phase (d20 vs the wreck's depth): relics, pieces (permanent upgrades) or scrap.
 // Damage, parts and upgrades carry over; between stages the Bazaar buys the relics for parts.
-const TOUR={STAGE_TURNS:36,RELIC_ODDS:1.5,MAX_STAGES:5,RELICS_TO_WIN:3,DIGS:4,DIG_DC:[7,11,15],DEEP_DC:19,CEIL:9,CEIL_LEG:13,
+const TOUR={STAGE_TURNS:48,RELIC_ODDS:2,MAX_STAGES:5,RELICS_TO_WIN:3,DIGS:4,DIG_DC:[7,11,15],DEEP_DC:19,CEIL:9,CEIL_LEG:13,
   HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},DIG_BONUS:{HAULER:2},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
   LOOT:[[10,40,50],[30,50,20],[55,40,5]],                                   // relic, piece, scrap (%) by depth
   DEPTHS:{WASTE:[45,40,15],CANYON:[35,45,20],LABYRINTH:[10,35,55]},        // shallow, buried, deep (%) by map
@@ -962,17 +1036,21 @@ function wreckAt(G,q,r){
   const digs=G.wrecks&&k in G.wrecks?G.wrecks[k]:TOUR.DIGS;
   return {k,q,r,depth,hint,digs};
 }
-const digSpeed=s=>TOUR.DIG_SPEED[s.cls]||1;
+const digSpeed=s=>TOUR.DIG_SPEED[s.cls]||0;   // hexes you may fly before digging this turn (only the Lembo digs on the move)
 function canDig(G,s){
   if(!isTour(G)||shutDown(s)) return false;
   const w=wreckAt(G,s.q,s.r);
   return !!(w&&w.digs>0&&(s.f.moved||0)<=digSpeed(s));
 }
 const relicChance=(s,w)=>Math.min(100,Math.round(TOUR.LOOT[w.depth][0]*(w.hint?1.4:0.6)*TOUR.RELIC_ODDS*(smallHull(s)?1.5:1)));
-const digDC=(s,w)=>w.depth===2&&s.cls!=="HAULER"?TOUR.DEEP_DC:TOUR.DIG_DC[w.depth];
+const digDC=(s,w)=>w.depth===2&&s.cls!=="HAULER"&&!s.forge?TOUR.DEEP_DC:TOUR.DIG_DC[w.depth];
+// Digging takes the rest of your turn: every phase still planned after it (NAV and/or ATK) is skipped.
+function digDone(G){ if(G.st==="stage_over"||G.st==="over") return; const left=G.queue.slice(G.qi+1);
+  if(left.length) log(G,`The crew is busy digging: no ${left.join(" or ")} this turn.`); G.queue=G.queue.slice(0,G.qi+1); G.st="eng"; endPhase(G); }
 function doDig(G){
   const s=S(G), w=wreckAt(G,s.q,s.r), dc=digDC(s,w);
   G.wrecks[w.k]=w.digs-1; if(w.digs-1<=0&&!G.looted.includes(w.k)) G.looted.push(w.k);
+  if(G.traps[w.k]&&G.traps[w.k]!==s.pid){ delete G.traps[w.k]; log(G,"BOOBY TRAP! The wreck blows up in the diggers' faces: 3 damage, nothing found.","bad"); damage(G,s,3); if(!checkWin(G)) digDone(G); return; }
   const ok=rollCheck(G,`DIG (${DEPTH_NAMES[w.depth]})`,20,[[TOUR.DIG_BONUS[s.cls]||0,"hull class"],[hullPen(s),"hull"],...crewMods(s,"DIG",null,true)],dc,"DC",s.pid);
   if(G.st==="over"||checkWin(G)) return;
   s.f.dug=true;
@@ -980,12 +1058,13 @@ function doDig(G){
     if(G.nat===1){ log(G,"The wreck collapses on the diggers!","bad"); damage(G,s,2); if(checkWin(G)) return; }
     else if(rnd(G,2)===1&&addParts(s,1)) log(G,"Nothing worth keeping, but a spare part comes up with the sand.","ok");
     else log(G,"The dig turns up only sand.","bad");
-    return;
+    digDone(G); return;
   }
+  gainPts(G,s,1,"a successful dig");
   if(G.roll.total>=dc+5&&addParts(s,1)) log(G,"A clean dig: +1 spare part as well.","ok");
   const L=TOUR.LOOT[w.depth], relicP=L[0]*(w.hint?1.4:0.6)*TOUR.RELIC_ODDS*(smallHull(s)?1.5:1), u=rnd(G,1000)/10;
   const item=u<relicP?"RELIC":u<relicP+L[1]?PIECES[rnd(G,PIECES.length)-1]:"SCRAP";
-  if(item==="SCRAP"){ const n=addParts(s,1); log(G,n?"Scrap: +1 spare part.":"Scrap, but the hold for parts is full.","ok"); tell(G,"wreck",{p:cname(s)},s.fac); return; }
+  if(item==="SCRAP"){ const n=addParts(s,1); log(G,n?"Scrap: +1 spare part.":"Scrap, but the hold for parts is full.","ok"); tell(G,"wreck",{p:cname(s)},s.fac); digDone(G); return; }
   G.loot={item}; G.st="loot";
   log(G,item==="RELIC"?`${shipName(s)} digs up a RELIC from the old world!`:`${shipName(s)} digs up a ${PIECE_NAMES[item]} piece.`,"ok");
   tell(G,item==="RELIC"?"relic":"wreck",{p:cname(s)},s.fac);
@@ -1018,7 +1097,8 @@ function lootLegal(G){
   L.push("LOOT:SCRAP");
   return L;
 }
-function doLoot(G,arg){
+function doLoot(G,arg){ lootChoice(G,arg); digDone(G); }
+function lootChoice(G,arg){
   const s=S(G), it=G.loot.item, leg=G.tour.great; G.loot=null; G.st="eng";
   if(arg==="SCRAP"){ const n=addParts(s,2); log(G,`${it==="RELIC"?"The relic":"The piece"} is broken down: +${n} spare parts.`,"ok"); return; }
   if(arg==="KEEP"){ s.hold.push("RELIC"); log(G,`${shipName(s)} stows the relic: ${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}.`,"ok"); relicWin(G,s); return; }
@@ -1026,8 +1106,8 @@ function doLoot(G,arg){
   log(G,`${shipName(s)} installs ${it==="RELIC"?(leg?"a LEGENDARY relic":"the relic"):"the piece"} in ${PIECE_NAMES[K]}: ${n?"+"+n+(K==="HULL"?" hull":K==="ENG"?" energy":" to "+PIECE_NAMES[K]+" rolls"):"progress toward the next level"}.`,"ok");
 }
 function relicWin(G,s){ if(relicsHeld(s)>=TOUR.RELICS_TO_WIN){ log(G,`${shipName(s)} holds ${TOUR.RELICS_TO_WIN} relics!`,"ok"); stageEnd(G,s.pid,"relic"); return true; } return false; }
-function steal(G,s,t){
-  let n=TOUR.STEAL[s.cls]||1, got=0;
+function steal(G,s,t,max){
+  let n=max||TOUR.STEAL[s.cls]||1, got=0;
   while(n-->0&&t.hold.length){ const i=t.hold.indexOf("RELIC")>=0?t.hold.indexOf("RELIC"):t.hold.length-1, it=t.hold.splice(i,1)[0];
     if(s.hold.length<holdCap(s)){ s.hold.push(it); got++; } }
   log(G,got?`${shipName(s)} rips ${got} relic${got>1?"s":""} out of ${shipName(t)}'s hold!`:`${shipName(t)}'s relic is lost in the sand.`,got?"ok":"bad");
@@ -1077,9 +1157,9 @@ function betweenStages(G){
 }
 function newStage(G,map){
   const T=G.tour; T.stage++; G.cfg.map=map; G.tseed=hashStr(G.seed+":stage:"+T.stage)>>>0||1; setTerrain(G.tseed,map);
-  G.looted=[]; G.wrecks={}; G.loot=null; G.stageStart=G.turn;
+  G.looted=[]; G.wrecks={}; G.loot=null; G.traps={}; G.stageStart=G.turn;
   SPAWNS.forEach((p,i)=>{ const s=G.ships[i]; s.q=p[0]; s.r=p[1]; s.o=p[2];
-    s.sys={eng:0,bst:0,dft:0,wpn:0}; s.crew.forEach(c=>{ c.rest=0; c.stun=false; }); s.slowed=false; s.hardHit=false;
+    s.sys={eng:0,bst:0,dft:0,wpn:0}; s.crew.forEach(c=>{ c.rest=0; c.stun=false; }); s.slowed=false; s.hardHit=false; s.pts=0; s.iron=s.forge=s.song=s.holdLine=false;
     s.mastery=T.great?Object.fromEntries(PIECES.filter(K=>mastered(G,s,K)).map(K=>[K,true])):{};
     Object.assign(s,{evasive:false,surge:0,autoBoost:false,tailwind:false,storm:false,brace:false,jamW:false,lostPhase:null,momentum:0,ram:false,jury:false}); });
   log(G,`=== STAGE ${T.stage}: ${MAPS[map].name}${T.great?" — THE GREAT RUN":""} ===`,"p"+(G.active+1));
@@ -1152,7 +1232,28 @@ function aiDirToward(s,q,r){
 // When an order is worth giving (see ORDERS in the rule card). Returns the order move or undefined.
 function aiOrder(G,s,o,P,L){
   const later=p=>G.queue.slice(G.qi+1).includes(p), rams=()=>allNavOptions(s).some(x=>x.q===o.q&&x.r===o.r);
-  const ok=c=>{ switch(c.key){
+  const near=hexDist(o.q-s.q,o.r-s.r);
+  const tourOk=c=>{ switch(c.key){                                                   // tournament abilities: worth their points?
+    case "IRONCAPT": return (G.phase==="ATK"&&G.st==="atk_menu"&&near<=3)||(G.phase==="ENG"&&canDig(G,s)&&wreckAt(G,s.q,s.r).depth>=1);
+    case "FORGE": return wreckAt(G,s.q,s.r).depth>=1;
+    case "HARPOON": return true;
+    case "MECHANIC": return Object.values(s.dmg).some(v=>v>0);
+    case "TECH": return later("NAV")||later("ATK")||(G.phase==="ENG"&&canDig(G,s));
+    case "QM": return s.f.dug===false&&wreckAt(G,s.q,s.r).digs>=2&&near<=8;
+    case "CAPTAIN": return G.phase==="NAV"&&G.st==="done";
+    case "ELDER": return relicsHeld(s)>=1&&near<=5;
+    case "GUNNER": return G.st==="atk_menu"&&s.f.shots>=maxShots(s);
+    case "BULWARK": return near<=5&&s.hp<s.maxHp*0.7;
+    case "ECO": return near<=6||relicsHeld(o)>=2;
+    case "MEDIC": return s.maxHp-s.hp>=3;
+    case "WINDCAPT": return G.st==="nav_pick"&&near<=6;
+    case "STORMCAPT": return rams()&&relicsHeld(o)>0;
+    case "ACE": return allNavOptions(s).length>0&&near<=6;
+    case "DRIFTER": return near<=5&&(relicsHeld(s)>0||s.hp<s.maxHp/2);
+    case "SPOTTER": return relicsHeld(o)>0||true;
+    case "JAMMER": return near<=5;
+    default: return true; } };
+  const ok=c=>{ if(s.tour) return tourOk(c); switch(c.key){
     case "GUNNER": return G.st==="atk_menu"&&s.f.shots>=maxShots(s);                  // after the shot
     case "CAPTAIN": return G.phase==="NAV"&&G.st==="done";                              // repeat NAV: close in or run further
     case "TECH": return later("NAV")||later("ATK");                                     // surge must have a roll left to boost
@@ -1171,9 +1272,11 @@ function aiOrder(G,s,o,P,L){
 }
 // TOURNAMENT: the computer digs. It stays on a wreck while it has digs left, otherwise heads for the nearest
 // wreck that still holds something, and only turns to fight when the enemy is close (or carries relics to steal).
+// the best wreck in reach: distance plus how hard it is to dig (a DC-19 deep wreck is worth a long detour to avoid)
 function nearestWreck(G,s){
-  let best=null, bd=99;
-  for(let d=0;d<=12&&!best;d++) for(const [q,r] of (d?ring(d):[[0,0]])){ const w=wreckAt(G,s.q+q,s.r+r); if(w&&w.digs>0&&d<bd){ best=w; bd=d; } }
+  let best=null, bv=1e9;
+  for(let d=0;d<=12;d++) for(const [q,r] of (d?ring(d):[[0,0]])){ const w=wreckAt(G,s.q+q,s.r+r); if(!w||w.digs<=0) continue;
+    const v=d+(digDC(s,w)-7)/2+(G.traps[w.k]&&G.traps[w.k]!==s.pid?20:0); if(v<bv){ best=w; bv=v; } }
   return best;
 }
 function aiGoal(G,s,o,P){
@@ -1278,4 +1381,4 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={TOUR,PIECES,isTour,relicChance,wreckAt,canDig,digDC,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,digDC,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
