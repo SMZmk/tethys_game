@@ -84,7 +84,10 @@ const CFG = { turns: 28, sunkHull: 0.5, sunkLose: 2, bazaarScrap: 2, scrapHeal: 
   smallHull: 2,
   hulkSize: -2, tremHull: 16,
   roles: false,
-  hulkArmor: 0 };      // damage the Hulk's plating stops per hit (two half-hits from twin guns are each reduced)      // the computer plays the hull's role: weighs the fight, the Toma evades, the Lembo hunts / stings / races   // the Hulk's 'big target' penalty; the Trem's hull      // hull per HULL piece on a small ship        // levels per piece for the Hulk and the Trem (0.5 = two pieces per level)      // "two in a row" only ends the tournament from this stage on // the Lembo/Toma roles: cheaper upgrades, relic odds and scouting, Toma's high ceiling, Lembo's sting        // >0: the tournament ends after this many stages (most stage wins, then hull)
+  hulkArmor: 0,
+  stingSmart: false,   // the sting cripples the system that matters most against that hull, by 3
+  stingSlow: false,    // a sting holds the enemy to 1 hex next turn
+  stingCrew: false };  // a sting costs the enemy 1 faction point and delays their abilities a turn      // damage the Hulk's plating stops per hit (two half-hits from twin guns are each reduced)      // the computer plays the hull's role: weighs the fight, the Toma evades, the Lembo hunts / stings / races   // the Hulk's 'big target' penalty; the Trem's hull      // hull per HULL piece on a small ship        // levels per piece for the Hulk and the Trem (0.5 = two pieces per level)      // "two in a row" only ends the tournament from this stage on // the Lembo/Toma roles: cheaper upgrades, relic odds and scouting, Toma's high ceiling, Lembo's sting        // >0: the tournament ends after this many stages (most stage wins, then hull)
 // overrides from the environment, e.g.  SIM="sunkLose=1,basePts=1"
 for (const kv of (process.env.SIM || "").split(",").filter(Boolean)) { const [k, v] = kv.split("="); CFG[k] = v === "true" ? true : v === "false" ? false : isNaN(+v) ? v : +v; }
 for (const k of String(CFG.off || "").split("+").filter(Boolean)) AB[k].cost = 99;
@@ -101,7 +104,7 @@ function makeShip(cls, fac, crew) {
 const holdUsed = s => s.hold.length;
 const relics = s => s.hold.filter(x => x === "RELIC").length;
 const relicScore = s => CFG.relicFound ? s.found : relics(s);   // what counts toward the relic win
-const statVal = (s, k) => s.st[k] - (s.crip[k] && !s.fx.jury ? 2 : 0) - (s.broken[k] && !s.fx.jury ? 4 : 0);
+const statVal = (s, k) => s.st[k] - (s.crip[k] && !s.fx.jury ? (s.crip[k] === true ? 2 : s.crip[k]) : 0) - (s.broken[k] && !s.fx.jury ? 4 : 0);
 const small = s => CFG.smallShips && (s.cls === "LEMBO" || s.cls === "TOMA");
 const ceil = (s, legendary) => (CFG.smallShips && s.cls === "TOMA" ? 2 : 0) + (legendary ? CEIL_LEG : CEIL);
 function install(s, type, amount, legendary) {
@@ -358,7 +361,7 @@ function atk(G, s) {
       if (s.fac === "MIRDUN") gain(G, s, 1);
       if (hurt(G, o, dmg, s)) return true;
       if (lockMode === "steal") steal(G, s, o, (s.b.steal || 1) + (s.fac === "MIRDUN" ? 0 : 0));
-      if (small(s) && s.cls === "LEMBO" && lockMode !== "crit") cripple(G, o);   // the sting: every hit cripples a system
+      if (small(s) && s.cls === "LEMBO" && lockMode !== "crit") sting(G, s, o);   // the sting: every hit cripples
       if (lockMode === "crit") { const n = G.finale && mastered(s, "LOCK") ? 2 : 1; for (let c = 0; c < n; c++) cripple(G, o); }
       if (canUse(G, s, "FILOK") && o.goal && o.goal.kind !== "hunt") { use(G, s, "FILOK"); o.harpooned = true; }
       lockMode = null;
@@ -385,9 +388,17 @@ function steal(G, s, o, n) {
     if (it === "RELIC" && relicScore(s) >= CFG.relicsToWin) { G.result = { winner: s, how: "relic" }; return; }
   }
 }
-function cripple(G, t) {
-  const k = pick(["NAV", "BOS", "ATK", "LOCK"]);
-  if (t.crip[k]) { delete t.crip[k]; t.broken[k] = true; G.stats.broken++; } else t.crip[k] = true;
+function cripple(G, t, k, amount) {
+  k = k || pick(["NAV", "BOS", "ATK", "LOCK"]);
+  if (t.crip[k]) { delete t.crip[k]; t.broken[k] = true; G.stats.broken++; } else t.crip[k] = amount || true;
+}
+// the Lembo's sting: low damage, but every hit hurts what the enemy needs most
+const STING_TARGET = { TOMA: "NAV", TREM: "ATK", HULK: "ATK", LEMBO: "NAV" };
+function sting(G, s, o) {
+  G.stats.stings = (G.stats.stings || 0) + 1;
+  if (CFG.stingSmart) cripple(G, o, STING_TARGET[o.cls], 3); else cripple(G, o);
+  if (CFG.stingSlow) o.harpooned = true;                                   // next turn: at most 1 hex
+  if (CFG.stingCrew) { o.pts = Math.max(0, o.pts - 1); for (const k of o.crew) o.cd[k] = (o.cd[k] || 0) + 1; }   // crew knocked about
 }
 
 function eng(G, s, g) {
