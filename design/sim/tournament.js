@@ -97,12 +97,12 @@ function newStage(G, mapKey, lostCargo) {
   if (lostCargo && lostCargo.length) G.wrecks.push({ x: 0, y: (rnd() - 0.5) * 4, depth: 0, digs: lostCargo.length, trap: null, cargo: [...lostCargo] });
   const [a, b] = G.ships;
   a.x = -M.start / 2; a.y = 0; a.hx = 1; a.hy = 0; b.x = M.start / 2; b.y = 0; b.hx = -1; b.hy = 0;
-  for (const s of G.ships) { s.v = 1; s.pts = 0; s.cd = {}; s.fx = {}; s.used = {}; s.hold = s.hold.filter(x => x !== "RELIC"); s.cleanDrift = false; s.G = G; }
+  for (const s of G.ships) { s.moved = 1; s.pts = 0; s.cd = {}; s.fx = {}; s.used = {}; s.hold = s.hold.filter(x => x !== "RELIC"); s.cleanDrift = false; s.G = G; }
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function gain(G, s, n) { if (n > 0) s.pts = Math.min(G.finale ? 5 : 3, s.pts + n); }
 function canUse(G, s, name) { return s.crew.includes(name) && s.pts >= AB[name].cost && !(s.cd[name] > 0); }
-function use(G, s, name) { s.pts -= AB[name].cost; s.cd[name] = AB[name].cd; G.stats.ab[name] = (G.stats.ab[name] || 0) + 1; }
+function use(G, s, name) { tr(`    ** ${name}`); s.pts -= AB[name].cost; s.cd[name] = AB[name].cd; G.stats.ab[name] = (G.stats.ab[name] || 0) + 1; }
 
 // one roll on the ladder: own bonus, energy, effects of both ships
 function roll(G, s, kind, step, energyWish = 0) {
@@ -120,29 +120,43 @@ function roll(G, s, kind, step, energyWish = 0) {
   let bonus = kind === "DIG" ? s.b.dig + (s.used.digBonus || 0) : statVal(s, kind);
   const e = Math.min(energyWish, s.energy); s.energy -= e; bonus += e;
   const die = d(20), total = die + bonus;
+  tr(`    ${kind} step ${st} dc ${dcOf(st)}: d20 ${die}${bonus >= 0 ? "+" : ""}${bonus} = ${total} ${die !== 1 && total >= dcOf(st) ? "OK" : "fail"}`);
   return { ok: die !== 1 && total >= dcOf(st) + (kind === "ATK" ? 0 : 0), die, total, dc: dcOf(st) };
 }
+const TRACE = !!process.env.TRACE; const tr = (...a) => { if (TRACE) console.log(...a); };
+const tag = s => s.cls[0] + s.fac[0];
 const other = (G, s) => G.ships[0] === s ? G.ships[1] : G.ships[0];
 
 // ---------------- the computer's plan ----------------
+// Picks a goal and sticks to it until the situation really changes: a relic threat, a kill, danger,
+// or a much better wreck. Wrecks are scored by expected loot per turn of travel.
 function goal(G, s) {
-  const o = other(G, s), myR = relics(s), oR = relics(o);
-  const reach = w => w.digs > 0 && w.depth <= (s.b.depth + (s.crew.includes("TALO") ? 1 : 0));
-  const wrecks = G.wrecks.filter(reach);
-  const myDmg = s.b.twin ? 7 : 7.5, oDmg = 7.5;
-  const killable = o.hull <= myDmg * 1.5, threatened = s.hull <= oDmg * 1.2 && s.hull < o.hull;
-  if (oR >= 2 || (o.relicNext && oR >= 1)) return { kind: "hunt", t: o };                // stop the relic win
-  if (myR >= 2 && wrecks.length) return { kind: "dig", t: nearestWreck(s, wrecks) };
-  if (killable && dist(s, o) < 6) return { kind: "hunt", t: o };
-  if (threatened && s.scrap > 0) return { kind: "flee", t: o };
-  const fighter = s.cls === "TREM" || (s.cls === "HULK" && s.st.ATK >= 4) || s.fac === "MIRDUN" && s.cls !== "HULK";
-  if (wrecks.length && (!fighter || dist(s, o) > 5 || o.hull > s.hull * 1.3)) return { kind: "dig", t: nearestWreck(s, wrecks) };
-  if (wrecks.length === 0 && myR < oR) return { kind: "flee", t: o };
-  return { kind: "hunt", t: o };
+  const o = other(G, s), myR = relics(s), oR = relics(o), D = dist(s, o), prev = s.mem;
+  const reachable = w => w.digs > 0 && w.trap !== s && w.depth <= s.b.depth + (s.crew.includes("TALO") ? 1 : 0);
+  const wrecks = G.wrecks.filter(reachable);
+  const killable = o.hull <= 8 + (s.cls === "TREM" ? 2 : 0), threatened = s.hull <= 8 && s.hull < o.hull;
+  let g;
+  if (oR >= CFG.relicsToWin - 1 && oR > 0) g = { kind: "hunt", t: o, why: "stop the relic win" };
+  else if (myR >= CFG.relicsToWin - 1 && wrecks.length) g = { kind: "dig", t: bestWreck(s, wrecks, prev), why: "last relic" };
+  else if (threatened && (s.scrap > 0 || D < 4)) g = { kind: "flee", t: o, why: "low hull" };
+  else if (killable && D < 7) g = { kind: "hunt", t: o, why: "kill" };
+  else {
+    const fighter = s.cls === "TREM" || (s.st.ATK >= 4 && s.hull >= o.hull);
+    const hunting = prev && prev.kind === "hunt" && D < 7;
+    if (wrecks.length && !(fighter && (hunting || D < 5))) g = { kind: "dig", t: bestWreck(s, wrecks, prev), why: "loot" };
+    else if (!wrecks.length && myR < oR) g = { kind: "hunt", t: o, why: "take their relics" };
+    else g = { kind: "hunt", t: o, why: fighter ? "fighter" : "nothing to dig" };
+  }
+  s.mem = g; return g;
 }
-function nearestWreck(s, ws) {
-  let best = null, bv = 1e9;
-  for (const w of ws) { let v = dist(s, w) - w.depth * 1.5 - (s.b.sense && w.relicHint ? 4 : 0) + (w.trap === s ? 99 : 0); if (v < bv) { bv = v; best = w; } }
+function wreckValue(s, w) {
+  const L = LOOT[w.depth], relicP = L[0] * (s.b.sense ? (w.relicHint ? 1.4 : 0.6) : 1);
+  const p = pOk(s.b.dig + 2, w.depth > s.b.depth ? EXTREME : w.depth);
+  return p * (relicP * 4 + L[1] * 1.5 + L[2] * 0.5);
+}
+function bestWreck(s, ws, prev) {
+  let best = null, bv = -1;
+  for (const w of ws) { const turns = 1 + dist(s, w) / Math.max(1, s.b.vmax - 1), v = wreckValue(s, w) / turns * (prev && prev.t === w ? 1.5 : 1); if (v > bv) { bv = v; best = w; } }
   return best;
 }
 
@@ -151,11 +165,13 @@ function turn(G, s) {
   const o = other(G, s);
   s.fx = {}; for (const k in s.cd) if (s.cd[k] > 0) s.cd[k]--;
   if (s.harpooned) { s.vcap = 1; s.harpooned = false; } else s.vcap = null;
+  s.energy = s.eng;
   s.energy = s.eng + (G.finale && mastered(s, "ENG") ? 0 : 0); s.used = {};
   if (G.finale && mastered(s, "ENG")) gain(G, s, 1);
   gain(G, s, CFG.basePts);
   if (canUse(G, s, "PANDRA") && dist(s, o) <= 3) { use(G, s, "PANDRA"); s.energy++; }
   const g = goal(G, s); s.goal = g;
+  tr(`T${G.turn} ${tag(s)} hull ${s.hull}/${s.maxHull} moved ${s.moved} at (${s.x.toFixed(1)},${s.y.toFixed(1)}) pts ${s.pts} relics ${relics(s)} scrap ${s.scrap} | goal ${g.kind} (${g.why})${g.t.depth != null ? " wreck d" + g.t.depth + " " + dist(s, g.t).toFixed(1) + " away" : " enemy " + dist(s, o).toFixed(1) + " away"}`);
   // generalists / pre-turn abilities
   const fight = g.kind === "hunt" && dist(s, o) <= 5;
   if (canUse(G, s, "AYAS") && fight) { use(G, s, "AYAS"); s.fx.iron = true; }
@@ -177,46 +193,78 @@ function turn(G, s) {
   return false;
 }
 
+// Flying as in the game: each turn either GLIDE (1–2 hexes within two steps of the bow, no roll, the bow may
+// swing one step) or BOOST (fly 1..top speed hexes, up to two steps off the bow; a failure overshoots ×1.5),
+// then DRIFT (same difficulty): success sets the bow freely, failure spins it one step.
+// Ladder for a boost: up to 2 hexes easy, 3 normal, 4 hard, 5+ extreme; a two-step side move one step harder.
+// The planner tries every option and takes the best expected result.
+const rot = (hx, hy, k) => { const a = Math.atan2(hy, hx) + k * Math.PI / 3; return [Math.cos(a), Math.sin(a)]; };
+function moveStep(n, side) { return (n <= 2 ? EASY : n - 2) + (Math.abs(side) >= 2 ? 1 : 0); }
+function navScore(G, s, g, x, y) {
+  const t = g.t, D = Math.hypot(t.x - x, t.y - y);
+  if (g.kind === "dig") return -D + (D < 0.6 ? 3 : 0);
+  if (g.kind === "flee") return Math.hypot(other(G, s).x - x, other(G, s).y - y);
+  const want = (s.b.range || 3) >= 3 && s.cls !== "TOMA" ? 1.5 : 1.2; return -Math.abs(D - want);
+}
+function stepChance(G, s, kind, step) {
+  let st = step; if (s.fx.iron) st--; if (s.fx.song) st--; if (other(G, s).fx.sand) st++; if (G.M.navOnly) st++;
+  return pOk(statVal(s, kind) + Math.min(1, s.energy), st);
+}
 function nav(G, s, g) {
-  const tgt = g.t, dx = tgt.x - s.x, dy = tgt.y - s.y, D = Math.hypot(dx, dy);
-  let want;
-  if (g.kind === "flee") want = s.b.vmax;
-  else if (g.kind === "dig") want = Math.min(s.b.vmax, Math.max(0, Math.round(D)));
-  else want = Math.min(s.b.vmax, Math.max(1, Math.round(D - 2)));
+  const R = 9, clamp = (x, y) => { const r = Math.hypot(x, y); return r > R ? [x * R / r, y * R / r] : [x, y]; };
   let vmax = s.b.vmax + (G.finale && mastered(s, "BOS") ? 2 : 0); if (s.vcap != null) vmax = Math.min(vmax, s.vcap);
-  want = Math.min(want, vmax);
-  if (want !== s.v) {
-    const delta = Math.min(4, Math.abs(want - s.v));
-    let ok = false;
-    if (canUse(G, s, "IKKAR") && delta >= 2) { use(G, s, "IKKAR"); ok = true; }
-    else ok = roll(G, s, "BOS", delta - 1, delta >= 2 ? 1 : 0).ok;
-    if (ok) { s.v = want; if (s.fac === "YOL") gain(G, s, 1); if (G.finale && mastered(s, "BOS") && g.kind !== "dig") s.v = Math.min(vmax, s.v + 2); }
+  const opts = [{ kind: "glide", n: 0, side: 0 }];
+  for (const off of [0, 1, -1, 2, -2]) for (const n of [1, 2]) opts.push({ kind: "glide", n, side: off });
+  if (s.vcap == null || s.vcap > 0) for (let n = 1; n <= vmax; n++) for (const side of [0, 1, -1, 2, -2]) opts.push({ kind: "boost", n, side });
+  let best = null, bv = -1e9;
+  const here = navScore(G, s, g, s.x, s.y);
+  for (const o of opts) {
+    const [dx, dy] = rot(s.hx, s.hy, o.side), [x1, y1] = clamp(s.x + dx * o.n, s.y + dy * o.n);
+    let v;
+    if (o.kind === "glide") v = navScore(G, s, g, x1, y1) + 0.05;          // no roll, no risk
+    else {
+      const p = canUse(G, s, "IKKAR") && o.n >= 3 ? 1 : stepChance(G, s, "BOS", moveStep(o.n, o.side));
+      const [x2, y2] = clamp(s.x + dx * o.n * 1.5, s.y + dy * o.n * 1.5);
+      v = p * navScore(G, s, g, x1, y1) + (1 - p) * navScore(G, s, g, x2, y2);
+    }
+    if (g.kind === "dig" && s.b.digSpeed < o.n && Math.hypot(g.t.x - x1, g.t.y - y1) < 0.6) v -= 2;   // too fast to dig on arrival
+    if (v > bv) { bv = v; best = o; }
   }
-  if (s.vcap != null) s.v = Math.min(s.v, s.vcap);
-  s.cleanDrift = false;
-  if (s.v === 0) return;
-  let hx = dx / (D || 1), hy = dy / (D || 1);
-  if (g.kind === "flee") { hx = -hx; hy = -hy; }
-  const ang = Math.acos(Math.max(-1, Math.min(1, hx * s.hx + hy * s.hy))), steps = Math.min(3, Math.round(ang / (Math.PI / 3)));
-  const r = roll(G, s, "NAV", steps, steps >= 2 ? 1 : 0);
+  const o = best, [dx, dy] = rot(s.hx, s.hy, o.side);
+  let n = o.n; s.moved = n; s.cleanDrift = false;
+  if (o.kind === "boost") {
+    let ok;
+    if (canUse(G, s, "IKKAR") && n >= 3) { use(G, s, "IKKAR"); ok = true; }
+    else ok = roll(G, s, "BOS", moveStep(n, o.side), n >= 3 ? 1 : 0).ok;
+    if (ok) { if (s.fac === "YOL") gain(G, s, 1); } else { n *= 1.5; s.moved = Math.ceil(n); }
+  }
+  // snap onto a wreck in reach (the hex grid lets a pilot line up the last hex)
+  let [x, y] = clamp(s.x + dx * n, s.y + dy * n);
+  if (g.kind === "dig" && Math.hypot(g.t.x - x, g.t.y - y) < 0.9) { x = g.t.x; y = g.t.y; }
+  s.x = x; s.y = y;
+  // the bow: for the next turn, point at the goal (or away from the enemy)
+  const t = g.t; let hx = t.x - s.x, hy = t.y - s.y; if (g.kind === "flee") { hx = -hx; hy = -hy; } const L = Math.hypot(hx, hy) || 1; hx /= L; hy /= L;
+  if (o.kind === "glide") {           // the bow swings at most one step, no roll
+    const df = Math.atan2(hy, hx) - Math.atan2(s.hy, s.hx), d = Math.atan2(Math.sin(df), Math.cos(df));
+    if (Math.abs(d) <= Math.PI / 3) { s.hx = hx; s.hy = hy; } else [s.hx, s.hy] = rot(s.hx, s.hy, Math.sign(d));
+    return;
+  }
+  const r = roll(G, s, "NAV", moveStep(o.n, o.side), 1);
   if (r.ok) { s.hx = hx; s.hy = hy; s.cleanDrift = true; if (s.fac === "VESTI") gain(G, s, 1); }
-  const step = g.kind === "flee" ? s.v : Math.min(s.v, g.kind === "dig" ? D : Math.max(0, D - 1));
-  s.x += s.hx * step; s.y += s.hy * step;
-  const R = 9; const rr = Math.hypot(s.x, s.y); if (rr > R) { s.x *= R / rr; s.y *= R / rr; }   // the field's edge
+  else [s.hx, s.hy] = rot(s.hx, s.hy, rnd() < 0.5 ? 1 : -1);
 }
 
 function atk(G, s) {
   const o = other(G, s), D = dist(s, o), range = Math.max(1, Math.ceil(D - 0.01)), maxR = s.b.range || 3;
   // THESSA rams
-  if (canUse(G, s, "THESSA") && D <= s.v + 1 && (o.hull <= 8 || relics(o) >= 1)) {
+  if (canUse(G, s, "THESSA") && D <= s.b.vmax + 1 && (o.hull <= 8 || relics(o) >= 1)) {
     use(G, s, "THESSA"); s.x = o.x; s.y = o.y;
     if (hurt(G, o, 6, s)) return true; s.hull -= 1; steal(G, s, o, 1); G.stats.rams++;
   }
   if (range > maxR) return false;
-  if (s.goal.kind === "dig" && relics(s) < 2 && !(o.hull <= 8) && rnd() < 0.5) return false;   // busy digging
   let shots = 1, lockMode = null;
   // lock: easy on a slow target, hard on one that drifted cleanly
-  const lockStep = o.v <= 1 ? EASY : o.cleanDrift ? HARD : NORMAL;
+  const lockStep = o.moved <= 1 ? EASY : o.cleanDrift ? HARD : NORMAL;
   let ls = lockStep; if (canUse(G, s, "ARGI")) { use(G, s, "ARGI"); ls--; }
   if (pOk(statVal(s, "LOCK") + 1, ls) > 0.3) {
     const r = roll(G, s, "LOCK", ls, 1);
@@ -250,7 +298,7 @@ function atk(G, s) {
 function hurt(G, t, n, by) {
   if (t.fx.brace) n -= 3; if (t.fx.hold) n -= 2;
   if (G.finale && mastered(t, "HULL") && !t.fx.firstHitTaken) { n -= 2; t.fx.firstHitTaken = true; }
-  t.hull -= Math.max(1, n);
+  t.hull -= Math.max(1, n); tr(`    ${tag(t)} takes ${Math.max(1, n)} (hull ${t.hull})`);
   if (t.hull <= 0) { G.result = { winner: by, how: "sink" }; return true; }
   return false;
 }
@@ -273,7 +321,7 @@ function eng(G, s, g) {
   // repair crippled systems and hull with scrap when it pays
   if (Object.keys(s.crip).length && s.scrap > 0 && !(g.kind === "dig" && dist(s, g.t) < 0.6)) { delete s.crip[Object.keys(s.crip)[0]]; s.scrap--; return false; }
   for (const k of Object.keys(s.broken)) { const i = s.hold.indexOf(k); if (i >= 0) { s.hold.splice(i, 1); delete s.broken[k]; return false; } }
-  if (g.kind === "dig" && dist(s, g.t) < 0.6 && s.v <= s.b.digSpeed) {
+  if (g.kind === "dig" && dist(s, g.t) < 0.6 && s.moved <= s.b.digSpeed) {
     const w = g.t; s.atWreck = true;
     if (w.trap && w.trap !== s) { w.trap = null; G.stats.traps++; if (hurt(G, s, 3, o)) return true; return false; }
     let step = w.depth; if (canUse(G, s, "TALO")) { use(G, s, "TALO"); step--; s.used.forge = true; }
