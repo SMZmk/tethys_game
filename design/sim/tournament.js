@@ -76,12 +76,18 @@ const CFG = { turns: 28, sunkHull: 0.5, sunkLose: 2, bazaarScrap: 2, scrapHeal: 
   wreckMul: 1,         // more wrecks per map
   hulkDig: 2,          // the Hulk's digging bonus
   tomaStack: false,    // each relic the Toma installs gives +1 more than the last
-  minStages: 0 };      // "two in a row" only ends the tournament from this stage on // the Lembo/Toma roles: cheaper upgrades, relic odds and scouting, Toma's high ceiling, Lembo's sting        // >0: the tournament ends after this many stages (most stage wins, then hull)
+  minStages: 0,
+  smallGain: 2,        // levels per piece for the Lembo and the Toma (with smallShips)
+  bigGain: 1,
+  navDodge: false,     // every 3 NAV make attacks on you one point harder
+  atkDmg: false,       // every 3 ATK above the hull's base give +1 damage
+  smallHull: 2,
+  hulkSize: -2, tremHull: 16 };   // the Hulk's 'big target' penalty; the Trem's hull      // hull per HULL piece on a small ship        // levels per piece for the Hulk and the Trem (0.5 = two pieces per level)      // "two in a row" only ends the tournament from this stage on // the Lembo/Toma roles: cheaper upgrades, relic odds and scouting, Toma's high ceiling, Lembo's sting        // >0: the tournament ends after this many stages (most stage wins, then hull)
 // overrides from the environment, e.g.  SIM="sunkLose=1,basePts=1"
 for (const kv of (process.env.SIM || "").split(",").filter(Boolean)) { const [k, v] = kv.split("="); CFG[k] = v === "true" ? true : v === "false" ? false : isNaN(+v) ? v : +v; }
 for (const k of String(CFG.off || "").split("+").filter(Boolean)) AB[k].cost = 99;
 for (const kc of String(CFG.cost || "").split("+").filter(Boolean)) { const [k, c] = kc.split(":"); AB[k].cost = +c; }   // SIM="cost=MAKAO:2+PARRI:3"   // SIM="off=PARRI+NYAS": switch abilities off
-if (AB.EKTO.cost !== 99) AB.EKTO.cost = CFG.ektoOff ? 99 : CFG.ektoCost; AB.EKTO.cd = CFG.ektoCd; SHIPS.HULK.dig = CFG.hulkDig;
+if (AB.EKTO.cost !== 99) AB.EKTO.cost = CFG.ektoOff ? 99 : CFG.ektoCost; AB.EKTO.cd = CFG.ektoCd; SHIPS.HULK.dig = CFG.hulkDig; SHIPS.HULK.size = CFG.hulkSize; SHIPS.TREM.hull = CFG.tremHull;
 
 // ---------------- a ship in the tournament ----------------
 function makeShip(cls, fac, crew) {
@@ -97,8 +103,13 @@ const statVal = (s, k) => s.st[k] - (s.crip[k] && !s.fx.jury ? 2 : 0) - (s.broke
 const small = s => CFG.smallShips && (s.cls === "LEMBO" || s.cls === "TOMA");
 const ceil = (s, legendary) => (CFG.smallShips && s.cls === "TOMA" ? 2 : 0) + (legendary ? CEIL_LEG : CEIL);
 function install(s, type, amount, legendary) {
-  if (small(s) && type !== "HULL" && type !== "ENG") amount *= 2;                 // small ships: half the parts per level
-  if (type === "HULL") { const add = Math.min(amount * 2, s.b.hull + 8 + (legendary ? 4 : 0) - s.maxHull); if (add <= 0) return false; s.maxHull += add; s.hull += add; }
+  if (type !== "HULL" && type !== "ENG") {                                       // a level costs fewer parts on a small hull
+    const big = s.cls === "HULK" || s.cls === "TREM";
+    const gain = amount * (small(s) ? CFG.smallGain : big ? CFG.bigGain : 1) + ((s.acc = s.acc || {})[type] || 0);
+    amount = Math.floor(gain); s.acc[type] = gain - amount;
+    if (amount <= 0) { s.installed.push(type); return true; }
+  }
+  if (type === "HULL") { const add = Math.min(amount * (small(s) ? CFG.smallHull : 2), s.b.hull + 8 + (legendary ? 4 : 0) - s.maxHull); if (add <= 0) return false; s.maxHull += add; s.hull += add; }
   else if (type === "ENG") { const cap = legendary ? 8 : 6; if (s.eng >= cap) return false; s.eng = Math.min(cap, s.eng + amount); }
   else { const cap = ceil(s, legendary); if (s.st[type] >= cap) return false; s.st[type] = Math.min(cap, s.st[type] + amount); }
   s.installed.push(type); return true;
@@ -320,10 +331,10 @@ function atk(G, s) {
     if (lockMode === "aim") st--;
     const rolls = s.b.twin ? 2 : 1; let dmg = 0;
     for (let k = 0; k < rolls; k++) {
-      const r = roll(G, s, "ATK", st, k === 0 ? 2 : 0), dc = r.dc - o.b.size;
+      const r = roll(G, s, "ATK", st, k === 0 ? 2 : 0), dc = r.dc + o.b.size + (CFG.navDodge ? Math.floor(Math.max(0, statVal(o, "NAV")) / 3) : 0);   // small hulls are harder to hit; NAV dodges
       G.stats.shots++;
       if (r.die !== 1 && r.total >= dc) {
-        let n = d(6) + CFG.dmgBonus - (small(s) && s.cls === "LEMBO" ? 2 : 0); if (G.finale && mastered(s, "ATK") && r.die >= 19) n *= 2; if (s.b.twin) n = Math.ceil(n / 2);
+        let n = d(6) + CFG.dmgBonus - (small(s) && s.cls === "LEMBO" ? 2 : 0) + (CFG.atkDmg ? Math.floor(Math.max(0, s.st.ATK - s.b.ATK) / 3) : 0); if (G.finale && mastered(s, "ATK") && r.die >= 19) n *= 2; if (s.b.twin) n = Math.ceil(n / 2);
         dmg += n;
       }
     }
