@@ -39,7 +39,7 @@ const AB = {
   PANDRA: { cost: 1, cd: 2 },              // Surge: +1 energy this turn
   TERSY:  { cost: 2, cd: 3 },              // Booby Trap: the enemy's next dig at its target wreck fails, 3 damage
   EKTO:   { cost: 1, cd: 3 },              // Battle Stations: repeat NAV or ENG
-  KABBA:  { cost: 3, cd: 4, gen: true },   // Hold the Line: no theft, damage −2 until next turn
+  KABBA:  { cost: 1, cd: 2 },              // Hold the Line: no theft until next turn
   PARRI:  { cost: 2, cd: 2 },              // Double Tap: fire again
   NYAS:   { cost: 2, cd: 2 },              // Brace: damage −3 until next turn
   KASSA:  { cost: 3, cd: 99, gen: true },  // Sandstorm: all enemy rolls one step harder until next turn (once per stage)
@@ -372,7 +372,7 @@ function atk(G, s) {
 }
 function hurt(G, t, n, by) {
   if (t.cls === "HULK") n -= CFG.hulkArmor;
-  if (t.fx.brace) n -= 3; if (t.fx.hold) n -= 2;
+  if (t.fx.brace) n -= 3;
   if (G.finale && mastered(t, "HULL") && !t.fx.firstHitTaken) { n -= 2; t.fx.firstHitTaken = true; }
   t.hull -= Math.max(1, n); tr(`    ${tag(t)} takes ${Math.max(1, n)} (hull ${t.hull})`);
   if (t.hull <= 0) { G.result = { winner: by, how: "sink" }; return true; }
