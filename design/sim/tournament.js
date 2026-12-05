@@ -78,8 +78,10 @@ const CFG = { turns: 28, sunkHull: 0.5, sunkLose: 2, bazaarScrap: 2, scrapHeal: 
   tomaStack: false,    // each relic the Toma installs gives +1 more than the last
   minStages: 0 };      // "two in a row" only ends the tournament from this stage on // the Lembo/Toma roles: cheaper upgrades, relic odds and scouting, Toma's high ceiling, Lembo's sting        // >0: the tournament ends after this many stages (most stage wins, then hull)
 // overrides from the environment, e.g.  SIM="sunkLose=1,basePts=1"
-for (const kv of (process.env.SIM || "").split(",").filter(Boolean)) { const [k, v] = kv.split("="); CFG[k] = v === "true" ? true : v === "false" ? false : +v; }
-AB.EKTO.cost = CFG.ektoCost; AB.EKTO.cd = CFG.ektoOff ? 999 : CFG.ektoCd; SHIPS.HULK.dig = CFG.hulkDig;
+for (const kv of (process.env.SIM || "").split(",").filter(Boolean)) { const [k, v] = kv.split("="); CFG[k] = v === "true" ? true : v === "false" ? false : isNaN(+v) ? v : +v; }
+for (const k of String(CFG.off || "").split("+").filter(Boolean)) AB[k].cost = 99;
+for (const kc of String(CFG.cost || "").split("+").filter(Boolean)) { const [k, c] = kc.split(":"); AB[k].cost = +c; }   // SIM="cost=MAKAO:2+PARRI:3"   // SIM="off=PARRI+NYAS": switch abilities off
+if (AB.EKTO.cost !== 99) AB.EKTO.cost = CFG.ektoOff ? 99 : CFG.ektoCost; AB.EKTO.cd = CFG.ektoCd; SHIPS.HULK.dig = CFG.hulkDig;
 
 // ---------------- a ship in the tournament ----------------
 function makeShip(cls, fac, crew) {
@@ -117,7 +119,7 @@ function newStage(G, mapKey, lostCargo) {
   for (const s of G.ships) { s.moved = 1; s.pts = 0; s.found = 0; s.cd = {}; s.fx = {}; s.used = {}; s.hold = s.hold.filter(x => x !== "RELIC"); s.cleanDrift = false; s.G = G; }
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-function gain(G, s, n) { if (n > 0) s.pts = Math.min(G.finale ? 5 : 3, s.pts + n); }
+function gain(G, s, n) { if (n > 0) { s.pts = Math.min(G.finale ? 5 : 3, s.pts + n); G.stats.earned = G.stats.earned || {}; G.stats.earned[s.fac] = (G.stats.earned[s.fac] || 0) + n; G.stats.turnsBy = G.stats.turnsBy || {}; } }
 function canUse(G, s, name) { return s.crew.includes(name) && s.pts >= AB[name].cost && !(s.cd[name] > 0); }
 function use(G, s, name) { tr(`    ** ${name}`); s.pts -= AB[name].cost; s.cd[name] = AB[name].cd; G.stats.ab[name] = (G.stats.ab[name] || 0) + 1; }
 
@@ -187,6 +189,7 @@ function turn(G, s) {
   if (G.finale && mastered(s, "ENG")) gain(G, s, 1);
   gain(G, s, CFG.basePts);
   if (canUse(G, s, "PANDRA") && dist(s, o) <= 3) { use(G, s, "PANDRA"); s.energy++; }
+  G.stats.turnsBy = G.stats.turnsBy || {}; G.stats.turnsBy[s.fac] = (G.stats.turnsBy[s.fac] || 0) + 1;
   const g = goal(G, s); s.goal = g;
   tr(`T${G.turn} ${tag(s)} hull ${s.hull}/${s.maxHull} moved ${s.moved} at (${s.x.toFixed(1)},${s.y.toFixed(1)}) pts ${s.pts} relics ${relics(s)} scrap ${s.scrap} | goal ${g.kind} (${g.why})${g.t.depth != null ? " wreck d" + g.t.depth + " " + dist(s, g.t).toFixed(1) + " away" : " enemy " + dist(s, o).toFixed(1) + " away"}`);
   // generalists / pre-turn abilities
@@ -508,6 +511,7 @@ if (require.main === module) {
     const f = key => { const v = arr.flat().map(x => x[key]); return `${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)}/${Math.max(...v)}`; };
     console.log(`  stage ${k + 1} (n=${arr.length}): NAV ${f("NAV")} BOS ${f("BOS")} ATK ${f("ATK")} LOCK ${f("LOCK")} hullMax ${f("maxHull")} hull ${f("hull")} ENG ${f("eng")} pieces ${f("pieces")}`);
   });
+  if (stats.earned) console.log("Faction points earned per own turn:", Object.keys(stats.earned).map(f => `${f} ${(stats.earned[f] / stats.turnsBy[f]).toFixed(2)}`).join(" · "));
   console.log("\nAbilities used per stage:", Object.entries(stats.ab).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / totalStages).toFixed(2)}`).join(" · "));
 }
 module.exports = { tournament, makeShip, SHIPS, CFG, MAPS, pOk };
