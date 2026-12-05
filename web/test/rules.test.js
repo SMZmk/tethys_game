@@ -401,6 +401,16 @@ test("damage: bonuses count in full, penalties subtract", () => {
   force(G, 20, v => v >= 19); L.apply(G, "FIRE"); forceVal(G, 6, 3); L.apply(G, "DMG");
   assert.strictEqual(hp - t.hp, 3 + 4 + 2 + 1 + 1 - 3);                          // WPN 2, FILOK 1, Mirdun 1; brace −3
 });
+test("relic: only a locked-on hit knocks the relic loose", () => {
+  for (const lock of [false, true]) {
+    const G = toAttack({ f1: "HEART", crew1: ["GUNNER", "MECHANIC", "TECH"] }), t = sh(G, 1);
+    t.relic = true; G.relic = { q: t.q, r: t.r, carrier: t.pid };
+    L.apply(G, "TGT"); force(G, 20, v => v >= 19);
+    if (lock) { L.apply(G, "LOCK"); L.apply(G, "AIM:HIT"); force(G, 20, v => v >= 19); }
+    L.apply(G, "FIRE"); forceVal(G, 6, 1); L.apply(G, "DMG");
+    assert.strictEqual(t.relic, !lock, lock ? "locked hit drops it" : "plain hit keeps it");
+  }
+});
 test("ships: the Toma has room for 2 crew", () => {
   const G = drafted({ c1: "RELIC", f1: "HEART", crew1: ["GUNNER", "MEDIC"] });
   assert.strictEqual(G.ships[0].crew.length, 2); assert.strictEqual(L.crewSlots(G.ships[0]), 2);
@@ -757,12 +767,6 @@ test("engine: each level adds 2 hexes of reach; DC = 5 + hexes + turn, the same 
   s.sys.eng = 1; assert.strictEqual(L.reach(s), 6); assert.strictEqual(L.navOption(s, 3, 0).dc, d3);   // no overlap penalty
   assert.strictEqual(L.navOption(s, 6, 0).dc, L.R.DC_BASE + 6);
   s.sys.eng = 2; assert.strictEqual(L.reach(s), 8);
-});
-test("relic: a hit from a shot knocks the relic loose; it is taken by ending a move on it", () => {
-  const G = face(drafted({ set: "WASTE:RELIC:CALM" })); const [a, b] = G.ships;
-  b.relic = true; G.relic.carrier = b.pid; G.exits = L.EXITS.map(e => ({ q: e[0], r: e[1] }));
-  plan(G, "ATK", "NAV", "ENG"); L.apply(G, "TGT"); force(G, 20, v => v >= 19); L.apply(G, "FIRE"); L.apply(G, "DMG");
-  assert.ok(!b.relic); assert.strictEqual(G.relic.carrier, null); assert.deepStrictEqual([G.relic.q, G.relic.r], [b.q, b.r]);
 });
 test("captains: KABBA keeps the crew standing while her drift holds; All Hands resets everyone's rest", () => {
   const G = face(drafted({ f1: "HEART", crew1: ["ELDER", "GUNNER", "MEDIC"] })); const s = sh(G, 0);

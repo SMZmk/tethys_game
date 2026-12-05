@@ -850,8 +850,8 @@ function doDamage(G){
     damage(G,t,n);
   }
   G.hits=0;
-  if(t.hp>0&&t.relic){ t.relic=false; G.relic={q:t.q,r:t.r,carrier:null};             // a hit knocks the relic loose
-    log(G,`${shipName(t)} is hit and drops the relic! It lies on the sand, free for anyone.`,"bad"); tell(G,"relicLost",{p:cname(t)},t.fac); }
+  if(t.hp>0&&t.relic&&s.f.locked){ t.relic=false; G.relic={q:t.q,r:t.r,carrier:null};  // only a locked-on hit knocks the relic loose
+    log(G,`${shipName(t)} takes an aimed hit and drops the relic! It lies on the sand, free for anyone.`,"bad"); tell(G,"relicLost",{p:cname(t)},t.fac); }
   if(t.hp>0&&s.f.debuff){
     if(s.f.debuff==="CREW") stunCrew(G,t,s);
     else { t.dmg[s.f.debuff]+=R.CRIPPLE; log(G,`Critical: ${shipName(t)} ${s.f.debuff.toLowerCase()} −${R.CRIPPLE}.`,"bad"); tell(G,"crit",{t:cname(t),s:s.f.debuff.toLowerCase()},t.fac); }
