@@ -82,7 +82,9 @@ const CFG = { turns: 28, sunkHull: 0.5, sunkLose: 2, bazaarScrap: 2, scrapHeal: 
   navDodge: false,     // every 3 NAV make attacks on you one point harder
   atkDmg: false,       // every 3 ATK above the hull's base give +1 damage
   smallHull: 2,
-  hulkSize: -2, tremHull: 16 };   // the Hulk's 'big target' penalty; the Trem's hull      // hull per HULL piece on a small ship        // levels per piece for the Hulk and the Trem (0.5 = two pieces per level)      // "two in a row" only ends the tournament from this stage on // the Lembo/Toma roles: cheaper upgrades, relic odds and scouting, Toma's high ceiling, Lembo's sting        // >0: the tournament ends after this many stages (most stage wins, then hull)
+  hulkSize: -2, tremHull: 16,
+  roles: false,
+  hulkArmor: 0 };      // damage the Hulk's plating stops per hit (two half-hits from twin guns are each reduced)      // the computer plays the hull's role: weighs the fight, the Toma evades, the Lembo hunts / stings / races   // the Hulk's 'big target' penalty; the Trem's hull      // hull per HULL piece on a small ship        // levels per piece for the Hulk and the Trem (0.5 = two pieces per level)      // "two in a row" only ends the tournament from this stage on // the Lembo/Toma roles: cheaper upgrades, relic odds and scouting, Toma's high ceiling, Lembo's sting        // >0: the tournament ends after this many stages (most stage wins, then hull)
 // overrides from the environment, e.g.  SIM="sunkLose=1,basePts=1"
 for (const kv of (process.env.SIM || "").split(",").filter(Boolean)) { const [k, v] = kv.split("="); CFG[k] = v === "true" ? true : v === "false" ? false : isNaN(+v) ? v : +v; }
 for (const k of String(CFG.off || "").split("+").filter(Boolean)) AB[k].cost = 99;
@@ -170,6 +172,9 @@ function goal(G, s) {
   else if (myR >= CFG.relicsToWin - 1 && wrecks.length) g = { kind: "dig", t: bestWreck(s, wrecks, prev), why: "last relic" };
   else if (threatened && (s.scrap > 0 || D < 4)) g = { kind: "flee", t: o, why: "low hull" };
   else if (killable && D < 7) g = { kind: "hunt", t: o, why: "kill" };
+  else if (CFG.roles && stronger(s, o) && D < 8 && !(s.cls === "TOMA" && wrecks.length)) g = { kind: "hunt", t: o, why: "stronger: hunt" };
+  else if (CFG.roles && !stronger(s, o) && stronger(o, s) && D < 3.5) g = { kind: "flee", t: o, why: "weaker: evade" };
+  else if (CFG.roles && s.cls === "LEMBO" && o.cls === "TREM" && D < 6 && s.hull > o.hull * 0.6) g = { kind: "hunt", t: o, kite: true, why: "sting from range" };
   else {
     const fighter = s.cls === "TREM" || (s.st.ATK >= 4 && s.hull >= o.hull) || (small(s) && s.cls === "LEMBO" && D <= 4 && s.hull > 8);
     const hunting = prev && prev.kind === "hunt" && D < 7;
@@ -179,14 +184,24 @@ function goal(G, s) {
   }
   s.mem = g; return g;
 }
+// how many own turns s needs to sink o, at range 2 (a rough fight estimate)
+function turnsToSink(s, o) {
+  const shift = o.b.size + (CFG.navDodge ? Math.floor(Math.max(0, statVal(o, "NAV")) / 3) : 0);
+  const p = pOk(statVal(s, "ATK") + Math.min(2, s.eng) - shift, NORMAL);
+  const dmg = 3.5 + CFG.dmgBonus - (small(s) && s.cls === "LEMBO" ? 2 : 0) + (CFG.atkDmg ? Math.floor(Math.max(0, s.st.ATK - s.b.ATK) / 3) : 0);
+  const perTurn = s.b.twin ? 2 * p * Math.ceil(dmg / 2) : p * dmg;
+  return o.hull / Math.max(0.1, perTurn);
+}
+const stronger = (s, o) => turnsToSink(s, o) < 0.8 * turnsToSink(o, s);
 function wreckValue(s, w) {
   const L = LOOT[w.depth], relicP = L[0] * (senses(s) ? (w.relicHint ? 1.4 : 0.6) : 1) * (small(s) ? 1.5 : 1);
   const p = pOk(s.b.dig + 2, w.depth > s.b.depth ? EXTREME : w.depth);
   return p * (relicP * 4 + L[1] * 1.5 + L[2] * 0.5);
 }
 function bestWreck(s, ws, prev) {
+  const o = s.G ? other(s.G, s) : null, shy = CFG.roles && o && stronger(o, s);
   let best = null, bv = -1;
-  for (const w of ws) { const turns = 1 + dist(s, w) / Math.max(1, s.b.vmax - 1), v = wreckValue(s, w) / turns * (prev && prev.t === w ? 1.5 : 1); if (v > bv) { bv = v; best = w; } }
+  for (const w of ws) { const turns = 1 + dist(s, w) / Math.max(1, s.b.vmax - 1), v = wreckValue(s, w) / turns * (prev && prev.t === w ? 1.5 : 1) / (shy ? 1 + Math.max(0, 5 - dist(w, o)) / 2 : 1); if (v > bv) { bv = v; best = w; } }
   return best;
 }
 
@@ -247,7 +262,7 @@ function navScore(G, s, g, x, y) {
   const t = g.t, D = Math.hypot(t.x - x, t.y - y);
   if (g.kind === "dig") return -D + (D < 0.6 ? 3 : 0);
   if (g.kind === "flee") return Math.hypot(other(G, s).x - x, other(G, s).y - y);
-  const want = small(s) && s.cls === "LEMBO" ? 2.5 : s.cls !== "TOMA" ? 1.5 : 1.2; return -Math.abs(D - want);   // the Lembo stings from range 2–3
+  const want = g.kite ? 3 : small(s) && s.cls === "LEMBO" ? 2.5 : s.cls !== "TOMA" ? 1.5 : 1.2; return -Math.abs(D - want);   // the Lembo stings from range 2–3
 }
 function stepChance(G, s, kind, step) {
   let st = step; if (s.fx.iron) st--; if (s.fx.song) st--; if (other(G, s).fx.sand) st++; if (G.M.navOnly) st++;
@@ -353,6 +368,7 @@ function atk(G, s) {
   return false;
 }
 function hurt(G, t, n, by) {
+  if (t.cls === "HULK") n -= CFG.hulkArmor;
   if (t.fx.brace) n -= 3; if (t.fx.hold) n -= 2;
   if (G.finale && mastered(t, "HULL") && !t.fx.firstHitTaken) { n -= 2; t.fx.firstHitTaken = true; }
   t.hull -= Math.max(1, n); tr(`    ${tag(t)} takes ${Math.max(1, n)} (hull ${t.hull})`);
