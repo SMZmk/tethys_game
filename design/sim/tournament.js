@@ -65,19 +65,25 @@ const LOOT = [ // on a successful dig, by depth 0 shallow, 1 buried, 2 deep: [re
 const CFG = { turns: 28, sunkHull: 0.5, sunkLose: 2, bazaarScrap: 2, scrapHeal: 3, maxStages: 15, digsPerWreck: 3, drawBreaksStreak: true,
   basePts: 0,          // faction points every ship gets each turn, on top of its successes
   digPts: false,       // a successful dig also earns a point (Mirdun salvage captains)
-  relicsToWin: 3, relicOdds: 1, dmgBonus: 4 };
+  relicsToWin: 3, relicOdds: 1, dmgBonus: 4,
+  relicFound: false,   // win by FINDING 3 relics in a stage (dug or stolen; installing them doesn't undo it)
+  narrowHull: false,   // hulls 14 / 18 / 16 / 13 instead of 12 / 20 / 16 / 11
+  vestiNormal: false,  // Vesti earn a point only for drifts at normal or harder
+  allDigPts: false,    // every faction earns a point for a successful dig
+  hardEnd: 0 };        // >0: the tournament ends after this many stages (most stage wins, then hull)
 // overrides from the environment, e.g.  SIM="sunkLose=1,basePts=1"
 for (const kv of (process.env.SIM || "").split(",").filter(Boolean)) { const [k, v] = kv.split("="); CFG[k] = v === "true" ? true : v === "false" ? false : +v; }
 
 // ---------------- a ship in the tournament ----------------
 function makeShip(cls, fac, crew) {
-  const b = SHIPS[cls];
+  const b = { ...SHIPS[cls] }; if (CFG.narrowHull) b.hull = { LEMBO: 14, HULK: 18, TREM: 16, TOMA: 13 }[cls];
   return { cls, fac, crew, b, maxHull: b.hull, hull: b.hull, eng: b.eng,
     st: { NAV: b.NAV, BOS: b.BOS, ATK: b.ATK, LOCK: b.LOCK }, cap: { NAV: CEIL, BOS: CEIL, ATK: CEIL, LOCK: CEIL },
     installed: [], scrap: 2, hold: [], crip: {}, broken: {}, pts: 0, cd: {}, sunkCount: 0 };
 }
 const holdUsed = s => s.hold.length;
 const relics = s => s.hold.filter(x => x === "RELIC").length;
+const relicScore = s => CFG.relicFound ? s.found : relics(s);   // what counts toward the relic win
 const statVal = (s, k) => s.st[k] - (s.crip[k] && !s.fx.jury ? 2 : 0) - (s.broken[k] && !s.fx.jury ? 4 : 0);
 function install(s, type, amount, legendary) {
   if (type === "HULL") { const add = Math.min(amount * 2, s.b.hull + 8 + (legendary ? 4 : 0) - s.maxHull); if (add <= 0) return false; s.maxHull += add; s.hull += add; }
@@ -97,7 +103,7 @@ function newStage(G, mapKey, lostCargo) {
   if (lostCargo && lostCargo.length) G.wrecks.push({ x: 0, y: (rnd() - 0.5) * 4, depth: 0, digs: lostCargo.length, trap: null, cargo: [...lostCargo] });
   const [a, b] = G.ships;
   a.x = -M.start / 2; a.y = 0; a.hx = 1; a.hy = 0; b.x = M.start / 2; b.y = 0; b.hx = -1; b.hy = 0;
-  for (const s of G.ships) { s.moved = 1; s.pts = 0; s.cd = {}; s.fx = {}; s.used = {}; s.hold = s.hold.filter(x => x !== "RELIC"); s.cleanDrift = false; s.G = G; }
+  for (const s of G.ships) { s.moved = 1; s.pts = 0; s.found = 0; s.cd = {}; s.fx = {}; s.used = {}; s.hold = s.hold.filter(x => x !== "RELIC"); s.cleanDrift = false; s.G = G; }
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function gain(G, s, n) { if (n > 0) s.pts = Math.min(G.finale ? 5 : 3, s.pts + n); }
@@ -131,7 +137,7 @@ const other = (G, s) => G.ships[0] === s ? G.ships[1] : G.ships[0];
 // Picks a goal and sticks to it until the situation really changes: a relic threat, a kill, danger,
 // or a much better wreck. Wrecks are scored by expected loot per turn of travel.
 function goal(G, s) {
-  const o = other(G, s), myR = relics(s), oR = relics(o), D = dist(s, o), prev = s.mem;
+  const o = other(G, s), myR = relicScore(s), oR = relicScore(o), D = dist(s, o), prev = s.mem;
   const reachable = w => w.digs > 0 && w.trap !== s && w.depth <= s.b.depth + (s.crew.includes("TALO") ? 1 : 0);
   const wrecks = G.wrecks.filter(reachable);
   const killable = o.hull <= 8 + (s.cls === "TREM" ? 2 : 0), threatened = s.hull <= 8 && s.hull < o.hull;
@@ -175,8 +181,8 @@ function turn(G, s) {
   // generalists / pre-turn abilities
   const fight = g.kind === "hunt" && dist(s, o) <= 5;
   if (canUse(G, s, "AYAS") && fight) { use(G, s, "AYAS"); s.fx.iron = true; }
-  if (canUse(G, s, "KALI") && (g.kind === "flee" || relics(s) >= 2 || (fight && s.hull < o.hull))) { use(G, s, "KALI"); s.fx.song = true; }
-  if (canUse(G, s, "KASSA") && (relics(o) >= 2 || (dist(s, o) <= 4 && (o.hull <= 9 || s.hull <= 9)))) { use(G, s, "KASSA"); s.fx.sand = true; }
+  if (canUse(G, s, "KALI") && (g.kind === "flee" || relicScore(s) >= 2 || (fight && s.hull < o.hull))) { use(G, s, "KALI"); s.fx.song = true; }
+  if (canUse(G, s, "KASSA") && (relicScore(o) >= 2 || (dist(s, o) <= 4 && (o.hull <= 9 || s.hull <= 9)))) { use(G, s, "KASSA"); s.fx.sand = true; }
   if (canUse(G, s, "PEYO") && (Object.keys(s.crip).length || Object.keys(s.broken).length) && fight) { use(G, s, "PEYO"); s.fx.jury = true; }
   // the phase order, as a player would pick it
   const onSite = g.kind === "dig" && dist(s, g.t) < 0.6, rNow = Math.ceil(dist(s, o) - 0.01), shotNow = rNow <= 3 && inArc(s, o);
@@ -262,7 +268,7 @@ function nav(G, s, g) {
     return;
   }
   const r = roll(G, s, "NAV", moveStep(o.n, o.side), 1);
-  if (r.ok) { s.hx = hx; s.hy = hy; s.cleanDrift = true; if (s.fac === "VESTI") gain(G, s, 1); }
+  if (r.ok) { s.hx = hx; s.hy = hy; s.cleanDrift = true; if (s.fac === "VESTI" && (!CFG.vestiNormal || moveStep(o.n, o.side) >= NORMAL)) gain(G, s, 1); }
   else [s.hx, s.hy] = rot(s.hx, s.hy, rnd() < 0.5 ? 1 : -1);
 }
 
@@ -333,7 +339,8 @@ function steal(G, s, o, n) {
     const idx = o.hold.indexOf("RELIC") >= 0 && (s.fac === "MIRDUN" || s.b.steal || rnd() < 0.6) ? o.hold.indexOf("RELIC") : Math.floor(rnd() * o.hold.length);
     const it = o.hold.splice(idx, 1)[0]; G.stats.steals++;
     if (holdUsed(s) < s.b.hold) s.hold.push(it);
-    if (it === "RELIC" && relics(s) >= CFG.relicsToWin) { G.result = { winner: s, how: "relic" }; return; }
+    if (it === "RELIC") { s.found++; o.found--; }
+    if (it === "RELIC" && relicScore(s) >= CFG.relicsToWin) { G.result = { winner: s, how: "relic" }; return; }
   }
 }
 function cripple(G, t) {
@@ -358,12 +365,12 @@ function eng(G, s, g) {
     let item;
     if (w.cargo && w.cargo.length) item = w.cargo.shift();
     else { const u = rnd(), L = LOOT[w.depth], hint = (w.relicHint ? 1.4 : 0.6) * CFG.relicOdds; item = u < L[0] * hint ? "RELIC" : u < L[0] * hint + L[1] ? pick(STATS) : "SCRAP"; }
-    if (CFG.digPts) gain(G, s, 1);
+    if (CFG.digPts || CFG.allDigPts) gain(G, s, 1);
     if (r.total >= r.dc + 5) s.scrap = Math.min(6, s.scrap + 1);
     G.stats.loot[item === "RELIC" ? "relic" : item === "SCRAP" ? "scrap" : "piece"]++;
     if (canUse(G, s, "TERSY") && w.digs > 0) { use(G, s, "TERSY"); w.trap = s; }
     take(G, s, item);
-    if (relics(s) >= CFG.relicsToWin) { G.result = { winner: s, how: "relic" }; return true; }
+    if (relicScore(s) >= CFG.relicsToWin) { G.result = { winner: s, how: "relic" }; return true; }
     return false;
   }
   if (s.hull < s.maxHull * 0.6 && s.scrap > 0) { s.scrap--; s.hull = Math.min(s.maxHull, s.hull + CFG.scrapHeal); }
@@ -373,7 +380,8 @@ function eng(G, s, g) {
 function take(G, s, item) {
   if (item === "SCRAP") { s.scrap = Math.min(6, s.scrap + 1); return; }
   if (item === "RELIC") {
-    const o = other(G, s), keep = relics(s) >= 1 || (G.wrecks.filter(w => w.digs > 0).length >= 3 && s.policy !== "builder");
+    s.found++;
+    const o = other(G, s), keep = CFG.relicFound ? false : relics(s) >= 1 || (G.wrecks.filter(w => w.digs > 0).length >= 3 && s.policy !== "builder");
     if (G.finale) {    // in the Great Run a relic only makes an installed piece legendary
       const k = s.installed.find(t => t !== "HULL" && t !== "ENG" && s.st[t] < CEIL_LEG);
       if (!keep && k) { s.st[k] = Math.min(CEIL_LEG, s.st[k] + 2); G.stats.legendary++; return; }
@@ -420,7 +428,8 @@ function betweenStages(G, res) {
 function tournament(specA, specB, stats) {
   const G = { ships: [makeShip(...specA), makeShip(...specB)], stats, finale: false };
   let streak = { who: null, n: 0 }, lost = [], map = pick(Object.keys(MAPS)), stages = [], finales = 0;
-  for (let k = 0; k < CFG.maxStages; k++) {
+  const wins = [0, 0];
+  for (let k = 0; k < (CFG.hardEnd || CFG.maxStages); k++) {
     G.finale = streak.n === 1;                              // match point: the Great Run
     if (G.finale) finales++;
     newStage(G, map, lost);
@@ -429,11 +438,12 @@ function tournament(specA, specB, stats) {
     stats.how[res.how]++; if (G.finale) stats.finaleHow[res.how]++;
     lost = betweenStages(G, res);
     if (!res.winner) { if (CFG.drawBreaksStreak) streak = { who: null, n: 0 }; map = pick(Object.keys(MAPS)); continue; }
-    const wi = G.ships.indexOf(res.winner);
+    const wi = G.ships.indexOf(res.winner); wins[wi]++;
     streak = streak.who === wi ? { who: wi, n: streak.n + 1 } : { who: wi, n: 1 };
     if (streak.n >= 2) return { winner: wi, stages, finales };
     map = FAVORITE[G.ships[1 - wi].cls];
   }
+  if (CFG.hardEnd) { const [a, b] = G.ships; return { winner: wins[0] !== wins[1] ? (wins[0] > wins[1] ? 0 : 1) : a.hull !== b.hull ? (a.hull > b.hull ? 0 : 1) : -1, stages, finales, decided: true }; }
   return { winner: -1, stages, finales };
 }
 const snap = s => ({ NAV: s.st.NAV, BOS: s.st.BOS, ATK: s.st.ATK, LOCK: s.st.LOCK, maxHull: s.maxHull, eng: s.eng, hull: s.hull, pieces: s.installed.length });
