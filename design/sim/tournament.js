@@ -178,11 +178,23 @@ function turn(G, s) {
   if (canUse(G, s, "KALI") && (g.kind === "flee" || relics(s) >= 2 || (fight && s.hull < o.hull))) { use(G, s, "KALI"); s.fx.song = true; }
   if (canUse(G, s, "KASSA") && (relics(o) >= 2 || (dist(s, o) <= 4 && (o.hull <= 9 || s.hull <= 9)))) { use(G, s, "KASSA"); s.fx.sand = true; }
   if (canUse(G, s, "PEYO") && (Object.keys(s.crip).length || Object.keys(s.broken).length) && fight) { use(G, s, "PEYO"); s.fx.jury = true; }
-  nav(G, s, g);
-  if (canUse(G, s, "EKTO") && dist(s, g.t) > 1.5 && (g.kind !== "hunt" || dist(s, o) > 3)) { use(G, s, "EKTO"); nav(G, s, g); }
-  if (atk(G, s)) return true;
-  if (eng(G, s, g)) return true;
-  if (canUse(G, s, "EKTO") && s.atWreck) { use(G, s, "EKTO"); if (eng(G, s, g)) return true; }
+  // the phase order, as a player would pick it
+  const onSite = g.kind === "dig" && dist(s, g.t) < 0.6, rNow = Math.ceil(dist(s, o) - 0.01), shotNow = rNow <= 3 && inArc(s, o);
+  const order = onSite ? ["ENG", "ATK", "NAV"]
+    : shotNow && (g.kind === "flee" || rNow <= 2 || g.kind === "dig") ? ["ATK", "NAV", "ENG"]
+    : ["NAV", "ATK", "ENG"];
+  tr(`    order ${order.join(" > ")}`);
+  if (onSite) s.moved = 0;
+  for (const ph of order) {
+    if (ph === "NAV") {
+      nav(G, s, g);
+      if (canUse(G, s, "EKTO") && dist(s, g.t) > 1.5 && !onSite && (g.kind !== "hunt" || dist(s, o) > 3)) { use(G, s, "EKTO"); nav(G, s, g); }
+    } else if (ph === "ATK") { if (atk(G, s)) return true; }
+    else {
+      if (eng(G, s, g)) return true;
+      if (canUse(G, s, "EKTO") && s.atWreck) { use(G, s, "EKTO"); if (eng(G, s, g)) return true; }
+    }
+  }
   // defensive abilities last until our next turn
   const danger = dist(s, o) <= 4;
   if (danger && canUse(G, s, "TIFS")) { use(G, s, "TIFS"); s.fx.evasive = true; }
@@ -254,14 +266,27 @@ function nav(G, s, g) {
   else [s.hx, s.hy] = rot(s.hx, s.hy, rnd() < 0.5 ? 1 : -1);
 }
 
+// Firing arcs as in the game: all round at range 1; about 210° at range 2 and 140° at range 3.
+// Trem broadsides: about 270° at range 2 and 260° at 3. Toma: all round at range 1–2, the front arc at 3.
+function arcHalf(s, range) {
+  if (range <= 1) return 180;
+  if (s.cls === "TREM") return range === 2 ? 135 : 130;
+  if (s.cls === "TOMA" && range === 2) return 180;
+  return range === 2 ? 105 : 70;
+}
+function inArc(s, o) {
+  const D = dist(s, o), range = Math.max(1, Math.ceil(D - 0.01)); if (range > 3) return false;
+  const c = ((o.x - s.x) * s.hx + (o.y - s.y) * s.hy) / (D || 1), ang = Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI;
+  return ang <= arcHalf(s, range) + 1e-6;
+}
 function atk(G, s) {
-  const o = other(G, s), D = dist(s, o), range = Math.max(1, Math.ceil(D - 0.01)), maxR = s.b.range || 3;
+  const o = other(G, s), D = dist(s, o), range = Math.max(1, Math.ceil(D - 0.01)), maxR = 3;
   // THESSA rams
   if (canUse(G, s, "THESSA") && D <= s.b.vmax + 1 && (o.hull <= 8 || relics(o) >= 1)) {
     use(G, s, "THESSA"); s.x = o.x; s.y = o.y;
     if (hurt(G, o, 6, s)) return true; s.hull -= 1; steal(G, s, o, 1); G.stats.rams++;
   }
-  if (range > maxR) return false;
+  if (range > maxR || !inArc(s, o)) { if (range <= maxR) G.stats.outOfArc = (G.stats.outOfArc || 0) + 1; return false; }
   let shots = 1, lockMode = null;
   // lock: easy on a slow target, hard on one that drifted cleanly
   const lockStep = o.moved <= 1 ? EASY : o.cleanDrift ? HARD : NORMAL;
@@ -291,7 +316,7 @@ function atk(G, s) {
       if (canUse(G, s, "FILOK") && o.goal && o.goal.kind !== "hunt") { use(G, s, "FILOK"); o.harpooned = true; }
       lockMode = null;
     }
-    if (i === shots - 1 && canUse(G, s, "PARRI")) { use(G, s, "PARRI"); shots++; }
+    if (i === shots - 1 && canUse(G, s, "PARRI") && inArc(s, o)) { use(G, s, "PARRI"); shots++; }
   }
   return false;
 }
@@ -452,7 +477,7 @@ if (require.main === module) {
   console.log("Tournament length (stages):", Object.entries(len).sort((a, b) => a[0] - b[0]).map(([k, v]) => `${k}: ${pct(v, T)}`).join(" · "), `· unresolved after ${CFG.maxStages}: ${pct(unresolved, T)}`);
   console.log(`Great Runs: ${pct(fin.n, T)} of tournaments have one, ${(fin.t / T).toFixed(2)} per tournament`);
   console.log(`Stage winner wins the next stage too: ${pct(repeat.again, repeat.won)}`);
-  console.log(`\nHit rate ${pct(stats.hits, stats.shots)} of shots · locks ${(stats.locks / totalStages).toFixed(1)}/stage · steals ${(stats.steals / totalStages).toFixed(2)}/stage · rams ${(stats.rams / totalStages).toFixed(2)}/stage · broken systems ${(stats.broken / totalStages).toFixed(2)}/stage`);
+  console.log(`\nHit rate ${pct(stats.hits, stats.shots)} of shots · locks ${(stats.locks / totalStages).toFixed(1)}/stage · steals ${(stats.steals / totalStages).toFixed(2)}/stage · rams ${(stats.rams / totalStages).toFixed(2)}/stage · broken systems ${(stats.broken / totalStages).toFixed(2)}/stage · in range but out of arc ${((stats.outOfArc || 0) / totalStages).toFixed(1)}/stage`);
   console.log(`Digs ${(stats.digs / totalStages).toFixed(1)}/stage · loot: relic ${stats.loot.relic} piece ${stats.loot.piece} scrap ${stats.loot.scrap} · pieces installed ${stats.installed}, scrapped ${stats.scrapped}, relics installed ${stats.relicInstalled}, legendary ${stats.legendary}, lost when sunk ${stats.lostPieces}`);
   console.log("\nWin rate by ship/faction (vs the whole field):");
   Object.keys(P).sort((a, b) => (W[b] || 0) / P[b] - (W[a] || 0) / P[a]).forEach(k => console.log(`  ${k.padEnd(14)} ${pct(W[k] || 0, P[k])}`));
