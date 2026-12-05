@@ -591,6 +591,7 @@ function frame(now){
       if(G.st==="nav_heading"&&showHints()&&(q!==s.q||r!==s.r)) t=`TAP TO FACE ${DIR_NAMES[dirToward(s,q,r)]}`;
       if(G.st==="nav_pick"&&showHints()){ const op=allNavOptions(s).find(x=>x.q===q&&x.r===r); if(op) t=`SPEED ${op.speed} · TURN ${op.side>0?"+":""}${op.side} · DC ${op.dc}`; }
       if(!t){ const sh=G.ships.find(x=>x.hp>0&&x.q===q&&x.r===r); if(sh&&sh!==s){ const ai=arcInfo(s,sh); t=`P${sh.pid} · ${hexDist(q-s.q,r-s.r)} HEX · ${ai?"IN ARC, RANGE "+ai.range:rockBlocks(s,sh)?"ROCK BLOCKS THE SHOT":"OUT OF ARC"}`; } }
+      if(!t&&ob===4&&isTour(G)){ const w=wreckAt(G,q,r); t=w.digs>0?`${DEPTH_NAMES[w.depth].toUpperCase()} WRECK · DIG DC ${digDC(s,w)} · RELIC ~${relicChance(s,w)}% · ${w.digs} DIGS LEFT`:"PICKED-CLEAN WRECK"; }
       if(!t&&ob) t=ob===4?(G.looted.includes(q+","+r)?"PICKED-CLEAN WRECK":"OLD-WORLD WRECK · +1 PART"):(ob===2?"SCREE · FLY OVER · LANDING "+R.SCREE_DMG+" DMG":ob===5?"DUNES · FLY OVER · LANDING "+R.DUNE_DMG+" DMG":TERRAIN_NAMES[ob].toUpperCase()+" · BLOCKS · CRASH "+R.CRASH_DMG+" DMG");
     }
     if(hud.textContent!==t) hud.textContent=t;
@@ -919,18 +920,22 @@ function actionsHTML(){
       const fixes=L.filter(m=>m.startsWith("FIX:")).map(m=>btn(m,`Fix ${m.slice(4).toLowerCase()} (−${s.dmg[m.slice(4)]}) · 1 part`,"eng",L)).join("");
       if(fixes) rows.push(`<div class="btnrow"><span class="lab">CRIPPLED</span>${fixes}</div>`);
       if(isTour(G)){ const w=wreckAt(G,s.q,s.r);
-        rows.push(`<div class="btnrow"><span class="lab">WRECK</span>${w?btn("DIG",`Dig the ${DEPTH_NAMES[w.depth]} wreck · DC ${digDC(s,w)} · ${w.digs} digs left`,"eng",L):'<span class="dim">Land on a wreck to dig it.</span>'}${w&&!L.includes("DIG")&&w.digs>0?`<span class="dim">${s.f.dug?"":"Only after moving "+(s.cls==="SKIFF"?2:1)+" hex"+(s.cls==="SKIFF"?"es":"")+" or less this turn."}</span>`:""}</div>`); }
+        const why=!w?"Digging: stop on a wreck (badge on the map: colour = depth, pips = digs left), then dig here in ENG. Plan ENG before NAV to dig before you move."
+          :w.digs<=0?"This wreck is picked clean.":!L.includes("DIG")?`Too fast to dig: you moved ${s.f.moved} hex${s.f.moved>1?"es":""} this turn (max ${s.cls==="SKIFF"?2:1}). Next turn, plan ENG before NAV and dig first.`:"";
+        rows.push(`<div class="btnrow"><span class="lab">WRECK</span>${w&&w.digs>0?btn("DIG",`Dig ${DEPTH_NAMES[w.depth]} wreck · DC ${digDC(s,w)} · relic ~${relicChance(s,w)}% · ${w.digs} left`,"eng",L):""}${why?`<span class="dim">${esc(why)}</span>`:""}</div>`); }
       rows.push(`<div class="btnrow">${btn("REP",`Repair hull · ${s.parts}/${R.MAX_PARTS} parts`,"eng",L)}${end()}</div>`); break; }
     case "loot": { const it=G.loot.item, leg=G.tour.great;
       p=it==="RELIC"?(leg?"LOOT · A RELIC (GREAT RUN: LEGENDARY)":"LOOT · A RELIC FROM THE OLD WORLD"):`LOOT · A ${PIECE_NAMES[it].toUpperCase()} PIECE`;
       sub=it==="RELIC"?`Keep it in the hold toward the relic win (${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}; a locked-on hit can steal it), or install it as ${s.cls==="RELIC"?3:2} pieces in one stat${leg?", past the normal ceiling":""}. Or break it down for 2 spare parts.`
-        :`Install it for good (${it==="HULL"?`+${smallHull(s)?3:2} hull`:it==="ENG"?"+1 energy":smallHull(s)?"+3 levels: small hull":"half a level: big hulls need two pieces per level"}), or break it down for 2 spare parts.`;
+        :`Install it for good (${it==="HULL"?`+${smallHull(s)?3:2} hull`:it==="ENG"?"half an energy point: two pieces per +1":smallHull(s)?"+3 to its rolls: small hull":"+1 to its rolls"}), or break it down for 2 spare parts.`;
       rows.push(`<div class="btnrow">${L.filter(m=>m.startsWith("LOOT:")).map(m=>{ const a=m.slice(5);
         return btn(m,a==="KEEP"?`Keep the relic (${relicsHeld(s)+1}/${TOUR.RELICS_TO_WIN})`:a==="SCRAP"?"Scrap it · +2 parts":a==="INSTALL"?`Install: ${PIECE_NAMES[it]}`:`Install in ${PIECE_NAMES[a]}`,a==="SCRAP"?"":"go",L); }).join("")}</div>`); break; }
     case "stage_over": { const T=G.tour, last=T.last;
       p=`STAGE ${T.stage}: ${last.winner?`P${last.winner} WINS (${last.how==="relic"?"3 RELICS":"SINKING"})`:"A DRAW"}`;
-      sub=`P${s.pid} picks the next map (★ suits your hull).${T.great?` Next: THE GREAT RUN.`:""}`;
-      rows.push(`<div class="btnrow"><span class="lab">NEXT MAP</span>${Object.entries(MAPS).map(([k,mp])=>`<button class="go" data-m="MAP:${k}" id="m-MAP-${k}" ${L.includes("MAP:"+k)?"":"disabled"} title="${esc(mp.text)}">${mp.name}${TOUR.FAVOURITE[s.cls]===k?" ★":""}</button>`).join("")}</div>`); break; }
+      sub=`P${s.pid} picks the weather and the next map (★ suits your hull) and starts with a full hull.${T.great?` Next: THE GREAT RUN.`:""}`;
+      const wx=UI.pickStorm||"CALM";
+      rows.push(`<div class="btnrow"><span class="lab">WEATHER</span>${[["CALM","Calm"],["STORM","Storm"]].map(([k,n])=>`<button data-ui="selstorm" data-v="${k}" id="sel-storm-${k}" class="${wx===k?"sel":""}" aria-pressed="${wx===k}">${n}</button>`).join("")}</div>`);
+      rows.push(`<div class="btnrow"><span class="lab">NEXT MAP</span>${Object.entries(MAPS).map(([k,mp])=>`<button class="go" data-m="MAP:${k}:${wx}" id="m-MAP-${k}" ${L.includes(`MAP:${k}:${wx}`)?"":"disabled"} title="${esc(mp.text)}">${mp.name}${TOUR.FAVOURITE[s.cls]===k?" ★":""}</button>`).join("")}</div>`); break; }
   }
   if(UI.busy) sub="…";
   const orders=L.filter(m=>m.startsWith("O:")).map(m=>{ const p=m.split(":"), c=s.crew[+p[1]-1], d=CREW_BY[c.key];

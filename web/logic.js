@@ -644,7 +644,7 @@ function legal(G){
     else { for(const f in FACTIONS) L.push(defaultCrewMove(s,f)); }   // examples; any valid crew is legal (see isLegal)
     return L;
   }
-  if(G.st==="stage_over"){ for(const m in MAPS) L.push("MAP:"+m); return L; }
+  if(G.st==="stage_over"){ for(const m in MAPS) for(const w of ["CALM","STORM"]) L.push(`MAP:${m}:${w}`); return L; }
   if(G.st==="loot") return lootLegal(G);
   const s=S(G);
   if(G.phase!=="CMD") s.crew.forEach((c,i)=>{ if(!orderBlock(G,s,c)){ if(c.key==="FORGE") for(const K of forgeChoices(s)) L.push(`O:${i+1}:${K}`); else L.push("O:"+(i+1)); } });
@@ -704,7 +704,8 @@ function apply(G,a){
   if(a.startsWith("O:")) { const p=a.split(":"); useOrder(G,+p[1]-1,p[2]); return G; }
   const [head,arg,arg2]=a.split(":");
   if(G.st==="loot"){ doLoot(G,arg); return G; }
-  if(G.st==="stage_over"){ log(G,`P${G.active+1} picks the next map: ${MAPS[arg].name}.`,"p"+(G.active+1)); betweenStages(G); newStage(G,arg); return G; }
+  if(G.st==="stage_over"){ G.cfg.storm=arg2==="STORM"; if(G.cfg.storm) G.windStart=hashStr("wind"+G.seed+":"+G.tour.stage)%6;
+    log(G,`P${G.active+1} picks the next map: ${MAPS[arg].name}, ${G.cfg.storm?"in a storm":"calm"}.`,"p"+(G.active+1)); betweenStages(G); newStage(G,arg); return G; }
   switch(G.st){
     case "draft":
       if(head==="SET"){ G.cfg={map:arg,mode:arg2,storm:null}; setTerrain(G.seed,arg); tell(G,"map"+arg,{});
@@ -800,6 +801,7 @@ function landAt(G,s,dest,crashed){
   s.f.moved=(s.f.moved||0)+hexDist(dest.q-s.q,dest.r-s.r);
   s.q=dest.q; s.r=dest.r;
   const tt=terrain(s.q,s.r);
+  if(isTour(G)&&tt===4&&moved){ const w=wreckAt(G,s.q,s.r); if(w.digs>0) log(G,`${shipName(s)} is over a ${DEPTH_NAMES[w.depth]} wreck (${w.digs} digs left). Dig it in ENG: d20 vs DC ${digDC(s,w)}${s.f.moved<=digSpeed(s)?", this turn":" — next turn, with ENG planned before NAV (too fast to dig now)"}.`,"ok"); }
   if(crashed){ log(G,`${shipName(s)} crashed into ${TERRAIN_NAMES[crashed].toLowerCase()} and bounced back!`,"bad"); tell(G,"crash",{p:cname(s)},s.fac); damage(G,s,has(s,"ECO")?1:R.CRASH_DMG); }
   if(landDmg(s,tt)&&moved&&s.hp>0){ log(G,tt===2?`${shipName(s)} grinds down on scree.`:`${shipName(s)} ploughs into a dune.`,"bad"); tell(G,tt===2?"scree":"dune",{p:cname(s)},s.fac); damage(G,s,landDmg(s,tt)); }
   const k=s.q+","+s.r;
@@ -966,6 +968,7 @@ function canDig(G,s){
   const w=wreckAt(G,s.q,s.r);
   return !!(w&&w.digs>0&&(s.f.moved||0)<=digSpeed(s));
 }
+const relicChance=(s,w)=>Math.min(100,Math.round(TOUR.LOOT[w.depth][0]*(w.hint?1.4:0.6)*TOUR.RELIC_ODDS*(smallHull(s)?1.5:1)));
 const digDC=(s,w)=>w.depth===2&&s.cls!=="HAULER"?TOUR.DEEP_DC:TOUR.DIG_DC[w.depth];
 function doDig(G){
   const s=S(G), w=wreckAt(G,s.q,s.r), dc=digDC(s,w);
@@ -989,7 +992,7 @@ function doDig(G){
   ev(G,{t:"order",pid:s.pid,text:item==="RELIC"?"RELIC!":PIECE_NAMES[item]+" piece"});
 }
 // stat levels: bst/dft/wpn in s.upg (roll bonuses), hull and energy direct. Small hulls gain 3 levels a piece,
-// big hulls half a level (two pieces per level). Ceiling +9 (Toma +11); legendary (Great Run relics) +13 (Toma +15).
+// big hulls one level. Energy is flexible, so it costs two pieces per point on every hull. Ceiling +9 (Toma +11); legendary (Great Run relics) +13 (Toma +15).
 const statCeil=(s,leg)=>(leg?TOUR.CEIL_LEG:TOUR.CEIL)+(s.cls==="RELIC"?2:0);
 const UPG_KEY={BST:"bst",DFT:"dft",WPN:"wpn"};
 function canInstall(s,K,leg){
@@ -1001,8 +1004,8 @@ function install(G,s,K,pieces,leg){
   if(!canInstall(s,K,leg)) return 0;
   let gain=0;
   if(K==="HULL"){ gain=Math.min(pieces*(smallHull(s)?3:2),CLASSES[s.cls].hull+(leg?12:8)-s.maxHp); s.maxHp+=gain; s.hp+=gain; }
-  else if(K==="ENG"){ gain=Math.min(pieces,(leg?8:6)-s.baseEnergy); s.baseEnergy+=gain; }
-  else { const k=UPG_KEY[K], acc=(s.acc[K]||0)+pieces*(smallHull(s)?3:0.5), lv=Math.floor(acc); s.acc[K]=acc-lv;
+  else if(K==="ENG"){ const acc=(s.acc.ENG||0)+pieces*0.5, lv=Math.floor(acc); s.acc.ENG=acc-lv; gain=Math.min(lv,(leg?8:6)-s.baseEnergy); s.baseEnergy+=gain; }   // energy: two pieces per point, any hull
+  else { const k=UPG_KEY[K], acc=(s.acc[K]||0)+pieces*(smallHull(s)?3:1), lv=Math.floor(acc); s.acc[K]=acc-lv;
     gain=Math.min(lv,statCeil(s,leg)-s.upg[k]); s.upg[k]+=gain; }
   s.installed.push(K);
   return gain;
@@ -1055,6 +1058,7 @@ function stageEnd(G,pid,how){
   T.last={winner:pid,how};
 }
 function betweenStages(G){
+  const champ=G.tour.last&&G.tour.last.winner;
   for(const s of G.ships){
     const r=relicsHeld(s); s.hold=s.hold.filter(x=>x!=="RELIC");
     if(r){ const n=addParts(s,2*r); log(G,`The Bazaar buys P${s.pid}'s ${r} relic${r>1?"s":""}: +${n} spare parts.`,"ok"); }
@@ -1065,6 +1069,7 @@ function betweenStages(G){
       s.hp=Math.ceil(s.maxHp/2);
       log(G,`P${s.pid} is towed out of the wreckage${lost.length?`, losing ${lost.map(k=>PIECE_NAMES[k]).join(" and ")}`:""}. Hull ${s.hp}.`,"bad");
     }
+    if(champ&&s.pid!==champ){ s.hp=s.maxHp; for(const k in s.dmg) s.dmg[k]=0; log(G,`P${s.pid}'s pit crew rebuilds the ship: full hull, every system mended.`,"ok"); continue; }   // the loser starts fresh
     let heal=0; while(s.parts>0&&s.hp<=s.maxHp-3){ s.parts--; s.hp+=3; heal+=3; }
     for(const k in s.dmg) if(s.dmg[k]>0&&s.parts>0){ s.parts--; s.dmg[k]=0; }
     if(heal) log(G,`P${s.pid} patches ${heal} hull in the pits.`,"ok");
@@ -1200,7 +1205,7 @@ function aiMove(G){
     const s=G.ships[actor(G)], su=aiSetup(G);
     return s.cls?aiCrew(G,s):`C:${su.cls}:${su.fac}`;
   }
-  if(G.st==="stage_over") return "MAP:"+TOUR.FAVOURITE[S(G).cls];
+  if(G.st==="stage_over") return `MAP:${TOUR.FAVOURITE[S(G).cls]}:${aiD6(G,"weather"+G.tour.stage)>=5?"STORM":"CALM"}`;
   if(G.st==="loot") return aiLoot(G,S(G));
   const s=S(G), o=other(G,s), P=aiPlan(G);
   const ord=aiOrder(G,s,o,P,L);
@@ -1273,4 +1278,4 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={TOUR,PIECES,isTour,wreckAt,canDig,digDC,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={TOUR,PIECES,isTour,relicChance,wreckAt,canDig,digDC,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
