@@ -456,7 +456,8 @@ function newShip(pid,q,r,o){
     f:{targeted:false,reloaded:false,shots:0,drift:false,locked:false,debuff:null},
     crew:[],evasive:false,surge:0,autoBoost:false,
     tailwind:false,storm:false,brace:false,jamW:false,lostPhase:null,
-    momentum:0,allHands:false,ram:false,relic:false,windFrom:null,upg:{bst:0,dft:0,wpn:0,hull:0}};
+    momentum:0,allHands:false,ram:false,relic:false,windFrom:null,upg:{bst:0,dft:0,wpn:0,hull:0},
+    hold:[],acc:{},installed:[],slowed:false,mastery:{}};
 }
 function newGame(seed){
   seed=(seed>>>0)||1; setTerrain(seed,"WASTE");
@@ -464,7 +465,7 @@ function newGame(seed){
     draft:{order:[0,1],idx:0},
     phase:"DRAFT",queue:[],qi:0,repeated:false,st:"draft",target:null,dc:0,aim:null,
     roll:null,winner:null,looted:[],turn:0,hits:0,log:[],story:[],ev:[],
-    cfg:null,relic:null,exits:null};
+    cfg:null,relic:null,exits:null,tour:null,wrecks:{},loot:null};
   tell(G,"open",{});
   return G;
 }
@@ -484,7 +485,7 @@ const crewSlots=s=>cls(s).crew||3;
 const songOfWind=s=>has(s,"WINDCAPT")&&s.hp*2<s.maxHp;
 const maxShots=s=>cls(s).shots||1;
 const has=(s,key)=>s.crew.some(c=>c.key===key&&!c.stun);
-function energyCap(s){ const p=s.hp/s.maxHp; if(p<R.HP_FAIL) return 0; if(p<R.HP_CRIT) return 1; return s.baseEnergy+(has(s,"TECH")?1:0); }
+function energyCap(s){ const p=s.hp/s.maxHp; if(p<R.HP_FAIL) return 0; if(p<R.HP_CRIT) return 1; return s.baseEnergy+(has(s,"TECH")?1:0)+(s.mastery&&s.mastery.ENG?1:0); }
 const energyUsed=s=>Math.max(0,s.sys.eng)+s.sys.bst+s.sys.dft+s.sys.wpn;
 const shutDown=s=>s.sys.eng<0;   // engine at −1: every system off; glide moves only, no attacks, no orders
 const hullPen=s=>(s.hp/s.maxHp<R.HP_FAIL?-1:0);
@@ -704,14 +705,15 @@ const kindred=s=>s.crew.filter(c=>CREW_BY[c.key].f===s.fac).length;
 function startTurn(G,idx){
   G.active=idx; const s=S(G); G.turn++;
   const w=windNow(G); s.windFrom=w; if(w!==null&&G.turn>1&&w!==G.lastWind){ log(G,`The storm turns: wind from the ${DIR_NAMES[w]}.`,"bad"); tell(G,"windTurn",{p:cname(s)},s.fac); } G.lastWind=w;
-  s.f={targeted:false,reloaded:false,shots:0,drift:false,locked:false,debuff:null,glide:false,lockUsed:false,aimHit:false};
+  s.f={targeted:false,reloaded:false,shots:0,drift:false,locked:false,debuff:null,glide:false,lockUsed:false,aimHit:false,moved:0,dug:false};
   s.evasive=false; s.brace=false; s.crew.forEach(c=>{ if(c.rest>0) c.rest--; });
   if(has(s,"MEDIC")&&s.crew.some(c=>c.stun)){ s.crew.forEach(c=>c.stun=false); log(G,`MAKAO tends the wounded: ${shipName(s)} crew back on their feet.`,"ok"); }
   G.repeated=false; G.phase="CMD"; G.queue=[]; G.qi=0; G.st="cmd"; G.target=null; G.roll=null; G.aim=null;
-  log(G,`— Turn ${G.turn}: Player ${s.pid} —`,"p"+s.pid);
+  log(G,`— Turn ${isTour(G)?G.turn-G.stageStart:G.turn}: Player ${s.pid} —`,"p"+s.pid);
   if(s.lostPhase) log(G,`Fire in the engines! ${shipName(s)} cannot use ${s.lostPhase} this turn.`,"bad");
   if(s.jamW) log(G,`${shipName(s)} weapons jammed: −2 to lock and attack this turn.`,"bad");
   if(s.storm) log(G,`${shipName(s)} is caught in a sandstorm: −2 to all rolls this turn.`,"bad");
+  if(s.slowed) log(G,`${shipName(s)} is stung and slowed: 1 hex at most this turn.`,"bad");
   integrity(G,s);
   const o=other(G,s);
   const near=hexDist(o.q-s.q,o.r-s.r)<=4;
@@ -721,7 +723,8 @@ function startTurn(G,idx){
 function endTurn(G){
   const s=S(G);
   s.jamW=false; s.lostPhase=null; s.surge=0; s.autoBoost=false; s.tailwind=false; s.storm=false; s.crew.forEach(c=>c.stun=false);
-  s.momentum=0; s.allHands=false; s.ram=false; s.jury=false;
+  s.momentum=0; s.allHands=false; s.ram=false; s.jury=false; s.slowed=false;
+  if(isTour(G)&&G.turn-G.stageStart>=TOUR.STAGE_TURNS){ log(G,"The stage clock runs out.","bad"); stageEnd(G,0,"draw"); return; }
   startTurn(G,G.ships.indexOf(other(G,s)));
 }
 const slotsAllowed=G=>S(G).lostPhase?2:3;
@@ -737,7 +740,7 @@ function navOption(s,speed,side){
   if(Math.abs(side)>maxSide(s)||speed<(cls(s).minSpeed||1)) return null;   // the Hulk never flies at speed 1
   // speed = hexes flown. Engine power only extends the reach (2 hexes per level); the DC is the same for everyone:
   // 8 + hexes + how sharp the turn is. Song of the Wind: turns add no DC.
-  if(speed>reach(s)) return null;
+  if(speed>reach(s)||(s.slowed&&speed>1)) return null;
   const c=cls(s);
   const [rq,rr]=navToCoords(s.o,side,speed-1);
   let [m,ok]=angleDifficulty(s.o,rq,rr,s.q,s.r,c); if(songOfWind(s)) m=0;
@@ -758,7 +761,7 @@ function glideOptions(G,s){
     if(ok) out.push({m:`GL:${off>0?"+":""}${off}:${n}`,q:s.q+dq*n,r:s.r+dr*n,off,n}); }
   return out;
 }
-const reach=s=>maxSpeed(s)+effEngine(s)*R.ENG_DIST_BONUS;   // top speed plus 2 hexes per engine level
+const reach=s=>maxSpeed(s)+effEngine(s)*R.ENG_DIST_BONUS+(s.mastery&&s.mastery.BST?2:0);   // top speed plus 2 hexes per engine level
 function allNavOptions(s){ const o=[]; for(let sp=1;sp<=reach(s);sp++) for(const sd of sides(s)){ const x=navOption(s,sp,sd); if(x) o.push(x);} return o; }
 // Firing arcs (range 1–3): normally 3 steps either side of the bow (all round at range 1, about 210° at
 // range 2, 140° at range 3). Trem broadsides: 2 steps per range (about 270° at range 2, 260° at 3).
@@ -781,6 +784,9 @@ function damage(G,s,n){
   else { log(G,`${shipName(s)} takes ${n} damage (${s.hp} left).`,"bad"); integrity(G,s); }
 }
 function checkWin(G){
+  if(G.st==="stage_over"||G.st==="over") return true;
+  if(isTour(G)){ const dead=G.ships.filter(s=>s.hp<=0);
+    if(dead.length){ stageEnd(G,dead.length===2?0:other(G,dead[0]).pid,"sink"); return true; } return false; }
   const alive=G.ships.filter(s=>s.hp>0);
   if(alive.length<=1){
     G.winner=alive[0]?alive[0].pid:0; G.st="over"; G.phase="OVER";
@@ -833,7 +839,7 @@ function orderBlock(G,s,c){
 }
 
 const FORGE_STATS=[["BST","bst"],["DFT","dft"],["WPN","wpn"],["HULL","hull"]];
-const forgeChoices=s=>FORGE_STATS.filter(([K,k])=>!s.upg[k]).map(([K])=>K);
+const forgeChoices=s=>FORGE_STATS.filter(([K,k])=>s.tour?canInstall(s,K,false):!s.upg[k]).map(([K])=>K);   // tournament: TALO installs a piece
 
 // ---------------- LEGAL MOVES ----------------
 function legal(G){
@@ -842,12 +848,14 @@ function legal(G){
   if(G.st==="draft"){
     const s=G.ships[actor(G)];
     // Player 1 picks the map and mode; Player 2 picks the weather before choosing a ship.
-    if(!G.cfg){ for(const m in MAPS) for(const md of ["DUEL","RELIC"]) L.push(`SET:${m}:${md}`); return L; }
+    if(!G.cfg){ for(const m in MAPS) for(const md of ["DUEL","RELIC","TOUR"]) L.push(`SET:${m}:${md}`); return L; }
     if(actor(G)===1&&G.cfg.storm===null){ L.push("WX:CALM","WX:STORM"); return L; }
     if(!s.cls){ for(const k in CLASSES) for(const f in FACTIONS) if(shipAllowed(k,f)) L.push("C:"+k+":"+f); }
     else { for(const f in FACTIONS) L.push(defaultCrewMove(s,f)); }   // examples; any valid crew is legal (see isLegal)
     return L;
   }
+  if(G.st==="stage_over"){ for(const m in MAPS) L.push("MAP:"+m); return L; }
+  if(G.st==="loot") return lootLegal(G);
   const s=S(G);
   if(G.phase!=="CMD") s.crew.forEach((c,i)=>{ if(!orderBlock(G,s,c)){ if(c.key==="FORGE") for(const K of forgeChoices(s)) L.push(`O:${i+1}:${K}`); else L.push("O:"+(i+1)); } });
   switch(G.st){
@@ -867,7 +875,7 @@ function legal(G){
       if(!s.f.targeted&&!s.f.locked&&!s.f.lockUsed&&s.f.drift) L.push("LOCK");   // one lock per turn; one shot per ATK phase, no ammo
       if(s.f.shots<maxShots(s)&&arcInfo(s,t)) L.push("FIRE");
       L.push("END"); break; }
-    case "atk_debuff": for(const [k] of DEBUFFS) L.push("AIM:"+k); break;
+    case "atk_debuff": for(const [k] of DEBUFFS) L.push("AIM:"+k); if(isTour(G)&&relicsHeld(tgt(G))) L.push("AIM:STEAL"); break;
     case "atk_dmg": L.push("DMG"); break;
     case "eng": {
       const cap=energyCap(s), used=energyUsed(s);
@@ -876,6 +884,7 @@ function legal(G){
         const b0=(s.f.sys0||s.sys)[k];
         if(used<cap&&!(k==="eng"&&s.sys.eng>=2)&&s.sys[k]<b0+1) L.push("+"+K);
         if((s.sys[k]>0||(k==="eng"&&s.sys.eng===0))&&s.sys[k]>b0-1) L.push("-"+K); }     // engine 0 → −1 shuts the ship down                  // engine 0 → −1 shuts the ship down
+      if(canDig(G,s)) L.push("DIG");
       if(s.parts>0&&s.hp<s.maxHp) L.push("REP");
       if(s.parts>0) for(const k in s.dmg) if(s.dmg[k]>0) L.push("FIX:"+k);          // repair one crippling hit
       L.push("END"); break; }
@@ -890,7 +899,8 @@ function validCrewMove(G,a){
   const keys=a.slice(5).split(",");
   const capts=keys.filter(k=>CREW_BY[k]&&CREW_BY[k].capt);
   return keys.length===crewSlots(s)&&new Set(keys).size===keys.length&&keys.every(k=>CREW_BY[k])
-    &&capts.length<=1&&capts.every(k=>CREW_BY[k].f===s.fac);              // one captain, of your own faction
+    &&capts.length<=1&&capts.every(k=>CREW_BY[k].f===s.fac)              // one captain, of your own faction
+    &&!(isTour(G)&&keys.some(k=>other(G,s).crew.some(c=>c.key===k)));    // tournament: every crew member is unique              // one captain, of your own faction
 }
 // The computer's crew for each faction, in pick order (a Hulk takes the 4th as well).
 const AI_CREW={MACHINE:["IRONCAPT","HARPOON","TECH","MECHANIC"],HEART:["CAPTAIN","GUNNER","MEDIC","BULWARK"],WIND:["WINDCAPT","ACE","SPOTTER","DRIFTER"]};
@@ -903,11 +913,14 @@ function apply(G,a){
   G.moves.push(a); G.ev=[];
   if(a.startsWith("O:")) { const p=a.split(":"); useOrder(G,+p[1]-1,p[2]); return G; }
   const [head,arg,arg2]=a.split(":");
+  if(G.st==="loot"){ doLoot(G,arg); return G; }
+  if(G.st==="stage_over"){ log(G,`P${G.active+1} picks the next map: ${MAPS[arg].name}.`,"p"+(G.active+1)); betweenStages(G); newStage(G,arg); return G; }
   switch(G.st){
     case "draft":
       if(head==="SET"){ G.cfg={map:arg,mode:arg2,storm:null}; setTerrain(G.seed,arg); tell(G,"map"+arg,{});
         if(arg2==="RELIC") G.relic={q:0,r:0,carrier:null};
-        log(G,`P1 picks the map: ${MAPS[arg].name}. Mode: ${arg2==="RELIC"?"Gilt Fleece":"Duel"}.`); break; }
+        if(arg2==="TOUR"){ G.ships.forEach(s=>s.tour=true); G.tour={stage:1,wins:[0,0],streak:{pid:0,n:0},history:[],great:false,last:null}; G.tseed=hashStr(G.seed+":stage:1")>>>0||1; setTerrain(G.tseed,arg); G.stageStart=0; }
+        log(G,`P1 picks the map: ${MAPS[arg].name}. Mode: ${arg2==="RELIC"?"Gilt Fleece":arg2==="TOUR"?"Grand Tournament":"Duel"}.`); break; }
       if(head==="WX"){ G.cfg.storm=arg==="STORM"; tell(G,G.cfg.storm?"storm":"calm",{}); if(G.cfg.storm) G.windStart=hashStr("wind"+G.seed)%6;
         log(G,G.cfg.storm?"P2 calls up a storm.":"P2 picks calm weather."); break; }
       draftMove(G,head,arg,arg2); break;
@@ -935,6 +948,7 @@ function apply(G,a){
       break;
     case "atk_debuff": { const s=S(G); s.f.targeted=true;
       if(arg==="HIT"){ s.f.aimHit=true; s.f.debuff=null; log(G,`Steady aim: +${R.LOCK_BONUS} to hit.`); }
+      else if(arg==="STEAL"){ s.f.aimHit=false; s.f.debuff="STEAL"; log(G,"Aiming at the enemy's hold: a hit tears a relic loose."); }
       else { s.f.aimHit=false; s.f.debuff=arg; log(G,`Aiming at enemy ${arg.toLowerCase()}.`); }
       G.st="atk_menu"; break; }
     case "atk_dmg": doDamage(G); break;
@@ -942,6 +956,7 @@ function apply(G,a){
       const s=S(G);
       if(a==="END"){ endPhase(G); break; }
       if(a==="REP"){ doRepair(G); break; }
+      if(a==="DIG"){ doDig(G); break; }
       if(head==="FIX"){ s.parts--; s.dmg[arg]=Math.max(0,s.dmg[arg]-R.CRIPPLE); log(G,`${shipName(s)} spends a spare part on its ${arg.toLowerCase()}: ${s.dmg[arg]?"−"+s.dmg[arg]+" left":"working again"}.`,"ok"); break; }
       const k=SYS_KEYS[a.slice(1)]; s.sys[k]+=a[0]==="+"?1:-1;
       if(k==="eng"&&s.sys.eng<0){ s.sys.bst=s.sys.dft=s.sys.wpn=0; log(G,`${shipName(s)} shuts down every system: glide only, no attacks, no orders.`,"bad"); }
@@ -992,12 +1007,13 @@ function doBoost(G,speed,side){
 function landAt(G,s,dest,crashed){
   ev(G,{t:"move",pid:s.pid,from:{q:s.q,r:s.r},to:dest});
   const moved=dest.q!==s.q||dest.r!==s.r;
+  s.f.moved=(s.f.moved||0)+hexDist(dest.q-s.q,dest.r-s.r);
   s.q=dest.q; s.r=dest.r;
   const tt=terrain(s.q,s.r);
   if(crashed){ log(G,`${shipName(s)} crashed into ${TERRAIN_NAMES[crashed].toLowerCase()} and bounced back!`,"bad"); tell(G,"crash",{p:cname(s)},s.fac); damage(G,s,has(s,"ECO")?1:R.CRASH_DMG); }
   if(landDmg(s,tt)&&moved&&s.hp>0){ log(G,tt===2?`${shipName(s)} grinds down on scree.`:`${shipName(s)} ploughs into a dune.`,"bad"); tell(G,tt===2?"scree":"dune",{p:cname(s)},s.fac); damage(G,s,landDmg(s,tt)); }
   const k=s.q+","+s.r;
-  if(tt===4&&!G.looted.includes(k)){ const n=addParts(s,cls(s).salvage||1); G.looted.push(k); log(G,n?`${shipName(s)} salvages a wreck: +${n} spare part${n>1?"s":""}.`:`${shipName(s)} strips a wreck, but the hold is full (${R.MAX_PARTS} parts).`,"ok"); tell(G,"wreck",{p:cname(s)},s.fac); }
+  if(tt===4&&!G.looted.includes(k)&&!isTour(G)){ const n=addParts(s,cls(s).salvage||1); G.looted.push(k); log(G,n?`${shipName(s)} salvages a wreck: +${n} spare part${n>1?"s":""}.`:`${shipName(s)} strips a wreck, but the hold is full (${R.MAX_PARTS} parts).`,"ok"); tell(G,"wreck",{p:cname(s)},s.fac); }
   const o=other(G,s);
   if(o.hp>0&&o.q===s.q&&o.r===s.r){
     if(s.ram){ log(G,"Ram! THESSA drives the bow straight into the enemy.","bad"); tell(G,"ramKestrel",{p:cname(s)}); damage(G,o,6); damage(G,s,1); }
@@ -1020,6 +1036,7 @@ function doDrift(G){
   if(G.st==="over"||checkWin(G)) return;
   s.f.drift=ok;
   if(ok){ log(G,"Drift stable. Set your heading.","ok"); G.st="nav_heading"; tell(G,"driftOk",{p:cname(s)},s.fac); }
+  else if(s.mastery&&s.mastery.DFT){ log(G,"Drift failed, but a master's hand keeps the helm. Set your heading.","bad"); G.st="nav_heading"; }
   else if(has(s,"WINDCAPT")){ log(G,"Drift failed, but KALI keeps the helm. Set your heading (no lock-on this turn).","bad"); tell(G,"driftFail",{p:cname(s)},s.fac); G.st="nav_heading"; }
   else { if(G.nat!==1) s.o=mod(s.o+(rnd(G,2)===1?-1:1),6); log(G,`Drift failed — spun out to ${DIR_NAMES[s.o]}.`,"bad"); tell(G,"driftFail",{p:cname(s)},s.fac); G.st="done"; }
 }
@@ -1040,6 +1057,7 @@ function doFire(G){
     if(G.st==="over"||checkWin(G)) return;
     ev(G,{t:"shot",from:s.pid,to:t.pid,hit});
     if(hit) hits++;
+    if(hit&&G.roll.die>=19&&s.mastery&&s.mastery.WPN) s.f.dbl=true;
   }
   G.hits=hits;
   const ok=hits>0;
@@ -1051,15 +1069,23 @@ function doDamage(G){
   s.f.hit=true;
   tell(G,"hit",{p:cname(s),t:cname(t)},s.fac);
   for(let i=0;i<hits&&t.hp>0;i++){
-    const v=rnd(G,6), mods=[[R.DMG_BONUS,"base"],[s.sys.wpn,"WPN"],[s.upg.wpn,"forged"],[cls(s).dmg,"hull class"],[-crip(s,"WEAPONS"),"crippled"],
-      [has(s,"HARPOON")?1:0,"FILOK"],[s.fac==="MACHINE"?1:0,"Mirdun"],[t.brace?-3:0,"brace"]].filter(x=>x[0]!==0);
-    const raw=Math.max(1,v+mods.reduce((a,x)=>a+x[0],0)), n=cls(s).half?Math.ceil(raw/2):raw;
+    const tour=isTour(G), mods=[[R.DMG_BONUS,"base"],[s.sys.wpn,"WPN"],[tour?0:s.upg.wpn,"forged"],[cls(s).dmg,"hull class"],[-crip(s,"WEAPONS"),"crippled"],
+      [has(s,"HARPOON")?1:0,"FILOK"],[s.fac==="MACHINE"?1:0,"Mirdun"],[t.brace?-3:0,"brace"],[tour&&s.cls==="SKIFF"?-2:0,"light guns"],
+      [tour&&t.cls==="HAULER"?-TOUR.HULK_ARMOR:0,"Hulk plating"],[tour&&t.mastery.HULL&&!t.hardHit?-2:0,"mastered hull"]].filter(x=>x[0]!==0), v=rnd(G,6);
+    let raw=Math.max(1,v+mods.reduce((a,x)=>a+x[0],0)); if(s.f.dbl){ raw*=2; mods.push([raw/2,"mastered weapons ×2"]); }
+    if(tour&&t.mastery.HULL) t.hardHit=true;
+    const n=cls(s).half?Math.ceil(raw/2):raw;
     if(cls(s).half) mods.push([n-raw,"twin guns ½"]);
     G.roll={label:hits>1?`DAMAGE ${i+1}/${hits}`:"DAMAGE",sides:6,die:v,mods,total:n,dmg:true,pid:s.pid};
     ev(G,{t:"roll",roll:{...G.roll}});
     damage(G,t,n);
   }
-  G.hits=0;
+  G.hits=0; s.f.dbl=false;
+  if(isTour(G)){
+    if(checkWin(G)) return;
+    if(s.f.debuff==="STEAL"){ s.f.debuff=null; s.f.locked=false; if(steal(G,s,t)) return; }
+    else if(s.cls==="SKIFF"&&!s.f.debuff) sting(G,s,t);
+  }
   if(t.hp>0&&t.relic&&s.f.locked){ t.relic=false; G.relic={q:t.q,r:t.r,carrier:null};  // only a locked-on hit knocks the relic loose
     log(G,`${shipName(t)} takes an aimed hit and drops the relic! It lies on the sand, free for anyone.`,"bad"); tell(G,"relicLost",{p:cname(t)},t.fac); }
   if(t.hp>0&&s.f.debuff){
@@ -1100,7 +1126,8 @@ function useOrder(G,i,arg){
     case "ECO": other(G,s).storm=true; break;
     case "MEDIC": { const h=Math.min(3,s.maxHp-s.hp); s.hp+=h; log(G,`MAKAO patches ${h} hull.`,"ok"); integrity(G,s); break; }
     case "WINDCAPT": s.tailwind=true; break;
-    case "FORGE": { const k=FORGE_STATS.find(x=>x[0]===arg)[1]; s.parts--; s.upg[k]=1;
+    case "FORGE": if(s.tour){ s.parts--; const n=install(G,s,arg,1,false); log(G,`TALO forges a ${PIECE_NAMES[arg]} piece from a spare part: ${n?"+"+n:"progress toward the next level"}.`,"ok"); break; }
+      { const k=FORGE_STATS.find(x=>x[0]===arg)[1]; s.parts--; s.upg[k]=1;
       if(k==="hull"){ s.maxHp+=2; s.hp+=2; } log(G,`TALO forges: ${arg==="HULL"?"+2 hull":"+1 "+arg} for the rest of the game.`,"ok"); break; }
     case "ELDER": { const up=s.crew.filter(x=>x!==c&&x.rest>0); up.forEach(x=>x.rest=0);
       log(G,`All hands: ${up.map(x=>CREW_BY[x.key].name).join(", ")} ready again.`,"crew"); break; }
@@ -1113,6 +1140,157 @@ function useOrder(G,i,arg){
     for(const [k,v] of [["p",cname(s)],["t",cname(other(G,s))]]) x=x.split("{"+k+"}").join(v); G.story.unshift(x); if(G.story.length>40) G.story.pop(); ev(G,{t:"story",text:x}); }
   else tell(G,"order",{c:d.name,p:cname(s),o:d.order},s.fac);
   ev(G,{t:"order",pid:s.pid,text:d.order});
+}
+
+// ---------------- THE GRAND TOURNAMENT ----------------
+// A festival of the bazaars and the faction conglomerates: one ship, one crew, stage after stage.
+// A stage is won by sinking the enemy or by holding 3 relics. Two stage wins in a row win the tournament
+// (after 5 stages: the most stage wins). At match point the next stage is the Great Run.
+// Wrecks are dug in the ENG phase (d20 vs the wreck's depth): relics, pieces (permanent upgrades) or scrap.
+// Damage, parts and upgrades carry over; between stages the Bazaar buys the relics for parts.
+const TOUR={STAGE_TURNS:36,RELIC_ODDS:1.5,MAX_STAGES:5,RELICS_TO_WIN:3,DIGS:4,DIG_DC:[7,11,15],DEEP_DC:19,CEIL:9,CEIL_LEG:13,
+  HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},DIG_BONUS:{HAULER:2},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
+  LOOT:[[10,40,50],[30,50,20],[55,40,5]],                                   // relic, piece, scrap (%) by depth
+  DEPTHS:{WASTE:[45,40,15],CANYON:[35,45,20],LABYRINTH:[10,35,55]},        // shallow, buried, deep (%) by map
+  FAVOURITE:{SKIFF:"WASTE",HAULER:"LABYRINTH",DREAD:"CANYON",RELIC:"WASTE"},
+  STING:{RELIC:"DRIFT",SKIFF:"DRIFT",DREAD:"WEAPONS",HAULER:"WEAPONS"}, HULK_ARMOR:2};
+const PIECES=["BST","DFT","WPN","HULL","ENG"];
+const PIECE_NAMES={BST:"boost",DFT:"drift",WPN:"weapons",HULL:"hull",ENG:"energy",RELIC:"relic"};
+const DEPTH_NAMES=["shallow","buried","deep"];
+const isTour=G=>!!(G.cfg&&G.cfg.mode==="TOUR");
+const smallHull=s=>s.cls==="SKIFF"||s.cls==="RELIC";
+const relicsHeld=s=>(s.hold||[]).filter(x=>x==="RELIC").length;
+const holdCap=s=>TOUR.HOLD[s.cls]||4;
+const tSeed=G=>G.tseed||G.seed;
+// a wreck's depth and its digs left (depth from the stage's terrain seed: same for both players)
+function wreckAt(G,q,r){
+  if(terrain(q,r)!==4) return null;
+  const k=q+","+r, h=hashStr(tSeed(G)+":w:"+k)%100, D=TOUR.DEPTHS[G.cfg.map]||TOUR.DEPTHS.WASTE;
+  const depth=h<D[0]?0:h<D[0]+D[1]?1:2, hint=hashStr(tSeed(G)+":h:"+k)%100<TOUR.LOOT[depth][0];
+  const digs=G.wrecks&&k in G.wrecks?G.wrecks[k]:TOUR.DIGS;
+  return {k,q,r,depth,hint,digs};
+}
+const digSpeed=s=>TOUR.DIG_SPEED[s.cls]||1;
+function canDig(G,s){
+  if(!isTour(G)||shutDown(s)) return false;
+  const w=wreckAt(G,s.q,s.r);
+  return !!(w&&w.digs>0&&(s.f.moved||0)<=digSpeed(s));
+}
+const digDC=(s,w)=>w.depth===2&&s.cls!=="HAULER"?TOUR.DEEP_DC:TOUR.DIG_DC[w.depth];
+function doDig(G){
+  const s=S(G), w=wreckAt(G,s.q,s.r), dc=digDC(s,w);
+  G.wrecks[w.k]=w.digs-1; if(w.digs-1<=0&&!G.looted.includes(w.k)) G.looted.push(w.k);
+  const ok=rollCheck(G,`DIG (${DEPTH_NAMES[w.depth]})`,20,[[TOUR.DIG_BONUS[s.cls]||0,"hull class"],[hullPen(s),"hull"],...crewMods(s,"DIG",null,true)],dc,"DC",s.pid);
+  if(G.st==="over"||checkWin(G)) return;
+  s.f.dug=true;
+  if(!ok){
+    if(G.nat===1){ log(G,"The wreck collapses on the diggers!","bad"); damage(G,s,2); if(checkWin(G)) return; }
+    else if(rnd(G,2)===1&&addParts(s,1)) log(G,"Nothing worth keeping, but a spare part comes up with the sand.","ok");
+    else log(G,"The dig turns up only sand.","bad");
+    return;
+  }
+  if(G.roll.total>=dc+5&&addParts(s,1)) log(G,"A clean dig: +1 spare part as well.","ok");
+  const L=TOUR.LOOT[w.depth], relicP=L[0]*(w.hint?1.4:0.6)*TOUR.RELIC_ODDS*(smallHull(s)?1.5:1), u=rnd(G,1000)/10;
+  const item=u<relicP?"RELIC":u<relicP+L[1]?PIECES[rnd(G,PIECES.length)-1]:"SCRAP";
+  if(item==="SCRAP"){ const n=addParts(s,1); log(G,n?"Scrap: +1 spare part.":"Scrap, but the hold for parts is full.","ok"); tell(G,"wreck",{p:cname(s)},s.fac); return; }
+  G.loot={item}; G.st="loot";
+  log(G,item==="RELIC"?`${shipName(s)} digs up a RELIC from the old world!`:`${shipName(s)} digs up a ${PIECE_NAMES[item]} piece.`,"ok");
+  tell(G,item==="RELIC"?"relic":"wreck",{p:cname(s)},s.fac);
+  ev(G,{t:"order",pid:s.pid,text:item==="RELIC"?"RELIC!":PIECE_NAMES[item]+" piece"});
+}
+// stat levels: bst/dft/wpn in s.upg (roll bonuses), hull and energy direct. Small hulls gain 3 levels a piece,
+// big hulls half a level (two pieces per level). Ceiling +9 (Toma +11); legendary (Great Run relics) +13 (Toma +15).
+const statCeil=(s,leg)=>(leg?TOUR.CEIL_LEG:TOUR.CEIL)+(s.cls==="RELIC"?2:0);
+const UPG_KEY={BST:"bst",DFT:"dft",WPN:"wpn"};
+function canInstall(s,K,leg){
+  if(K==="HULL") return s.maxHp<CLASSES[s.cls].hull+(leg?12:8);
+  if(K==="ENG") return s.baseEnergy<(leg?8:6);
+  return (s.upg[UPG_KEY[K]]||0)<statCeil(s,leg);
+}
+function install(G,s,K,pieces,leg){
+  if(!canInstall(s,K,leg)) return 0;
+  let gain=0;
+  if(K==="HULL"){ gain=Math.min(pieces*(smallHull(s)?3:2),CLASSES[s.cls].hull+(leg?12:8)-s.maxHp); s.maxHp+=gain; s.hp+=gain; }
+  else if(K==="ENG"){ gain=Math.min(pieces,(leg?8:6)-s.baseEnergy); s.baseEnergy+=gain; }
+  else { const k=UPG_KEY[K], acc=(s.acc[K]||0)+pieces*(smallHull(s)?3:0.5), lv=Math.floor(acc); s.acc[K]=acc-lv;
+    gain=Math.min(lv,statCeil(s,leg)-s.upg[k]); s.upg[k]+=gain; }
+  s.installed.push(K);
+  return gain;
+}
+const mastered=(G,s,K)=>isTour(G)&&G.tour.great&&(K==="HULL"?s.maxHp>=CLASSES[s.cls].hull+8:K==="ENG"?s.baseEnergy>=6:(s.upg[UPG_KEY[K]]||0)>=TOUR.CEIL);
+function lootLegal(G){
+  const s=S(G), it=G.loot.item, L=[], leg=G.tour.great;
+  if(it==="RELIC"){ if(relicsHeld(s)<holdCap(s)&&s.hold.length<holdCap(s)) L.push("LOOT:KEEP"); for(const K of PIECES) if(canInstall(s,K,leg)) L.push("LOOT:"+K); }
+  else if(canInstall(s,it,false)) L.push("LOOT:INSTALL");
+  L.push("LOOT:SCRAP");
+  return L;
+}
+function doLoot(G,arg){
+  const s=S(G), it=G.loot.item, leg=G.tour.great; G.loot=null; G.st="eng";
+  if(arg==="SCRAP"){ const n=addParts(s,2); log(G,`${it==="RELIC"?"The relic":"The piece"} is broken down: +${n} spare parts.`,"ok"); return; }
+  if(arg==="KEEP"){ s.hold.push("RELIC"); log(G,`${shipName(s)} stows the relic: ${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}.`,"ok"); relicWin(G,s); return; }
+  const K=arg==="INSTALL"?it:arg, n=install(G,s,K,it==="RELIC"?(s.cls==="RELIC"?3:2):1,it==="RELIC"&&leg);
+  log(G,`${shipName(s)} installs ${it==="RELIC"?(leg?"a LEGENDARY relic":"the relic"):"the piece"} in ${PIECE_NAMES[K]}: ${n?"+"+n+(K==="HULL"?" hull":K==="ENG"?" energy":" to "+PIECE_NAMES[K]+" rolls"):"progress toward the next level"}.`,"ok");
+}
+function relicWin(G,s){ if(relicsHeld(s)>=TOUR.RELICS_TO_WIN){ log(G,`${shipName(s)} holds ${TOUR.RELICS_TO_WIN} relics!`,"ok"); stageEnd(G,s.pid,"relic"); return true; } return false; }
+function steal(G,s,t){
+  let n=TOUR.STEAL[s.cls]||1, got=0;
+  while(n-->0&&t.hold.length){ const i=t.hold.indexOf("RELIC")>=0?t.hold.indexOf("RELIC"):t.hold.length-1, it=t.hold.splice(i,1)[0];
+    if(s.hold.length<holdCap(s)){ s.hold.push(it); got++; } }
+  log(G,got?`${shipName(s)} rips ${got} relic${got>1?"s":""} out of ${shipName(t)}'s hold!`:`${shipName(t)}'s relic is lost in the sand.`,got?"ok":"bad");
+  tell(G,"relicLost",{p:cname(t)},t.fac);
+  return relicWin(G,s);
+}
+// the Lembo's sting: every hit without a lock cripples what the target needs most and slows it next turn
+function sting(G,s,t){
+  const k=TOUR.STING[t.cls]||"DRIFT"; t.dmg[k]+=R.CRIPPLE; t.slowed=true;
+  log(G,`The Lembo stings: ${shipName(t)} ${k.toLowerCase()} −${R.CRIPPLE}, and it can fly only 1 hex next turn.`,"bad");
+}
+function stageEnd(G,pid,how){
+  const T=G.tour, st=T.stage;
+  T.history.push({stage:st,map:G.cfg.map,winner:pid,how,great:T.great});
+  if(pid){ T.wins[pid-1]++; T.streak=T.streak.pid===pid?{pid,n:T.streak.n+1}:{pid,n:1}; }
+  else T.streak={pid:0,n:0};                                               // a draw breaks every streak
+  const w=pid?G.ships[pid-1]:null;
+  log(G,pid?`STAGE ${st} to Player ${pid} (${how==="relic"?"3 relics":"sunk the enemy"}).`:`STAGE ${st}: a draw. Every streak is broken.`,pid?"p"+pid:"");
+  if(w) tell(G,"win",{p:cname(w)},w.fac);
+  let champ=null;
+  if(T.streak.n>=2) champ=T.streak.pid;
+  else if(st>=TOUR.MAX_STAGES) champ=T.wins[0]>T.wins[1]?1:T.wins[1]>T.wins[0]?2:0;
+  if(champ!==null){ G.winner=champ; G.st="over"; G.phase="OVER"; G.tourOver=true;
+    log(G,champ?`PLAYER ${champ} WINS THE GRAND TOURNAMENT!`:"The tournament ends level: no champion.",champ?"ok":""); return; }
+  T.great=T.streak.n===1;                                                 // match point: the next stage is the Great Run
+  G.st="stage_over"; G.phase="STAGE";
+  G.active=pid?2-pid:(T.wins[0]<=T.wins[1]?0:1);                            // the loser picks the next map
+  T.last={winner:pid,how};
+}
+function betweenStages(G){
+  for(const s of G.ships){
+    const r=relicsHeld(s); s.hold=s.hold.filter(x=>x!=="RELIC");
+    if(r){ const n=addParts(s,2*r); log(G,`The Bazaar buys P${s.pid}'s ${r} relic${r>1?"s":""}: +${n} spare parts.`,"ok"); }
+    if(s.hp<=0){
+      const lost=[]; for(let i=0;i<2&&s.installed.length;i++){ const K=s.installed.splice(rnd(G,s.installed.length)-1,1)[0]; lost.push(K);
+        if(K==="HULL") s.maxHp=Math.max(CLASSES[s.cls].hull,s.maxHp-(smallHull(s)?3:2)); else if(K==="ENG") s.baseEnergy=Math.max(CLASSES[s.cls].energy,s.baseEnergy-1);
+        else s.upg[UPG_KEY[K]]=Math.max(0,s.upg[UPG_KEY[K]]-(smallHull(s)?3:1)); }
+      s.hp=Math.ceil(s.maxHp/2);
+      log(G,`P${s.pid} is towed out of the wreckage${lost.length?`, losing ${lost.map(k=>PIECE_NAMES[k]).join(" and ")}`:""}. Hull ${s.hp}.`,"bad");
+    }
+    let heal=0; while(s.parts>0&&s.hp<=s.maxHp-3){ s.parts--; s.hp+=3; heal+=3; }
+    for(const k in s.dmg) if(s.dmg[k]>0&&s.parts>0){ s.parts--; s.dmg[k]=0; }
+    if(heal) log(G,`P${s.pid} patches ${heal} hull in the pits.`,"ok");
+  }
+}
+function newStage(G,map){
+  const T=G.tour; T.stage++; G.cfg.map=map; G.tseed=hashStr(G.seed+":stage:"+T.stage)>>>0||1; setTerrain(G.tseed,map);
+  G.looted=[]; G.wrecks={}; G.loot=null; G.stageStart=G.turn;
+  SPAWNS.forEach((p,i)=>{ const s=G.ships[i]; s.q=p[0]; s.r=p[1]; s.o=p[2];
+    s.sys={eng:0,bst:0,dft:0,wpn:0}; s.crew.forEach(c=>{ c.rest=0; c.stun=false; }); s.slowed=false; s.hardHit=false;
+    s.mastery=T.great?Object.fromEntries(PIECES.filter(K=>mastered(G,s,K)).map(K=>[K,true])):{};
+    Object.assign(s,{evasive:false,surge:0,autoBoost:false,tailwind:false,storm:false,brace:false,jamW:false,lostPhase:null,momentum:0,ram:false,jury:false}); });
+  log(G,`=== STAGE ${T.stage}: ${MAPS[map].name}${T.great?" — THE GREAT RUN":""} ===`,"p"+(G.active+1));
+  if(T.great) log(G,"The Great Run: relics now turn installed pieces LEGENDARY, and every stat at its ceiling is mastered.","ok");
+  tell(G,"map"+map,{});
+  startTurn(G,G.active);                                                   // the loser of the last stage flies first
 }
 
 // ---------------- COMPUTER OPPONENT ----------------
@@ -1196,24 +1374,55 @@ function aiOrder(G,s,o,P,L){
     for(const k of P.engage?["WPN","HULL","BST","DFT"]:["HULL","BST","DFT","WPN"]){ const m=forge.find(x=>x.endsWith(":"+k)); if(m) return m; } }
   return ms[0];
 }
+// TOURNAMENT: the computer digs. It stays on a wreck while it has digs left, otherwise heads for the nearest
+// wreck that still holds something, and only turns to fight when the enemy is close (or carries relics to steal).
+function nearestWreck(G,s){
+  let best=null, bd=99;
+  for(let d=0;d<=12&&!best;d++) for(const [q,r] of (d?ring(d):[[0,0]])){ const w=wreckAt(G,s.q+q,s.r+r); if(w&&w.digs>0&&d<bd){ best=w; bd=d; } }
+  return best;
+}
+function aiGoal(G,s,o,P){
+  if(!isTour(G)) return G.relic&&!G.relic.carrier?G.relic:s.relic&&G.exits?G.exits[s.pid-1]:null;
+  const near=hexDist(o.q-s.q,o.r-s.r);
+  if(relicsHeld(o)&&near<=8) return null;                                 // a fat hold to rob: fight
+  if(P.engage&&near<=4) return null;
+  return nearestWreck(G,s);
+}
+function aiCrew(G,s){
+  const taken=new Set(isTour(G)?other(G,s).crew.map(c=>c.key):[]), n=crewSlots(s), out=[];
+  const pool=[...AI_CREW[s.fac],...CREW.filter(c=>c.f===s.fac&&!c.capt).map(c=>c.key),...CREW.filter(c=>!c.capt).map(c=>c.key)];
+  for(const k of pool) if(out.length<n&&!taken.has(k)&&!out.includes(k)&&(!CREW_BY[k].capt||(CREW_BY[k].f===s.fac&&!out.some(x=>CREW_BY[x].capt)))) out.push(k);
+  return "CREW:"+out.join(",");
+}
+function aiLoot(G,s){
+  const L=lootLegal(G), it=G.loot.item;
+  if(it!=="RELIC") return L.includes("LOOT:INSTALL")?"LOOT:INSTALL":"LOOT:SCRAP";
+  if(L.includes("LOOT:KEEP")&&(relicsHeld(s)>=1||s.cls!=="RELIC")) return "LOOT:KEEP";  // the Toma builds before it hoards
+  const pref={SKIFF:["DFT","BST","HULL","WPN"],HAULER:["WPN","HULL","ENG","BST"],DREAD:["WPN","HULL","DFT","BST"],RELIC:["WPN","DFT","HULL","ENG"]}[s.cls];
+  for(const K of pref) if(L.includes("LOOT:"+K)) return "LOOT:"+K;
+  return L[0];
+}
 function aiMove(G){
   const L=legal(G); if(!L.length) return null;
   if(G.st==="draft"){
     if(!G.cfg){ const r=aiD6(G,"map"); return `SET:${r<=2?"WASTE":r<=4?"CANYON":"LABYRINTH"}:DUEL`; }
     if(L[0].startsWith("WX:")) return aiD6(G,"weather")>=5?"WX:STORM":"WX:CALM";
     const s=G.ships[actor(G)], su=aiSetup(G);
-    return s.cls?defaultCrewMove(s,s.fac):`C:${su.cls}:${su.fac}`;
+    return s.cls?aiCrew(G,s):`C:${su.cls}:${su.fac}`;
   }
+  if(G.st==="stage_over") return "MAP:"+TOUR.FAVOURITE[S(G).cls];
+  if(G.st==="loot") return aiLoot(G,S(G));
   const s=S(G), o=other(G,s), P=aiPlan(G);
   const ord=aiOrder(G,s,o,P,L);
   if(ord&&!["atk_debuff","atk_dmg","nav_drift"].includes(G.st)) return ord;
   const toward=aiDirToward(s,o.q,o.r), want=P.engage?toward:mod(toward+3,6);
   switch(G.st){
     case "cmd": { const boxed=!allNavOptions(s).length||shutDown(s);                 // boxed in (or shut down): ENG first
-      const plan=boxed?["ENG","NAV","ATK"]:P.engage?["NAV","ATK","ENG"]:["ENG","NAV","ATK"]; return "Q:"+plan.find(p=>!G.queue.includes(p)&&p!==s.lostPhase); }
+      const plan=boxed||canDig(G,s)?["ENG","NAV","ATK"]:P.engage?["NAV","ATK","ENG"]:["ENG","NAV","ATK"]; return "Q:"+plan.find(p=>!G.queue.includes(p)&&p!==s.lostPhase); }
     case "nav_pick": {
+      if(isTour(G)&&s.f.dug){ const w=wreckAt(G,s.q,s.r), g=aiGoal(G,s,o,P); if(w&&w.digs>0&&g&&g.k===w.k) return "END"; }   // more to dig here: stay
       if(shutDown(s)){                                                               // glide: same goals as a normal move
-        const goal=G.relic&&!G.relic.carrier?G.relic:s.relic&&G.exits?G.exits[s.pid-1]:null, gs=glideOptions(G,s).filter(g=>g.n);
+        const goal=aiGoal(G,s,o,P), gs=glideOptions(G,s).filter(g=>g.n);
         if(!gs.length) return "GL:0:0";
         const d=x=>goal?hexDist(goal.q-x.q,goal.r-x.r):P.engage?Math.abs(hexDist(o.q-x.q,o.r-x.r)-2):-hexDist(o.q-x.q,o.r-x.r);
         return gs.slice().sort((a,b)=>d(a)-d(b)||landDmg(s,terrain(a.q,a.r))-landDmg(s,terrain(b.q,b.r)))[0].m; }
@@ -1227,7 +1436,7 @@ function aiMove(G){
       const dist=x=>hexDist(o.q-x.q,o.r-x.r);
       let pool;
       // Gilt Fleece: a free relic is the goal; the carrier heads for its exit
-      const goal=G.relic&&!G.relic.carrier?G.relic:s.relic&&G.exits?G.exits[s.pid-1]:null;
+      const goal=aiGoal(G,s,o,P);
       if(goal){ const gd=x=>hexDist(goal.q-x.q,goal.r-x.r), m=Math.min(...opts.map(gd)); pool=opts.filter(x=>gd(x)===m); }
       else if(P.engage){ pool=opts.filter(x=>dist(x)>=1&&dist(x)<=3); const seen=pool.filter(x=>lineOfSight(x.q,x.r,o.q,o.r)); if(seen.length) pool=seen; if(!pool.length){ const m=Math.min(...opts.map(dist)); pool=opts.filter(x=>dist(x)===m); } }
       else { const m=Math.max(...opts.map(dist)); pool=opts.filter(x=>dist(x)===m); }
@@ -1235,7 +1444,7 @@ function aiMove(G){
       const c=pool[0]; return `B:${c.speed}:${c.side>0?"+":""}${c.side}`;
     }
     case "nav_drift": return "DRIFT";
-    case "nav_heading": { const goal=G.relic&&!G.relic.carrier?G.relic:s.relic&&G.exits?G.exits[s.pid-1]:null;
+    case "nav_heading": { const goal=aiGoal(G,s,o,P);
       const pick=openDir(s,goal?aiDirToward(s,goal.q,goal.r):want);
       if(L.includes("H:"+DIR_NAMES[pick])) return "H:"+DIR_NAMES[pick];
       return L.slice().sort((a,b)=>Math.min(mod(DIR_NAMES.indexOf(a.slice(2))-pick,6),mod(pick-DIR_NAMES.indexOf(a.slice(2)),6))-Math.min(mod(DIR_NAMES.indexOf(b.slice(2))-pick,6),mod(pick-DIR_NAMES.indexOf(b.slice(2)),6)))[0]; }
@@ -1245,10 +1454,11 @@ function aiMove(G){
       if(L.includes("LOCK")) return "LOCK";
       if(L.includes("FIRE")) return "FIRE";
       return "END";
-    case "atk_debuff": { const r=aiD6(G,"crit"+G.moves.length); return "AIM:"+(r<=2?"HIT":r<=4?"WEAPONS":r===5?"SPEED":"CREW"); }
+    case "atk_debuff": { if(L.includes("AIM:STEAL")) return "AIM:STEAL"; const r=aiD6(G,"crit"+G.moves.length); return "AIM:"+(r<=2?"HIT":r<=4?"WEAPONS":r===5?"SPEED":"CREW"); }
     case "atk_dmg": return "DMG";
     case "eng":
       if(L.includes("REP")&&s.hp*2<s.maxHp) return "REP";
+      if(L.includes("DIG")) return "DIG";
       { const fx=(P.engage?["WEAPONS","SPEED","BOOST","DRIFT"]:["SPEED","BOOST","DRIFT","WEAPONS"]).find(k=>L.includes("FIX:"+k)); if(fx) return "FIX:"+fx; }   // fix crippled systems
       if(shutDown(s)) return allNavOptions({...s,sys:{...s.sys,eng:0}}).length?"+ENG":"END";   // restart once a course is open
       if(s.sys.eng===0&&!allNavOptions(s).length&&G.queue.slice(G.qi+1).includes("NAV")&&L.includes("-ENG")) return "-ENG";   // boxed in: shut down and glide
@@ -1273,7 +1483,7 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={TOUR,PIECES,isTour,wreckAt,canDig,digDC,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
 </script>
 <script>
 // Story plates: the ink sketches in art/sketches as pixel art (generated by art/tools/embed_plates.py)
@@ -1443,6 +1653,7 @@ async function runAI(){
         UI.aiNote=`Computer rolls: faction d6 ${su.rolls[0]} → ${FACTIONS[su.fac].name}, ship d6 ${su.rolls[1]} → ${CLASSES[su.cls].name}.`;
         log(G,UI.aiNote,"crew");
       }
+      if(G.st==="stage_over") UI.aiNote="Computer picks its favourite map for its hull.";
       if(G.st==="cmd"&&!G.queue.length){
         const p=aiPlan(G);
         UI.aiNote=`Computer rolls: intent d6 ${p.intent} → ${p.engage?"ENGAGE":"ESCAPE"}${p.healthy?"":" (hurt: needs 4+)"}, style d6 ${p.style} → ${p.risky?"RISKY":"EASY"}.`;
@@ -1706,9 +1917,9 @@ function fogEnd(){
     const lv=Math.min(1,Math.floor(f*5+BAYER[by+((x>>1)&3)])/5); d[o]=22; d[o+1]=15; d[o+2]=8; d[o+3]=lv*255; } }
   fogOut.getContext("2d").putImageData(fogImg,0,0); ctx.drawImage(fogOut,0,0); }
 function drawTerrain(cs){
-  setTerrain(G.seed,G.cfg?G.cfg.map:"WASTE");
+  setTerrain(tSeed(G),G.cfg?G.cfg.map:"WASTE");
   sideColors();
-  const tk=[G.seed,G.cfg&&G.cfg.map,G.looted.join(";")].join("|");
+  const tk=[tSeed(G),G.cfg&&G.cfg.map,G.looted.join(";")].join("|");
   if(tk!==tilesKey||tiles.size>400){ tiles.clear(); tilesKey=tk; }
   const looted=new Set(G.looted), ox=Math.floor(cam.x-W/2), oy=Math.floor(cam.y-H/2);
   ctx.fillStyle="#16100a"; ctx.fillRect(0,0,W,H);
@@ -1718,7 +1929,7 @@ function drawTerrain(cs){
   prewarm(ox,oy,looted);
   // the hexes in view: highlights, hover, sight fog
   const hl=highlights(), hv=hover&&showHints()?hover[0]*10007+hover[1]:null, ar=Math.round(cs.q), arr=Math.round(cs.r);
-  const fg=fogBegin();
+  const fg=fogBegin(), tour=isTour(G), wrecks=[];
   const q0=Math.floor((ox-HS)/(HS*1.5))-1, q1=Math.ceil((ox+W+HS)/(HS*1.5))+1;
   for(let q=q0;q<=q1;q++){
     const r0=Math.floor((oy-HS*2)/(HS*SQ3)-q/2)-1, r1=Math.ceil((oy+H+HS*2)/(HS*SQ3)-q/2)+1;
@@ -1727,11 +1938,22 @@ function drawTerrain(cs){
       if(h){ ctx.globalAlpha=h.a*0.75; ctx.fillStyle=`rgb(${h.c[0]},${h.c[1]},${h.c[2]})`; hexPath(x,y,HS); ctx.fill(); ctx.globalAlpha=1;
         if(h.sel){ ctx.strokeStyle="#281808"; ctx.lineWidth=1; hexOutline(x,y,HS-0.5); } }
       if(hv!==null&&q*10007+r===hv){ ctx.fillStyle="rgba(255,226,170,.12)"; hexPath(x,y,HS); ctx.fill(); }
+      if(tour&&terrain(q,r)===4) wrecks.push([x,y,wreckAt(G,q,r)]);
       if(dist>5){ const v=Math.round(Math.min(1,(dist-5)/4.5)*0.85*255); fg.fillStyle=`rgb(${v},${v},${v})`; fg.beginPath();
         for(let i=0;i<6;i++){ const a=Math.PI/3*i; fg.lineTo(x+(HS+0.5)*Math.cos(a),y+(HS+0.5)*Math.sin(a)); } fg.fill(); }
     } }
   fogEnd();
+  for(const [x,y,w] of wrecks) wreckPips(x,y,w);
   glowTiles();
+}
+// Tournament wrecks: a depth badge (shallow sand, buried amber, deep violet) and one pip per dig left.
+const DEPTH_COL=["#e8d8a8","#f0a040","#b070f0"];
+function wreckPips(x,y,w){
+  if(!w) return;
+  const n=w.digs, c=n?DEPTH_COL[w.depth]:"#6a5a4a";
+  ctx.fillStyle="#1a1008"; ctx.fillRect(x-7,y+HS-9,15,7);
+  ctx.fillStyle=c; ctx.fillRect(x-6,y+HS-8,3,5);
+  for(let i=0;i<4;i++){ ctx.fillStyle=i<n?c:"#3a2a1a"; ctx.fillRect(x-1+i*2,y+HS-6,1,3); }
 }
 // Side views for the ship choice (bow to the right).
 const SHIP_SIDE={"SKIFF": ["............oSro....................", "............oSro....................", "............oSSo....................", "............oSSo....................", "............oSSro...................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "...............oSSro................", "...............oSSro................", "............ooooSSro................", "...........oAcccSSrAo...............", "......ooooooAAAASSrAoooooooo........", ".ooo.ommmmmmmmmmmmmmmmmmmmmmo.......", "oAAAoooooooooooooooooooooooooooo....", ".oAAAAAAFFFAFFFAFFFAFFFAFAAExEAAoo..", "..osssssFssFFssFFssFFssFFssssssssso.", "...omoooooooooooooooooooomoooooooo..", "..ommmmo..............ooomooo.......", "...oooo..............ommmmmmmo......", "y.y.y.y...............ooooooo.......", "....................................", "...................................."], "HAULER": ["........................o.............", ".......................odoooooo.......", ".......................odrrrrrro......", ".......................odSSSSSo....o..", ".......................odrrrrrro..omo.", "....................oooodSSSSSSo.odmo.", "................oooommxodrrrrro.odomo.", ".........ooooooommmmoooodSSSSSSodoomo.", "........ommmmmmmoooo...odoooooodo.omo.", "........ommmmmmo.......odo...odo..oxo.", "........ommmmmmo..o....odo..odo....o..", ".........oooooooooAooooodooodo........", "........oomAAAAAAAmAAdAAAAmoo.........", "......ooAAmAAAAAAAmAAmAAAAmAAoo.......", ".....oAAAAmAAAAAAAmAAdAAAAmAExEo......", "....oAAAAAmAAAAAAAmAAmAAAAmAAAAAo.....", "....oAAAAAmAAAAAAAmAAdAAAAmAAAAAo.....", "...oAAAAFFFAFFFAFFFAFFFAFFFAFAAAAo....", "....oAAAFAmFFAAFFAmFFdAFFAmFFAAAo.....", "....osssssmsssssssmssmssssmssssso.....", ".....ossssmsssssssmssdssssmsssso......", "......oossmsssssssmssmssssmssoo.......", "........oomsssssssmssdssssmoo.........", ".......omooooooooosooooooooomo........", "......KKKKKKKKKKKKKKKKKKKKKKKKK.......", "......................................", "......................................", "......................................"], "DREAD": ["......................................", "..............oo......................", ".............oSro.....................", ".............oSro.....................", ".............oSSo....oo...............", ".............oSSro..oSro..............", ".............oSSro..oSro..............", "..............oSSro.oSSo..............", "..............oSSro.oSSro.............", "..............oSSro..oSSro............", "..............oSSrmoooSSro............", "..............oSSrmmmoSSro..oooooo....", "..............ommmmmmmoooooommmmmxo...", "............oooommmmmooommmmoooooo....", "...........owFFFwFFFwFFFwwoo..........", "...........owFwwFFwwFFwwwwooo.........", "...........owwwwwwwwwwExEwgggoo.......", ".........oooAAAAAAAAAAAAAAgggggo......", "........oAAAooooooooooooooAAAoo.......", ".....oooAooo..............oooAooo.....", "....oAAAo....................oAAAo....", "..ooAooo......................oooAoo..", ".oAAo............................oAAo.", ".KKKKKKKK.....................KKKKKKKK", "......................................", "......................................"], "RELIC": ["......oooooo..........", "....ooAAAAAAoo........", "..ooAAAGGGAAAAoo....oo", ".oAAAsAGFGAAsAAAoooAAo", "oAAAAssAGAAssAAAAAAAAo", ".ooAAAAAAAAAAAAAAAoo.o", "...oooAAAAAAAAAooo....", "o.....ooooooooo.......", ".oGo......m...........", "..oGGo..KKKKKK.K......", "..........g...........", "......kkkkkkkkkk......", "..y........y.......y.."]};
@@ -1970,6 +2192,7 @@ function header(){
       return `<span class="slot ${on?"on":""}" style="border-color:${col};${on?`background:${col}`:""}">${p}</span>`; }).join("")+`</div>`;
     const who=MODE.mode==="online"?(myTurn()?"YOUR TURN":`WAITING · P${s.pid}`):MODE.mode==="ai"?(myTurn()?"YOUR TURN":"COMPUTER'S TURN"):`PLAYER ${s.pid}`;
     track+=`<span class="turnchip" style="color:${P_COLORS[s.pid-1]}">${G.st==="over"?"GAME OVER":who}</span>`;
+    if(isTour(G)){ const T=G.tour; track+=`<span class="turnchip" title="Stage ${T.stage}. Stage wins P1–P2; two in a row take the tournament.${T.streak.n?` P${T.streak.pid} is on match point.`:""}">S${T.stage}${T.great&&G.st!=="stage_over"&&G.st!=="over"?" · GREAT RUN":""} · <b style="color:${P_COLORS[0]}">${T.wins[0]}</b>–<b style="color:${P_COLORS[1]}">${T.wins[1]}</b> · T${Math.min(TOUR.STAGE_TURNS,G.turn-G.stageStart)}/${TOUR.STAGE_TURNS}</span>`; }
   }
   const seatChip=G&&MODE.mode==="online"&&MODE.seat!==null?`<span class="turnchip" style="color:${P_COLORS[MODE.seat]}">YOU ARE P${MODE.seat+1}</span>`:"";
   return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}</div>`;
@@ -2085,8 +2308,8 @@ function inFrontArc(s,t){ const d=hexDist(t.q-s.q,t.r-s.r); return d>=1&&d<=3&&i
 // small top-down preview of a map's terrain (same seed as the game)
 function paintMaps(){
   document.querySelectorAll("canvas[data-map]").forEach(c=>{
-    const x=c.getContext("2d"), R0=17, map=c.dataset.map, keep=[G.seed,G.cfg?G.cfg.map:"WASTE"];
-    setTerrain(G.seed,map); x.fillStyle="#140d08"; x.fillRect(0,0,c.width,c.height);
+    const x=c.getContext("2d"), R0=17, map=c.dataset.map, keep=[tSeed(G),G.cfg?G.cfg.map:"WASTE"];
+    setTerrain(c.dataset.seed?+c.dataset.seed:tSeed(G),map); x.fillStyle="#140d08"; x.fillRect(0,0,c.width,c.height);
     for(let q=-R0;q<=R0;q++) for(let r=-R0;r<=R0;r++){ if(hexDist(q,r)>R0) continue;
       const px=Math.round(c.width/2+q*1.5*1.6), py=Math.round(c.height/2+(q/2+r)*1.75*1.6), t=terrain(q,r);
       x.fillStyle=t===0?((q+r)&1?"#c4a470":"#b89660"):t===4?"#7a5a40":t===2?"#8a7060":t===5?"#e0c48a":t===1?"#4a5060":"#8a4a2a"; x.fillRect(px-1,py-1,3,3); }
@@ -2094,17 +2317,19 @@ function paintMaps(){
     setTerrain(keep[0],keep[1]);
   });
 }
+const MODE_NAMES={DUEL:"Duel",RELIC:"Gilt Fleece",TOUR:"Grand Tournament"};
 function setupBody(pi){
   const m=UI.pickMap||"WASTE", md=UI.pickMode||"DUEL";
   return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 1: CHOOSE THE BATTLEFIELD<span class="sub">Pick a map and a game mode. Then choose your ship. Player 2 will pick the weather.</span></div>
     <div class="classes facs">${Object.entries(MAPS).map(([k,mp])=>`<button class="cls ${m===k?"picked":""}" data-ui="selmap" data-v="${k}" id="sel-map-${k}" aria-pressed="${m===k}">
       <canvas class="mapimg" width="110" height="110" data-map="${k}" aria-hidden="true"></canvas><span class="nm">${mp.name.toUpperCase()}</span><span>${esc(mp.text)}</span></button>`).join("")}</div>
-    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine, and only a locked-on hit knocks the relic loose. Or sink the other ship."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
-    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${md==="RELIC"?"Gilt Fleece":"Duel"} ▸</button></div>`;
+    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine, and only a locked-on hit knocks the relic loose. Or sink the other ship."],
+      ["TOUR","Grand Tournament","The bazaars' festival: stage after stage with the same ship and crew. Dig wrecks for pieces (permanent upgrades) and relics. Win a stage by sinking the enemy or holding 3 relics; two stage wins in a row take the tournament. At match point comes the Great Run."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
+    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${MODE_NAMES[md]} ▸</button></div>`;
 }
 function weatherBody(pi){
   const st=UI.pickStorm||"CALM";
-  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${G.cfg.mode==="RELIC"?"Gilt Fleece":"Duel"}. You decide whether a storm rises. Then choose your ship.</span></div>
+  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${MODE_NAMES[G.cfg.mode]}. You decide whether a storm rises. Then choose your ship.</span></div>
     <div class="classes">${[["CALM","Calm","No wind."],["STORM","Storm · Sidon's Breath","The wind turns every two rounds. Into the wind DC +2, with the wind DC −1 and drag; shots without a lock −2. Hulks ignore drag but turn worse."]].map(([k,n,t])=>`<button class="cls ${st===k?"picked":""}" data-ui="selstorm" data-v="${k}" id="sel-storm-${k}" aria-pressed="${st===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
     <div class="btnrow"><button class="go" data-m="WX:${st}" id="m-confirm-weather">Confirm: ${st==="STORM"?"storm":"calm"} ▸</button></div>`;
 }
@@ -2159,7 +2384,13 @@ function shipCard(s){
   if(s.relic) flags.push(["CARRIES THE RELIC · −1 ENGINE",""]); if(s.momentum) flags.push([`NATURAL 20: +${s.momentum}`,""]);
   if(shutDown(s)) flags.push(["SHUT DOWN · GLIDE ONLY","red"]);
   if(s.allHands) flags.push(["ALL HANDS",""]); if(s.ram) flags.push(["RAM!",""]);
-  const up=Object.entries(s.upg||{}).filter(([k,v])=>v).map(([k])=>k==="hull"?"+2 HULL":"+1 "+k.toUpperCase()); if(up.length) flags.push(["FORGED: "+up.join(", "),""]);
+  if(isTour(G)){ const up=[["bst","BOOST"],["dft","DRIFT"],["wpn","WEAPONS"]].filter(([k])=>s.upg[k]).map(([k,n])=>`${n} +${s.upg[k]}`);
+    if(s.baseEnergy>CLASSES[s.cls].energy) up.push(`ENERGY ${s.baseEnergy}`); if(s.maxHp>CLASSES[s.cls].hull) up.push(`HULL +${s.maxHp-CLASSES[s.cls].hull}`);
+    flags.push([`RELICS ${relicsHeld(s)}/${TOUR.RELICS_TO_WIN} · HOLD ${s.hold.length}/${holdCap(s)}`,relicsHeld(s)>=2?"red":""]);
+    if(up.length) flags.push(["UPGRADES: "+up.join(" · "),""]);
+    const ms=Object.keys(s.mastery||{}); if(ms.length) flags.push(["MASTERED: "+ms.map(k=>PIECE_NAMES[k]).join(", "),""]);
+    if(s.slowed) flags.push(["STUNG: 1 HEX NEXT TURN","red"]); }
+  else { const up=Object.entries(s.upg||{}).filter(([k,v])=>v).map(([k])=>k==="hull"?"+2 HULL":"+1 "+k.toUpperCase()); if(up.length) flags.push(["FORGED: "+up.join(", "),""]); }
   const sysCell=([k,lab,dk])=>`<div class="stat"><span>${lab}</span>${s.sys[k]<0?"OFF":"+"+s.sys[k]}${s.dmg[dk]?` <span class="hurt" style="display:inline;font-family:var(--f-txt);font-size:18px">−${s.dmg[dk]}</span>`:""}</div>`;
   const canAct=active&&myTurn()&&!UI.busy, L=canAct?legal(G):[];
   const crew=s.crew.map((cm,i)=>{
@@ -2244,7 +2475,7 @@ function actionsHTML(){
       sub=`Lock on (needs a stable drift, no roll; once per turn): +${R.LOCK_BONUS} to hit OR cripple a system or crew. Fire: d20 vs AC ${ai?R.BASE_AC+R.AC_DIST[ai.range-1]:"—"}.`;
       rows.push(`<div class="btnrow">${btn("LOCK",s.f.drift?"Lock on":"Lock on (no drift)","",L)}${btn("FIRE","Fire","atk",L)}${end()}</div>`); break; }
     case "atk_debuff": p="COMBAT · LOCK: +4 TO HIT, OR CRIPPLE"; sub="Take +4 to hit, or cripple a system (−2 to its rolls until they spend a spare part on it) if the shot hits. CREW stuns a random enemy crew member.";
-      rows.push(`<div class="btnrow">${DEBUFFS.map(([k,l])=>btn("AIM:"+k,l,"atk",L)).join("")}</div>`); break;
+      rows.push(`<div class="btnrow">${DEBUFFS.map(([k,l])=>btn("AIM:"+k,l,"atk",L)).join("")}${L.includes("AIM:STEAL")?btn("AIM:STEAL","STEAL A RELIC","atk",L):""}</div>`); break;
     case "atk_dmg": p="COMBAT · HIT!"; rows.push(`<div class="btnrow">${btn("DMG","Roll damage · d6","atk",L)}</div>`); break;
     case "eng": { const cap=energyCap(s), used=energyUsed(s);
       p=`ENGINEERING · ENERGY ${used}/${cap}`; sub=shutDown(s)?"Systems shut down: glide only, no attacks, no orders, no bonuses. + on ENGINE restarts the ship.":"Power stays allocated between turns; each system moves by at most 1 per ENG phase. Heavy hull damage lowers the cap. − on an engine at 0 shuts every system down (glide only).";
@@ -2252,7 +2483,19 @@ function actionsHTML(){
         return `<span class="sys">${lab}</span>${btn("-"+K,"−","",L)}<span>${s.sys[k]<0?"OFF":"+"+s.sys[k]}${k==="eng"?' <span class="dim">(max 2)</span>':""}</span>${btn("+"+K,"+","eng",L)}`; }).join("")}</div>`);
       const fixes=L.filter(m=>m.startsWith("FIX:")).map(m=>btn(m,`Fix ${m.slice(4).toLowerCase()} (−${s.dmg[m.slice(4)]}) · 1 part`,"eng",L)).join("");
       if(fixes) rows.push(`<div class="btnrow"><span class="lab">CRIPPLED</span>${fixes}</div>`);
+      if(isTour(G)){ const w=wreckAt(G,s.q,s.r);
+        rows.push(`<div class="btnrow"><span class="lab">WRECK</span>${w?btn("DIG",`Dig the ${DEPTH_NAMES[w.depth]} wreck · DC ${digDC(s,w)} · ${w.digs} digs left`,"eng",L):'<span class="dim">Land on a wreck to dig it.</span>'}${w&&!L.includes("DIG")&&w.digs>0?`<span class="dim">${s.f.dug?"":"Only after moving "+(s.cls==="SKIFF"?2:1)+" hex"+(s.cls==="SKIFF"?"es":"")+" or less this turn."}</span>`:""}</div>`); }
       rows.push(`<div class="btnrow">${btn("REP",`Repair hull · ${s.parts}/${R.MAX_PARTS} parts`,"eng",L)}${end()}</div>`); break; }
+    case "loot": { const it=G.loot.item, leg=G.tour.great;
+      p=it==="RELIC"?(leg?"LOOT · A RELIC (GREAT RUN: LEGENDARY)":"LOOT · A RELIC FROM THE OLD WORLD"):`LOOT · A ${PIECE_NAMES[it].toUpperCase()} PIECE`;
+      sub=it==="RELIC"?`Keep it in the hold toward the relic win (${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}; a locked-on hit can steal it), or install it as ${s.cls==="RELIC"?3:2} pieces in one stat${leg?", past the normal ceiling":""}. Or break it down for 2 spare parts.`
+        :`Install it for good (${it==="HULL"?`+${smallHull(s)?3:2} hull`:it==="ENG"?"+1 energy":smallHull(s)?"+3 levels: small hull":"half a level: big hulls need two pieces per level"}), or break it down for 2 spare parts.`;
+      rows.push(`<div class="btnrow">${L.filter(m=>m.startsWith("LOOT:")).map(m=>{ const a=m.slice(5);
+        return btn(m,a==="KEEP"?`Keep the relic (${relicsHeld(s)+1}/${TOUR.RELICS_TO_WIN})`:a==="SCRAP"?"Scrap it · +2 parts":a==="INSTALL"?`Install: ${PIECE_NAMES[it]}`:`Install in ${PIECE_NAMES[a]}`,a==="SCRAP"?"":"go",L); }).join("")}</div>`); break; }
+    case "stage_over": { const T=G.tour, last=T.last;
+      p=`STAGE ${T.stage}: ${last.winner?`P${last.winner} WINS (${last.how==="relic"?"3 RELICS":"SINKING"})`:"A DRAW"}`;
+      sub=`P${s.pid} picks the next map (★ suits your hull).${T.great?` Next: THE GREAT RUN.`:""}`;
+      rows.push(`<div class="btnrow"><span class="lab">NEXT MAP</span>${Object.entries(MAPS).map(([k,mp])=>`<button class="go" data-m="MAP:${k}" id="m-MAP-${k}" ${L.includes("MAP:"+k)?"":"disabled"} title="${esc(mp.text)}">${mp.name}${TOUR.FAVOURITE[s.cls]===k?" ★":""}</button>`).join("")}</div>`); break; }
   }
   if(UI.busy) sub="…";
   const orders=L.filter(m=>m.startsWith("O:")).map(m=>{ const p=m.split(":"), c=s.crew[+p[1]-1], d=CREW_BY[c.key];
@@ -2269,7 +2512,8 @@ function renderGame(){
   const s=S(G);
   if(G.st==="over"){
     const w=G.ships.find(x=>x.pid===G.winner), c=w?P_COLORS[w.pid-1]:"var(--bad)";
-    overlay=`<div class="overlay"><div class="box ${MODE.mode==="online"&&UI.share?"wide":""}" style="--c:${c}"><h2>${w?`PLAYER ${w.pid} WINS`:"BOTH SHIPS LOST"}</h2>
+    overlay=`<div class="overlay"><div class="box ${MODE.mode==="online"&&UI.share?"wide":""}" style="--c:${c}"><h2>${G.tourOver?(w?`PLAYER ${w.pid} WINS THE GRAND TOURNAMENT`:"NO CHAMPION THIS YEAR"):w?`PLAYER ${w.pid} WINS`:"BOTH SHIPS LOST"}</h2>
+      ${G.tourOver?`<p class="dim">${G.tour.history.map(h=>`Stage ${h.stage}${h.great?" (Great Run)":""}, ${MAPS[h.map].name}: ${h.winner?"P"+h.winner+(h.how==="relic"?" by relics":" sank the enemy"):"draw"}`).join("<br>")}</p>`:""}
       ${w?`<p class="dim">${CLASSES[w.cls].name} · crew ${w.crew.map(c=>CREW_BY[c.key].name).join(", ")}</p>`:""}
       ${MODE.mode==="online"&&UI.share?`<p class="dim">Send the final move so your friend sees the end:</p><textarea id="share-code" class="code" readonly>${esc(UI.shareText)}</textarea><button class="go" data-ui="copy" id="btn-copy">Copy move</button><span class="msg" id="copy-msg"></span>`:""}
       <button data-ui="newgame" id="btn-new">New game</button></div></div>`;
@@ -2301,6 +2545,7 @@ function renderGame(){
       <li>Natural 20: +3 to your next roll this turn. Natural 1: the roll fails and a mishap follows (d6): 1–2 turned around, 3–4 engine stall (a boost also overshoots 2×), 5 disaster on deck, 6 lucky second chance.</li>
       <li><b>Rock</b> (grey slate, brown mesa) blocks: courses must not cross it, and a failed boost bounces back off the first rock it hits (crash, 3 damage). <b>Scree</b> (loose rubble) and <b>dunes</b> (light sand stripes) can be flown over, but ending a move on them deals 2 (scree) or 1 (dunes) damage.</li>
       <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win. Only a locked-on hit knocks it loose onto the sand.</li>
+      <li>Grand Tournament: stages of 18 turns each. Land on a wreck and DIG in ENG (moved at most 1 hex that turn; Lembo 2): d20 vs DC 7 shallow, 11 buried, 15 deep (deep is 19 for all but the Hulk, which also digs +2). Finds: relics, pieces (install for good: small hulls +3 levels, big hulls half a level; ceiling +9, Toma +11) or spare parts. Hold 3 relics, or sink the enemy, to win a stage; a lock can STEAL a relic (Trem 2). The Lembo's hits sting (−2 to the target's key system, 1 hex next turn) but deal −2 damage; the Hulk's plating stops 2. Two stage wins in a row take the tournament (after 5 stages: most wins). At match point the next stage is the Great Run: relics become legendary (+13), and stats at the ceiling are mastered.</li>
       <li>Storm: the wind turns every two rounds. Into the wind DC +2; with the wind DC −1 and drag 1 hex; shots without a lock −2.</li>
       <li>Rolls: d20 + modifiers must meet the DC or AC. Boost and drift DC: 5 + hexes + turn.</li><li>Shut down (engine −1, set in ENG): every system off, no bonuses, no attacks, no orders. NAV becomes a glide: 1 or 2 hexes in any direction but straight back, no roll, then turn at most one step. Passives still work. + on the engine restarts the ship.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
       <li>Rock blocks shots: no firing through it (scree and dunes don't block). The red arc shows only hexes you can see.</li>

@@ -88,6 +88,7 @@ async function runAI(){
         UI.aiNote=`Computer rolls: faction d6 ${su.rolls[0]} → ${FACTIONS[su.fac].name}, ship d6 ${su.rolls[1]} → ${CLASSES[su.cls].name}.`;
         log(G,UI.aiNote,"crew");
       }
+      if(G.st==="stage_over") UI.aiNote="Computer picks its favourite map for its hull.";
       if(G.st==="cmd"&&!G.queue.length){
         const p=aiPlan(G);
         UI.aiNote=`Computer rolls: intent d6 ${p.intent} → ${p.engage?"ENGAGE":"ESCAPE"}${p.healthy?"":" (hurt: needs 4+)"}, style d6 ${p.style} → ${p.risky?"RISKY":"EASY"}.`;
@@ -351,9 +352,9 @@ function fogEnd(){
     const lv=Math.min(1,Math.floor(f*5+BAYER[by+((x>>1)&3)])/5); d[o]=22; d[o+1]=15; d[o+2]=8; d[o+3]=lv*255; } }
   fogOut.getContext("2d").putImageData(fogImg,0,0); ctx.drawImage(fogOut,0,0); }
 function drawTerrain(cs){
-  setTerrain(G.seed,G.cfg?G.cfg.map:"WASTE");
+  setTerrain(tSeed(G),G.cfg?G.cfg.map:"WASTE");
   sideColors();
-  const tk=[G.seed,G.cfg&&G.cfg.map,G.looted.join(";")].join("|");
+  const tk=[tSeed(G),G.cfg&&G.cfg.map,G.looted.join(";")].join("|");
   if(tk!==tilesKey||tiles.size>400){ tiles.clear(); tilesKey=tk; }
   const looted=new Set(G.looted), ox=Math.floor(cam.x-W/2), oy=Math.floor(cam.y-H/2);
   ctx.fillStyle="#16100a"; ctx.fillRect(0,0,W,H);
@@ -363,7 +364,7 @@ function drawTerrain(cs){
   prewarm(ox,oy,looted);
   // the hexes in view: highlights, hover, sight fog
   const hl=highlights(), hv=hover&&showHints()?hover[0]*10007+hover[1]:null, ar=Math.round(cs.q), arr=Math.round(cs.r);
-  const fg=fogBegin();
+  const fg=fogBegin(), tour=isTour(G), wrecks=[];
   const q0=Math.floor((ox-HS)/(HS*1.5))-1, q1=Math.ceil((ox+W+HS)/(HS*1.5))+1;
   for(let q=q0;q<=q1;q++){
     const r0=Math.floor((oy-HS*2)/(HS*SQ3)-q/2)-1, r1=Math.ceil((oy+H+HS*2)/(HS*SQ3)-q/2)+1;
@@ -372,11 +373,22 @@ function drawTerrain(cs){
       if(h){ ctx.globalAlpha=h.a*0.75; ctx.fillStyle=`rgb(${h.c[0]},${h.c[1]},${h.c[2]})`; hexPath(x,y,HS); ctx.fill(); ctx.globalAlpha=1;
         if(h.sel){ ctx.strokeStyle="#281808"; ctx.lineWidth=1; hexOutline(x,y,HS-0.5); } }
       if(hv!==null&&q*10007+r===hv){ ctx.fillStyle="rgba(255,226,170,.12)"; hexPath(x,y,HS); ctx.fill(); }
+      if(tour&&terrain(q,r)===4) wrecks.push([x,y,wreckAt(G,q,r)]);
       if(dist>5){ const v=Math.round(Math.min(1,(dist-5)/4.5)*0.85*255); fg.fillStyle=`rgb(${v},${v},${v})`; fg.beginPath();
         for(let i=0;i<6;i++){ const a=Math.PI/3*i; fg.lineTo(x+(HS+0.5)*Math.cos(a),y+(HS+0.5)*Math.sin(a)); } fg.fill(); }
     } }
   fogEnd();
+  for(const [x,y,w] of wrecks) wreckPips(x,y,w);
   glowTiles();
+}
+// Tournament wrecks: a depth badge (shallow sand, buried amber, deep violet) and one pip per dig left.
+const DEPTH_COL=["#e8d8a8","#f0a040","#b070f0"];
+function wreckPips(x,y,w){
+  if(!w) return;
+  const n=w.digs, c=n?DEPTH_COL[w.depth]:"#6a5a4a";
+  ctx.fillStyle="#1a1008"; ctx.fillRect(x-7,y+HS-9,15,7);
+  ctx.fillStyle=c; ctx.fillRect(x-6,y+HS-8,3,5);
+  for(let i=0;i<4;i++){ ctx.fillStyle=i<n?c:"#3a2a1a"; ctx.fillRect(x-1+i*2,y+HS-6,1,3); }
 }
 // Side views for the ship choice (bow to the right).
 const SHIP_SIDE={"SKIFF": ["............oSro....................", "............oSro....................", "............oSSo....................", "............oSSo....................", "............oSSro...................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "...............oSSro................", "...............oSSro................", "............ooooSSro................", "...........oAcccSSrAo...............", "......ooooooAAAASSrAoooooooo........", ".ooo.ommmmmmmmmmmmmmmmmmmmmmo.......", "oAAAoooooooooooooooooooooooooooo....", ".oAAAAAAFFFAFFFAFFFAFFFAFAAExEAAoo..", "..osssssFssFFssFFssFFssFFssssssssso.", "...omoooooooooooooooooooomoooooooo..", "..ommmmo..............ooomooo.......", "...oooo..............ommmmmmmo......", "y.y.y.y...............ooooooo.......", "....................................", "...................................."], "HAULER": ["........................o.............", ".......................odoooooo.......", ".......................odrrrrrro......", ".......................odSSSSSo....o..", ".......................odrrrrrro..omo.", "....................oooodSSSSSSo.odmo.", "................oooommxodrrrrro.odomo.", ".........ooooooommmmoooodSSSSSSodoomo.", "........ommmmmmmoooo...odoooooodo.omo.", "........ommmmmmo.......odo...odo..oxo.", "........ommmmmmo..o....odo..odo....o..", ".........oooooooooAooooodooodo........", "........oomAAAAAAAmAAdAAAAmoo.........", "......ooAAmAAAAAAAmAAmAAAAmAAoo.......", ".....oAAAAmAAAAAAAmAAdAAAAmAExEo......", "....oAAAAAmAAAAAAAmAAmAAAAmAAAAAo.....", "....oAAAAAmAAAAAAAmAAdAAAAmAAAAAo.....", "...oAAAAFFFAFFFAFFFAFFFAFFFAFAAAAo....", "....oAAAFAmFFAAFFAmFFdAFFAmFFAAAo.....", "....osssssmsssssssmssmssssmssssso.....", ".....ossssmsssssssmssdssssmsssso......", "......oossmsssssssmssmssssmssoo.......", "........oomsssssssmssdssssmoo.........", ".......omooooooooosooooooooomo........", "......KKKKKKKKKKKKKKKKKKKKKKKKK.......", "......................................", "......................................", "......................................"], "DREAD": ["......................................", "..............oo......................", ".............oSro.....................", ".............oSro.....................", ".............oSSo....oo...............", ".............oSSro..oSro..............", ".............oSSro..oSro..............", "..............oSSro.oSSo..............", "..............oSSro.oSSro.............", "..............oSSro..oSSro............", "..............oSSrmoooSSro............", "..............oSSrmmmoSSro..oooooo....", "..............ommmmmmmoooooommmmmxo...", "............oooommmmmooommmmoooooo....", "...........owFFFwFFFwFFFwwoo..........", "...........owFwwFFwwFFwwwwooo.........", "...........owwwwwwwwwwExEwgggoo.......", ".........oooAAAAAAAAAAAAAAgggggo......", "........oAAAooooooooooooooAAAoo.......", ".....oooAooo..............oooAooo.....", "....oAAAo....................oAAAo....", "..ooAooo......................oooAoo..", ".oAAo............................oAAo.", ".KKKKKKKK.....................KKKKKKKK", "......................................", "......................................"], "RELIC": ["......oooooo..........", "....ooAAAAAAoo........", "..ooAAAGGGAAAAoo....oo", ".oAAAsAGFGAAsAAAoooAAo", "oAAAAssAGAAssAAAAAAAAo", ".ooAAAAAAAAAAAAAAAoo.o", "...oooAAAAAAAAAooo....", "o.....ooooooooo.......", ".oGo......m...........", "..oGGo..KKKKKK.K......", "..........g...........", "......kkkkkkkkkk......", "..y........y.......y.."]};
@@ -615,6 +627,7 @@ function header(){
       return `<span class="slot ${on?"on":""}" style="border-color:${col};${on?`background:${col}`:""}">${p}</span>`; }).join("")+`</div>`;
     const who=MODE.mode==="online"?(myTurn()?"YOUR TURN":`WAITING · P${s.pid}`):MODE.mode==="ai"?(myTurn()?"YOUR TURN":"COMPUTER'S TURN"):`PLAYER ${s.pid}`;
     track+=`<span class="turnchip" style="color:${P_COLORS[s.pid-1]}">${G.st==="over"?"GAME OVER":who}</span>`;
+    if(isTour(G)){ const T=G.tour; track+=`<span class="turnchip" title="Stage ${T.stage}. Stage wins P1–P2; two in a row take the tournament.${T.streak.n?` P${T.streak.pid} is on match point.`:""}">S${T.stage}${T.great&&G.st!=="stage_over"&&G.st!=="over"?" · GREAT RUN":""} · <b style="color:${P_COLORS[0]}">${T.wins[0]}</b>–<b style="color:${P_COLORS[1]}">${T.wins[1]}</b> · T${Math.min(TOUR.STAGE_TURNS,G.turn-G.stageStart)}/${TOUR.STAGE_TURNS}</span>`; }
   }
   const seatChip=G&&MODE.mode==="online"&&MODE.seat!==null?`<span class="turnchip" style="color:${P_COLORS[MODE.seat]}">YOU ARE P${MODE.seat+1}</span>`:"";
   return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}</div>`;
@@ -730,8 +743,8 @@ function inFrontArc(s,t){ const d=hexDist(t.q-s.q,t.r-s.r); return d>=1&&d<=3&&i
 // small top-down preview of a map's terrain (same seed as the game)
 function paintMaps(){
   document.querySelectorAll("canvas[data-map]").forEach(c=>{
-    const x=c.getContext("2d"), R0=17, map=c.dataset.map, keep=[G.seed,G.cfg?G.cfg.map:"WASTE"];
-    setTerrain(G.seed,map); x.fillStyle="#140d08"; x.fillRect(0,0,c.width,c.height);
+    const x=c.getContext("2d"), R0=17, map=c.dataset.map, keep=[tSeed(G),G.cfg?G.cfg.map:"WASTE"];
+    setTerrain(c.dataset.seed?+c.dataset.seed:tSeed(G),map); x.fillStyle="#140d08"; x.fillRect(0,0,c.width,c.height);
     for(let q=-R0;q<=R0;q++) for(let r=-R0;r<=R0;r++){ if(hexDist(q,r)>R0) continue;
       const px=Math.round(c.width/2+q*1.5*1.6), py=Math.round(c.height/2+(q/2+r)*1.75*1.6), t=terrain(q,r);
       x.fillStyle=t===0?((q+r)&1?"#c4a470":"#b89660"):t===4?"#7a5a40":t===2?"#8a7060":t===5?"#e0c48a":t===1?"#4a5060":"#8a4a2a"; x.fillRect(px-1,py-1,3,3); }
@@ -739,17 +752,19 @@ function paintMaps(){
     setTerrain(keep[0],keep[1]);
   });
 }
+const MODE_NAMES={DUEL:"Duel",RELIC:"Gilt Fleece",TOUR:"Grand Tournament"};
 function setupBody(pi){
   const m=UI.pickMap||"WASTE", md=UI.pickMode||"DUEL";
   return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 1: CHOOSE THE BATTLEFIELD<span class="sub">Pick a map and a game mode. Then choose your ship. Player 2 will pick the weather.</span></div>
     <div class="classes facs">${Object.entries(MAPS).map(([k,mp])=>`<button class="cls ${m===k?"picked":""}" data-ui="selmap" data-v="${k}" id="sel-map-${k}" aria-pressed="${m===k}">
       <canvas class="mapimg" width="110" height="110" data-map="${k}" aria-hidden="true"></canvas><span class="nm">${mp.name.toUpperCase()}</span><span>${esc(mp.text)}</span></button>`).join("")}</div>
-    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine, and only a locked-on hit knocks the relic loose. Or sink the other ship."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
-    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${md==="RELIC"?"Gilt Fleece":"Duel"} ▸</button></div>`;
+    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine, and only a locked-on hit knocks the relic loose. Or sink the other ship."],
+      ["TOUR","Grand Tournament","The bazaars' festival: stage after stage with the same ship and crew. Dig wrecks for pieces (permanent upgrades) and relics. Win a stage by sinking the enemy or holding 3 relics; two stage wins in a row take the tournament. At match point comes the Great Run."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
+    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${MODE_NAMES[md]} ▸</button></div>`;
 }
 function weatherBody(pi){
   const st=UI.pickStorm||"CALM";
-  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${G.cfg.mode==="RELIC"?"Gilt Fleece":"Duel"}. You decide whether a storm rises. Then choose your ship.</span></div>
+  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${MODE_NAMES[G.cfg.mode]}. You decide whether a storm rises. Then choose your ship.</span></div>
     <div class="classes">${[["CALM","Calm","No wind."],["STORM","Storm · Sidon's Breath","The wind turns every two rounds. Into the wind DC +2, with the wind DC −1 and drag; shots without a lock −2. Hulks ignore drag but turn worse."]].map(([k,n,t])=>`<button class="cls ${st===k?"picked":""}" data-ui="selstorm" data-v="${k}" id="sel-storm-${k}" aria-pressed="${st===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
     <div class="btnrow"><button class="go" data-m="WX:${st}" id="m-confirm-weather">Confirm: ${st==="STORM"?"storm":"calm"} ▸</button></div>`;
 }
@@ -804,7 +819,13 @@ function shipCard(s){
   if(s.relic) flags.push(["CARRIES THE RELIC · −1 ENGINE",""]); if(s.momentum) flags.push([`NATURAL 20: +${s.momentum}`,""]);
   if(shutDown(s)) flags.push(["SHUT DOWN · GLIDE ONLY","red"]);
   if(s.allHands) flags.push(["ALL HANDS",""]); if(s.ram) flags.push(["RAM!",""]);
-  const up=Object.entries(s.upg||{}).filter(([k,v])=>v).map(([k])=>k==="hull"?"+2 HULL":"+1 "+k.toUpperCase()); if(up.length) flags.push(["FORGED: "+up.join(", "),""]);
+  if(isTour(G)){ const up=[["bst","BOOST"],["dft","DRIFT"],["wpn","WEAPONS"]].filter(([k])=>s.upg[k]).map(([k,n])=>`${n} +${s.upg[k]}`);
+    if(s.baseEnergy>CLASSES[s.cls].energy) up.push(`ENERGY ${s.baseEnergy}`); if(s.maxHp>CLASSES[s.cls].hull) up.push(`HULL +${s.maxHp-CLASSES[s.cls].hull}`);
+    flags.push([`RELICS ${relicsHeld(s)}/${TOUR.RELICS_TO_WIN} · HOLD ${s.hold.length}/${holdCap(s)}`,relicsHeld(s)>=2?"red":""]);
+    if(up.length) flags.push(["UPGRADES: "+up.join(" · "),""]);
+    const ms=Object.keys(s.mastery||{}); if(ms.length) flags.push(["MASTERED: "+ms.map(k=>PIECE_NAMES[k]).join(", "),""]);
+    if(s.slowed) flags.push(["STUNG: 1 HEX NEXT TURN","red"]); }
+  else { const up=Object.entries(s.upg||{}).filter(([k,v])=>v).map(([k])=>k==="hull"?"+2 HULL":"+1 "+k.toUpperCase()); if(up.length) flags.push(["FORGED: "+up.join(", "),""]); }
   const sysCell=([k,lab,dk])=>`<div class="stat"><span>${lab}</span>${s.sys[k]<0?"OFF":"+"+s.sys[k]}${s.dmg[dk]?` <span class="hurt" style="display:inline;font-family:var(--f-txt);font-size:18px">−${s.dmg[dk]}</span>`:""}</div>`;
   const canAct=active&&myTurn()&&!UI.busy, L=canAct?legal(G):[];
   const crew=s.crew.map((cm,i)=>{
@@ -889,7 +910,7 @@ function actionsHTML(){
       sub=`Lock on (needs a stable drift, no roll; once per turn): +${R.LOCK_BONUS} to hit OR cripple a system or crew. Fire: d20 vs AC ${ai?R.BASE_AC+R.AC_DIST[ai.range-1]:"—"}.`;
       rows.push(`<div class="btnrow">${btn("LOCK",s.f.drift?"Lock on":"Lock on (no drift)","",L)}${btn("FIRE","Fire","atk",L)}${end()}</div>`); break; }
     case "atk_debuff": p="COMBAT · LOCK: +4 TO HIT, OR CRIPPLE"; sub="Take +4 to hit, or cripple a system (−2 to its rolls until they spend a spare part on it) if the shot hits. CREW stuns a random enemy crew member.";
-      rows.push(`<div class="btnrow">${DEBUFFS.map(([k,l])=>btn("AIM:"+k,l,"atk",L)).join("")}</div>`); break;
+      rows.push(`<div class="btnrow">${DEBUFFS.map(([k,l])=>btn("AIM:"+k,l,"atk",L)).join("")}${L.includes("AIM:STEAL")?btn("AIM:STEAL","STEAL A RELIC","atk",L):""}</div>`); break;
     case "atk_dmg": p="COMBAT · HIT!"; rows.push(`<div class="btnrow">${btn("DMG","Roll damage · d6","atk",L)}</div>`); break;
     case "eng": { const cap=energyCap(s), used=energyUsed(s);
       p=`ENGINEERING · ENERGY ${used}/${cap}`; sub=shutDown(s)?"Systems shut down: glide only, no attacks, no orders, no bonuses. + on ENGINE restarts the ship.":"Power stays allocated between turns; each system moves by at most 1 per ENG phase. Heavy hull damage lowers the cap. − on an engine at 0 shuts every system down (glide only).";
@@ -897,7 +918,19 @@ function actionsHTML(){
         return `<span class="sys">${lab}</span>${btn("-"+K,"−","",L)}<span>${s.sys[k]<0?"OFF":"+"+s.sys[k]}${k==="eng"?' <span class="dim">(max 2)</span>':""}</span>${btn("+"+K,"+","eng",L)}`; }).join("")}</div>`);
       const fixes=L.filter(m=>m.startsWith("FIX:")).map(m=>btn(m,`Fix ${m.slice(4).toLowerCase()} (−${s.dmg[m.slice(4)]}) · 1 part`,"eng",L)).join("");
       if(fixes) rows.push(`<div class="btnrow"><span class="lab">CRIPPLED</span>${fixes}</div>`);
+      if(isTour(G)){ const w=wreckAt(G,s.q,s.r);
+        rows.push(`<div class="btnrow"><span class="lab">WRECK</span>${w?btn("DIG",`Dig the ${DEPTH_NAMES[w.depth]} wreck · DC ${digDC(s,w)} · ${w.digs} digs left`,"eng",L):'<span class="dim">Land on a wreck to dig it.</span>'}${w&&!L.includes("DIG")&&w.digs>0?`<span class="dim">${s.f.dug?"":"Only after moving "+(s.cls==="SKIFF"?2:1)+" hex"+(s.cls==="SKIFF"?"es":"")+" or less this turn."}</span>`:""}</div>`); }
       rows.push(`<div class="btnrow">${btn("REP",`Repair hull · ${s.parts}/${R.MAX_PARTS} parts`,"eng",L)}${end()}</div>`); break; }
+    case "loot": { const it=G.loot.item, leg=G.tour.great;
+      p=it==="RELIC"?(leg?"LOOT · A RELIC (GREAT RUN: LEGENDARY)":"LOOT · A RELIC FROM THE OLD WORLD"):`LOOT · A ${PIECE_NAMES[it].toUpperCase()} PIECE`;
+      sub=it==="RELIC"?`Keep it in the hold toward the relic win (${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}; a locked-on hit can steal it), or install it as ${s.cls==="RELIC"?3:2} pieces in one stat${leg?", past the normal ceiling":""}. Or break it down for 2 spare parts.`
+        :`Install it for good (${it==="HULL"?`+${smallHull(s)?3:2} hull`:it==="ENG"?"+1 energy":smallHull(s)?"+3 levels: small hull":"half a level: big hulls need two pieces per level"}), or break it down for 2 spare parts.`;
+      rows.push(`<div class="btnrow">${L.filter(m=>m.startsWith("LOOT:")).map(m=>{ const a=m.slice(5);
+        return btn(m,a==="KEEP"?`Keep the relic (${relicsHeld(s)+1}/${TOUR.RELICS_TO_WIN})`:a==="SCRAP"?"Scrap it · +2 parts":a==="INSTALL"?`Install: ${PIECE_NAMES[it]}`:`Install in ${PIECE_NAMES[a]}`,a==="SCRAP"?"":"go",L); }).join("")}</div>`); break; }
+    case "stage_over": { const T=G.tour, last=T.last;
+      p=`STAGE ${T.stage}: ${last.winner?`P${last.winner} WINS (${last.how==="relic"?"3 RELICS":"SINKING"})`:"A DRAW"}`;
+      sub=`P${s.pid} picks the next map (★ suits your hull).${T.great?` Next: THE GREAT RUN.`:""}`;
+      rows.push(`<div class="btnrow"><span class="lab">NEXT MAP</span>${Object.entries(MAPS).map(([k,mp])=>`<button class="go" data-m="MAP:${k}" id="m-MAP-${k}" ${L.includes("MAP:"+k)?"":"disabled"} title="${esc(mp.text)}">${mp.name}${TOUR.FAVOURITE[s.cls]===k?" ★":""}</button>`).join("")}</div>`); break; }
   }
   if(UI.busy) sub="…";
   const orders=L.filter(m=>m.startsWith("O:")).map(m=>{ const p=m.split(":"), c=s.crew[+p[1]-1], d=CREW_BY[c.key];
@@ -914,7 +947,8 @@ function renderGame(){
   const s=S(G);
   if(G.st==="over"){
     const w=G.ships.find(x=>x.pid===G.winner), c=w?P_COLORS[w.pid-1]:"var(--bad)";
-    overlay=`<div class="overlay"><div class="box ${MODE.mode==="online"&&UI.share?"wide":""}" style="--c:${c}"><h2>${w?`PLAYER ${w.pid} WINS`:"BOTH SHIPS LOST"}</h2>
+    overlay=`<div class="overlay"><div class="box ${MODE.mode==="online"&&UI.share?"wide":""}" style="--c:${c}"><h2>${G.tourOver?(w?`PLAYER ${w.pid} WINS THE GRAND TOURNAMENT`:"NO CHAMPION THIS YEAR"):w?`PLAYER ${w.pid} WINS`:"BOTH SHIPS LOST"}</h2>
+      ${G.tourOver?`<p class="dim">${G.tour.history.map(h=>`Stage ${h.stage}${h.great?" (Great Run)":""}, ${MAPS[h.map].name}: ${h.winner?"P"+h.winner+(h.how==="relic"?" by relics":" sank the enemy"):"draw"}`).join("<br>")}</p>`:""}
       ${w?`<p class="dim">${CLASSES[w.cls].name} · crew ${w.crew.map(c=>CREW_BY[c.key].name).join(", ")}</p>`:""}
       ${MODE.mode==="online"&&UI.share?`<p class="dim">Send the final move so your friend sees the end:</p><textarea id="share-code" class="code" readonly>${esc(UI.shareText)}</textarea><button class="go" data-ui="copy" id="btn-copy">Copy move</button><span class="msg" id="copy-msg"></span>`:""}
       <button data-ui="newgame" id="btn-new">New game</button></div></div>`;
@@ -946,6 +980,7 @@ function renderGame(){
       <li>Natural 20: +3 to your next roll this turn. Natural 1: the roll fails and a mishap follows (d6): 1–2 turned around, 3–4 engine stall (a boost also overshoots 2×), 5 disaster on deck, 6 lucky second chance.</li>
       <li><b>Rock</b> (grey slate, brown mesa) blocks: courses must not cross it, and a failed boost bounces back off the first rock it hits (crash, 3 damage). <b>Scree</b> (loose rubble) and <b>dunes</b> (light sand stripes) can be flown over, but ending a move on them deals 2 (scree) or 1 (dunes) damage.</li>
       <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win. Only a locked-on hit knocks it loose onto the sand.</li>
+      <li>Grand Tournament: stages of 18 turns each. Land on a wreck and DIG in ENG (moved at most 1 hex that turn; Lembo 2): d20 vs DC 7 shallow, 11 buried, 15 deep (deep is 19 for all but the Hulk, which also digs +2). Finds: relics, pieces (install for good: small hulls +3 levels, big hulls half a level; ceiling +9, Toma +11) or spare parts. Hold 3 relics, or sink the enemy, to win a stage; a lock can STEAL a relic (Trem 2). The Lembo's hits sting (−2 to the target's key system, 1 hex next turn) but deal −2 damage; the Hulk's plating stops 2. Two stage wins in a row take the tournament (after 5 stages: most wins). At match point the next stage is the Great Run: relics become legendary (+13), and stats at the ceiling are mastered.</li>
       <li>Storm: the wind turns every two rounds. Into the wind DC +2; with the wind DC −1 and drag 1 hex; shots without a lock −2.</li>
       <li>Rolls: d20 + modifiers must meet the DC or AC. Boost and drift DC: 5 + hexes + turn.</li><li>Shut down (engine −1, set in ENG): every system off, no bonuses, no attacks, no orders. NAV becomes a glide: 1 or 2 hexes in any direction but straight back, no roll, then turn at most one step. Passives still work. + on the engine restarts the ship.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
       <li>Rock blocks shots: no firing through it (scree and dunes don't block). The red arc shows only hexes you can see.</li>

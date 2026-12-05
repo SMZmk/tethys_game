@@ -677,7 +677,7 @@ test("fight length: every ship goes down to 2-3 average hits (the Hulk, a tank, 
 // ---------- setup ----------
 test("setup: Player 1 picks map and mode, Player 2 picks the weather", () => {
   const G = L.newGame(11);
-  assert.ok(L.legal(G).every(m => /^SET:\w+:(DUEL|RELIC)$/.test(m)));
+  assert.ok(L.legal(G).every(m => /^SET:\w+:(DUEL|RELIC|TOUR)$/.test(m)));
   L.apply(G, "SET:CANYON:RELIC"); assert.strictEqual(G.cfg.storm, null);
   L.apply(G, "C:SKIFF:WIND"); L.apply(G, "CREW:KALI,ACE,DRIFTER".replace("KALI", "WINDCAPT"));
   assert.strictEqual(L.actor(G), 1); assert.deepStrictEqual(L.legal(G), ["WX:CALM", "WX:STORM"]);
@@ -910,6 +910,85 @@ test("notation: plies group consecutive moves by the same player", () => {
   const ps = L.plies(G.seed, G.moves);
   assert.deepStrictEqual(ps.map(p => p.who), [0, 1, 0]);             // P1 ship+crew, P2 ship+crew, P1 plan
   assert.strictEqual(L.plyText(ps[2]), "Q:NAV,ATK,ENG");
+});
+
+// ---------- the Grand Tournament ----------
+const tour = (o = {}) => drafted({ set: "WASTE:TOUR:CALM", crew2: ["DRIFTER", "SPOTTER", "TECH"], ...o });
+function wreckHex(G, shallowOnly) { for (let d = 0; d < 14; d++) for (let q = -d; q <= d; q++) for (let r = -d; r <= d; r++) if (L.hexDist(q, r) === d && L.terrain(q, r) === 4 && (!shallowOnly || L.wreckAt(G, q, r).depth === 0)) return [q, r]; throw new Error("no wreck"); }
+function onWreck(G, i = 0, shallowOnly) { const [q, r] = wreckHex(G, shallowOnly); Object.assign(sh(G, i), { q, r }); return L.wreckAt(G, q, r); }
+// dig with a forced d20, then (on success) force the loot roll: low u = relic, high u = scrap, middle = piece
+function dig(G, die, lootU) { forceSeq(G, lootU == null ? [[20, die]] : [[20, die], [1000, lootU]]); L.apply(G, "DIG"); }
+
+test("tournament: every crew member is unique — P2 cannot take P1's crew", () => {
+  const G = fresh(5, "WASTE:TOUR:CALM");
+  L.apply(G, "C:SKIFF:WIND"); L.apply(G, "CREW:ACE,GUNNER,MECHANIC"); L.apply(G, "WX:CALM"); L.apply(G, "C:SKIFF:WIND");
+  assert.ok(!L.isLegal(G, "CREW:ACE,SPOTTER,TECH"), "IKKAR is taken");
+  assert.ok(L.isLegal(G, "CREW:DRIFTER,SPOTTER,TECH"));
+});
+test("tournament: dig a wreck in ENG (moved 1 hex or less); a piece installs for good, small hulls +3", () => {
+  const G = tour(); const w = onWreck(G, 0, true); plan(G, "ENG", "NAV", "ATK");
+  assert.ok(L.legal(G).includes("DIG"), "can dig on a wreck");
+  const relicP = L.TOUR.LOOT[0][0] * (w.hint ? 1.4 : 0.6) * L.TOUR.RELIC_ODDS * 1.5;   // small hull
+  dig(G, 20, Math.floor(relicP * 10) + 2);                                            // just past the relic chance: a piece
+  assert.strictEqual(G.st, "loot"); assert.notStrictEqual(G.loot.item, "RELIC");
+  const it = G.loot.item, s = sh(G, 0), before = { bst: s.upg.bst, dft: s.upg.dft, wpn: s.upg.wpn, hp: s.maxHp, e: s.baseEnergy };
+  L.apply(G, "LOOT:INSTALL");
+  if (it === "BST") assert.strictEqual(s.upg.bst, before.bst + 3);
+  if (it === "DFT") assert.strictEqual(s.upg.dft, before.dft + 3);
+  if (it === "WPN") assert.strictEqual(s.upg.wpn, before.wpn + 3);
+  if (it === "HULL") assert.strictEqual(s.maxHp, before.hp + 3);
+  if (it === "ENG") assert.strictEqual(s.baseEnergy, before.e + 1);
+  assert.strictEqual(G.st, "eng"); assert.strictEqual(L.wreckAt(G, s.q, s.r).digs, L.TOUR.DIGS - 1);
+});
+test("tournament: no dig after a long move; a big hull needs two pieces per level", () => {
+  const G = tour({ c1: "HAULER", f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "MEDIC", "BULWARK"] }); onWreck(G);
+  plan(G, "ENG", "NAV", "ATK"); sh(G, 0).f.moved = 2;
+  assert.ok(!L.legal(G).includes("DIG"), "moved 2: too fast to dig");
+  const s = sh(G, 0); L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, 0); L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, 1);
+});
+test("tournament: 3 relics in the hold win the stage; the loser picks the map; relics go to the Bazaar", () => {
+  const G = tour(); onWreck(G); plan(G, "ENG", "NAV", "ATK");
+  sh(G, 0).hold = ["RELIC", "RELIC"]; sh(G, 0).parts = 0;
+  dig(G, 20, 1); assert.strictEqual(G.loot.item, "RELIC");
+  L.apply(G, "LOOT:KEEP");
+  assert.strictEqual(G.st, "stage_over"); assert.deepStrictEqual(G.tour.wins, [1, 0]);
+  assert.strictEqual(L.actor(G), 1, "the loser (P2) picks the next map");
+  assert.ok(G.tour.great, "P1 is on match point: next stage is the Great Run");
+  L.apply(G, "MAP:LABYRINTH");
+  assert.strictEqual(G.tour.stage, 2); assert.strictEqual(G.cfg.map, "LABYRINTH"); assert.strictEqual(G.st, "cmd");
+  assert.strictEqual(L.relicsHeld(sh(G, 0)), 0); assert.ok(sh(G, 0).parts >= 5, "3 relics bought for parts");
+  assert.strictEqual(G.active, 1, "the loser flies first");
+});
+test("tournament: two stage wins in a row take it; a win after a loss is only match point", () => {
+  const G = tour();
+  const relicWin = pid => { const s = sh(G, pid - 1); G.active = pid - 1; G.st = "cmd"; G.queue = []; onWreck(G, pid - 1); s.f.moved = 0; s.hold = ["RELIC", "RELIC"]; plan(G, "ENG", "NAV", "ATK"); dig(G, 20, 1); L.apply(G, "LOOT:KEEP"); };
+  relicWin(1); assert.strictEqual(G.st, "stage_over"); L.apply(G, "MAP:WASTE");
+  relicWin(2); assert.strictEqual(G.st, "stage_over"); assert.deepStrictEqual(G.tour.streak, { pid: 2, n: 1 }); assert.ok(G.tour.great); L.apply(G, "MAP:WASTE");
+  relicWin(2); assert.strictEqual(G.st, "over"); assert.strictEqual(G.winner, 2); assert.strictEqual(G.tour.history.length, 3);
+});
+test("tournament: sinking ends the stage; the sunk ship loses 2 pieces and returns at half hull", () => {
+  const G = face(tour({ c1: "DREAD", f1: "MACHINE", crew1: ["IRONCAPT", "HARPOON", "QM"] }));
+  const t = sh(G, 1); L.install(G, t, "BST", 1); L.install(G, t, "DFT", 1); L.install(G, t, "HULL", 1);
+  t.hp = 1; plan(G, "ATK", "NAV", "ENG"); L.apply(G, "TGT");
+  force(G, 20, v => v >= 19); L.apply(G, "FIRE"); L.apply(G, "DMG");
+  assert.strictEqual(G.st, "stage_over"); assert.deepStrictEqual(G.tour.wins, [1, 0]);
+  L.apply(G, "MAP:WASTE");
+  assert.strictEqual(t.installed.length, 1, "lost 2 of 3 pieces"); assert.ok(t.hp >= Math.ceil(t.maxHp / 2));
+});
+test("tournament: a locked-on hit steals a relic (the Trem takes two)", () => {
+  const G = face(tour({ c1: "DREAD", f1: "MACHINE", crew1: ["IRONCAPT", "HARPOON", "QM"] }));
+  sh(G, 1).hold = ["RELIC", "RELIC"]; sh(G, 1).hp = 40; sh(G, 1).maxHp = 40;
+  plan(G, "NAV", "ATK", "ENG"); stableDrift(G, "N"); L.apply(G, "END");
+  L.apply(G, "TGT"); L.apply(G, "LOCK"); assert.ok(L.legal(G).includes("AIM:STEAL"));
+  L.apply(G, "AIM:STEAL"); force(G, 20, v => v >= 19); L.apply(G, "FIRE"); L.apply(G, "DMG");
+  assert.strictEqual(L.relicsHeld(sh(G, 0)), 2); assert.strictEqual(L.relicsHeld(sh(G, 1)), 0);
+});
+test("tournament: the computer plays whole tournaments to a result", () => {
+  for (const seed of [3, 11, 29]) {
+    const G = L.newGame(seed); L.apply(G, "SET:CANYON:TOUR"); let n = 0;
+    while (G.st !== "over" && n++ < 30000) L.apply(G, L.aiMove(G));
+    assert.strictEqual(G.st, "over"); assert.ok(G.tour.history.length >= 2 && G.tour.history.length <= 5);
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
