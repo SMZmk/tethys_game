@@ -975,12 +975,13 @@ test("tournament: a failed hazard hurts the delver; with nobody left the haul dr
   forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:1");
   assert.ok(G.lastDelve.steps[0].stash, "P2 carries off P1's dropped haul");
 });
-test("tournament: the Toma sails with 1 hand aboard and slips past hazards (+3)", () => {
+test("tournament: the Toma sails with nobody aboard, slips past hazards (+3), searches with light hands (+1)", () => {
   const G = tour({ c1: "RELIC", crew1: ["ACE", "GUNNER"] }); const w = onWreck(G, 0, true); plan(G, "ENG", "NAV", "ATK");
-  const s = sh(G, 0), r = planOf(G, w)[0]; assert.strictEqual(L.crewToAct(s), 1);
-  assert.strictEqual(L.sumM(L.delveChecks(G, s, 0, r, [])[0]), 3 + (L.CREW_BY.ACE.f === L.HAZARDS[r.hz].fac ? 3 : 0));
-  forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:2");
-  assert.ok(s.party); assert.strictEqual(G.phase, "ATK", "1 hand aboard is enough on the Toma");
+  const s = sh(G, 0), r = planOf(G, w)[0]; assert.strictEqual(L.crewToAct(s), 0);
+  const [h, sr] = L.delveChecks(G, s, 0, r, []);
+  assert.strictEqual(L.sumM(h), 3 + (L.CREW_BY.ACE.f === L.HAZARDS[r.hz].fac ? 3 : 0)); assert.strictEqual(L.sumM(sr), L.DLV.ACE + 1);
+  forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:1,2"); L.apply(G, "ASSIGN:1");
+  assert.ok(s.party); assert.strictEqual(L.aboard(s), 0); assert.strictEqual(G.phase, "ATK", "both down, and the Toma still fights");
   const wpn = s.upg.wpn || 0; L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, wpn + 3, "small hull: +3 a piece");
 });
 test("tournament: a hand whose faction knows the hazard +3; delve skill and the Hulk's tools for the search", () => {

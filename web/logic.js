@@ -1029,7 +1029,7 @@ function gainPts(G,s,n,why){ if(!s.tour||n<=0) return; const cap=G.tour&&G.tour.
 // Wrecks are delved in the ENG phase, chamber by chamber: relics, pieces (permanent upgrades) or spare parts.
 // Damage, parts and upgrades carry over; between stages the Bazaar buys the relics for parts.
 const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],HAZ_DC:[5,7,9],SRCH_DC:[5,7,9],FIT:3,HURT:2,VAULT:[55,80,95],STRAY:[8,14,20],PIECE:[22,28,32],CEIL:9,CEIL_LEG:13,
-  HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},DIG_BONUS:{HAULER:2,RELIC:1},SLIP:{RELIC:3},CREW_TO_ACT:{RELIC:1},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
+  HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},DIG_BONUS:{HAULER:2,RELIC:1},SLIP:{RELIC:3},CREW_TO_ACT:{RELIC:0},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
   DEPTHS:{WASTE:[45,40,15],CANYON:[35,45,20],LABYRINTH:[10,35,55]},        // shallow, buried, deep (%) by map
   FAVOURITE:{SKIFF:"WASTE",HAULER:"LABYRINTH",DREAD:"CANYON",RELIC:"WASTE"},
   STING:{RELIC:"DRIFT",SKIFF:"DRIFT",DREAD:"WEAPONS",HAULER:"WEAPONS"}, HULK_ARMOR:2};
@@ -1103,7 +1103,7 @@ function canDig(G,s){
 }
 const nextRoom=(G,w)=>wreckPlan(G,w.k,w.depth,w.hint)[Math.min(w.c,w.rooms-1)];   // what the party would face first
 const aboard=s=>s.crew.length-(s.party?s.party.crew.length:0);
-const crewToAct=s=>TOUR.CREW_TO_ACT[s.cls]||2;   // hands needed aboard to sail a phase while a party is down (the Toma: 1)
+const crewToAct=s=>TOUR.CREW_TO_ACT[s.cls]??2;   // hands needed aboard to sail a phase while a party is down (the Toma half-steers itself: 0)
 const inParty=(s,i)=>!!(s.party&&s.party.crew.includes(i));
 // the two checks for one delver in the current chamber: [hazard mods, search mods]
 function delveChecks(G,s,i,r,mods){
