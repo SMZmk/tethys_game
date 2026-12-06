@@ -255,7 +255,7 @@ function newGame(seed){
     draft:{order:[0,1],idx:0},
     phase:"DRAFT",queue:[],qi:0,repeated:false,st:"draft",target:null,dc:0,aim:null,
     roll:null,winner:null,looted:[],turn:0,hits:0,log:[],story:[],ev:[],
-    cfg:null,relic:null,exits:null,tour:null,wrecks:{},loot:null,traps:{}};
+    cfg:null,relic:null,exits:null,tour:null,wrecks:{},loot:null,traps:{},delve:null,lastDelve:null};
   tell(G,"open",{});
   return G;
 }
@@ -502,6 +502,7 @@ function startTurn(G,idx){
   G.active=idx; const s=S(G); G.turn++;
   const w=windNow(G); s.windFrom=w; if(w!==null&&G.turn>1&&w!==G.lastWind){ log(G,`The storm turns: wind from the ${DIR_NAMES[w]}.`,"bad"); tell(G,"windTurn",{p:cname(s)},s.fac); } G.lastWind=w;
   s.f={targeted:false,reloaded:false,shots:0,drift:false,locked:false,debuff:null,glide:false,lockUsed:false,aimHit:false,moved:0,dug:false};
+  if(G.lastDelve&&G.lastDelve.pid===s.pid) G.lastDelve=null;
   s.evasive=false; s.brace=false; s.song=false; s.holdLine=false; s.crew.forEach(c=>{ if(c.rest>0&&c.rest<50) c.rest--; });
   if(pas(s,"MEDIC")&&s.crew.some(c=>c.stun)){ s.crew.forEach(c=>c.stun=false); log(G,`MAKAO tends the wounded: ${shipName(s)} crew back on their feet.`,"ok"); }
   G.repeated=false; G.phase="CMD"; G.queue=[]; G.qi=0; G.st="cmd"; G.target=null; G.roll=null; G.aim=null;
@@ -615,10 +616,10 @@ function orderBlock(G,s,c){
   const t=tgt(G);
   if(s.tour) switch(c.key){
     case "IRONCAPT": return s.iron?"Already active":null;
-    case "FORGE": return s.forge?"Already active":!canDig(G,s)?"Stand on a wreck you can dig":null;
+    case "FORGE": return s.forge?"Already active":!canDig(G,s)?"Stand on a wreck you can delve":null;
     case "HARPOON": return !s.f.hit?"Hit the enemy first this turn":other(G,s).slowed?"Already slowed":null;
     case "TECH": return s.surge?"Already active":null;
-    case "QM": { const w=wreckAt(G,s.q,s.r); return !w||w.digs<=0?"Stand on a wreck with digs left":G.traps[w.k]?"Already trapped":null; }
+    case "QM": { const w=wreckAt(G,s.q,s.r); return !w||w.digs<=0?"Stand on a wreck with chambers left":G.traps[w.k]?"Already trapped":null; }
     case "ELDER": return s.holdLine?"Already active":null;
     case "WINDCAPT": return s.song?"Already active":null;
     case "DRIFTER": return s.evasive?"Already active":null;
@@ -668,6 +669,8 @@ function legal(G){
   if(G.st==="stage_over"){ for(const m in MAPS) for(const w of ["CALM","STORM"]) L.push(`MAP:${m}:${w}`); return L; }
   if(G.st==="loot") return lootLegal(G);
   const s=S(G);
+  if(G.st==="delve"){ s.crew.forEach((c,i)=>{ if(!c.stun) L.push("LEAD:"+(i+1)); }); L.push("LEAVE");
+    s.crew.forEach((c,i)=>{ if(DELVE_ORDERS.includes(c.key)&&!orderBlock(G,s,c)) L.push("O:"+(i+1)); }); return L; }
   if(G.phase!=="CMD") s.crew.forEach((c,i)=>{ if(!orderBlock(G,s,c)){ if(c.key==="FORGE") for(const K of forgeChoices(s)) L.push(`O:${i+1}:${K}`); else L.push("O:"+(i+1)); } });
   switch(G.st){
     case "cmd": for(const p of ["NAV","ATK","ENG"]) if(!G.queue.includes(p)&&p!==s.lostPhase) L.push("Q:"+p); if(G.queue.length) L.push("Q-"); break;
@@ -695,7 +698,7 @@ function legal(G){
         const b0=(s.f.sys0||s.sys)[k];
         if(used<cap&&!(k==="eng"&&s.sys.eng>=2)&&s.sys[k]<b0+1) L.push("+"+K);
         if((s.sys[k]>0||(k==="eng"&&s.sys.eng===0))&&s.sys[k]>b0-1) L.push("-"+K); }     // engine 0 → −1 shuts the ship down                  // engine 0 → −1 shuts the ship down
-      if(canDig(G,s)) L.push("DIG");
+      if(canDig(G,s)) L.push("DELVE");
       if(s.parts>0&&s.hp<s.maxHp) L.push("REP");
       if(s.parts>0) for(const k in s.dmg) if(s.dmg[k]>0) L.push("FIX:"+k);          // repair one crippling hit
       L.push("END"); break; }
@@ -725,6 +728,7 @@ function apply(G,a){
   if(a.startsWith("O:")) { const p=a.split(":"); useOrder(G,+p[1]-1,p[2]); return G; }
   const [head,arg,arg2]=a.split(":");
   if(G.st==="loot"){ doLoot(G,arg); return G; }
+  if(G.st==="delve"){ if(head==="LEAD") delveLead(G,+arg-1); else { G.delve.end="out"; finishDelve(G); } return G; }
   if(G.st==="stage_over"){ G.cfg.storm=arg2==="STORM"; if(G.cfg.storm) G.windStart=hashStr("wind"+G.seed+":"+G.tour.stage)%6;
     log(G,`P${G.active+1} picks the next map: ${MAPS[arg].name}, ${G.cfg.storm?"in a storm":"calm"}.`,"p"+(G.active+1)); betweenStages(G); newStage(G,arg); return G; }
   switch(G.st){
@@ -768,7 +772,7 @@ function apply(G,a){
       const s=S(G);
       if(a==="END"){ endPhase(G); break; }
       if(a==="REP"){ doRepair(G); break; }
-      if(a==="DIG"){ doDig(G); break; }
+      if(a==="DELVE"){ doDig(G); break; }
       if(head==="FIX"){ s.parts--; s.dmg[arg]=Math.max(0,s.dmg[arg]-R.CRIPPLE); log(G,`${shipName(s)} spends a spare part on its ${arg.toLowerCase()}: ${s.dmg[arg]?"−"+s.dmg[arg]+" left":"working again"}.`,"ok"); break; }
       const k=SYS_KEYS[a.slice(1)]; s.sys[k]+=a[0]==="+"?1:-1;
       if(k==="eng"&&s.sys.eng<0){ s.sys.bst=s.sys.dft=s.sys.wpn=0; log(G,`${shipName(s)} shuts down every system: glide only, no attacks, no orders.`,"bad"); }
@@ -822,7 +826,7 @@ function landAt(G,s,dest,crashed){
   s.f.moved=(s.f.moved||0)+hexDist(dest.q-s.q,dest.r-s.r);
   s.q=dest.q; s.r=dest.r;
   const tt=terrain(s.q,s.r);
-  if(isTour(G)&&tt===4&&moved){ const w=wreckAt(G,s.q,s.r); if(w.digs>0) log(G,`${shipName(s)} is over a ${DEPTH_NAMES[w.depth]} wreck (${w.digs} digs left). Dig it in ENG: d20 vs DC ${digDC(s,w)}${s.f.moved<=digSpeed(s)?", this turn":" — next turn, with ENG planned first"}. Digging takes the rest of the turn.`,"ok"); }
+  if(isTour(G)&&tt===4&&moved){ const w=wreckAt(G,s.q,s.r); if(w.digs>0) log(G,`${shipName(s)} is over a ${DEPTH_NAMES[w.depth]} wreck (${w.digs} of ${w.rooms} chambers left). Delve in ENG${s.f.moved<=digSpeed(s)?", this turn":" — next turn, with ENG planned first"}: it takes the rest of the turn.`,"ok"); }
   if(crashed){ log(G,`${shipName(s)} crashed into ${TERRAIN_NAMES[crashed].toLowerCase()} and bounced back!`,"bad"); tell(G,"crash",{p:cname(s)},s.fac); damage(G,s,pas(s,"ECO")?1:R.CRASH_DMG); }
   if(landDmg(s,tt)&&moved&&s.hp>0){ log(G,tt===2?`${shipName(s)} grinds down on scree.`:`${shipName(s)} ploughs into a dune.`,"bad"); tell(G,tt===2?"scree":"dune",{p:cname(s)},s.fac); damage(G,s,landDmg(s,tt)); }
   const k=s.q+","+s.r;
@@ -989,11 +993,11 @@ function useOrder(G,i,arg){
 // Cooldowns count your own turns; 99 = once per stage. One step on the ladder = 4 points on the d20.
 const TAB={
   IRONCAPT:{name:"Iron Rule",cost:3,cd:4,gen:true,text:"All your rolls +4 this turn"},
-  FORGE:   {name:"Deep Forge",cost:2,cd:3,text:"This turn: dig +4, and deep wrecks are DC 15 for you"},
+  FORGE:   {name:"Deep Forge",cost:2,cd:3,text:"This turn: +4 to every chamber of a delve"},
   HARPOON: {name:"Harpoon",cost:2,cd:3,text:"After a hit: the enemy flies 1 hex at most on its next turn"},
   MECHANIC:{name:"Jury-Rig",cost:1,cd:2,text:"Your crippled systems work normally this turn"},
   TECH:    {name:"Surge",cost:1,cd:2,text:"+3 to your next roll this turn"},
-  QM:      {name:"Booby Trap",cost:2,cd:3,text:"Trap the wreck you are on: the enemy's next dig there fails and takes 3 damage"},
+  QM:      {name:"Booby Trap",cost:2,cd:3,text:"Trap the wreck you are on: the enemy's next delve there blows up at the hatch (3 damage)"},
   CAPTAIN: {name:"Battle Stations",cost:1,cd:5,text:"Repeat this NAV or ENG phase once"},
   ELDER:   {name:"Hold the Line",cost:1,cd:2,text:"No theft from your hold until your next turn"},
   GUNNER:  {name:"Double Tap",cost:2,cd:2,text:"Fire again this phase"},
@@ -1007,16 +1011,16 @@ const TAB={
   SPOTTER: {name:"Spotter",cost:1,cd:2,text:"Lock on without a stable drift"},
   JAMMER:  {name:"Jam",cost:1,cd:2,text:"Enemy attacks −4 on their next turn"},
 };
+const DELVE_ORDERS=["IRONCAPT","FORGE","TECH","MEDIC"];   // abilities usable inside a wreck
 const POINT_FOR={MACHINE:"a hit",HEART:"a stable drift",WIND:"a successful boost"};
 function gainPts(G,s,n,why){ if(!s.tour||n<=0) return; const cap=G.tour&&G.tour.great?5:3, b=s.pts||0; s.pts=Math.min(cap,b+n); if(s.pts>b&&why) log(G,`${shipName(s)} +${s.pts-b} faction point${s.pts-b>1?"s":""} (${why}): ${s.pts}/${cap}.`,"crew"); }
 // A festival of the bazaars and the faction conglomerates: one ship, one crew, stage after stage.
 // A stage is won by sinking the enemy or by holding 3 relics. Two stage wins in a row win the tournament
 // (after 5 stages: the most stage wins). At match point the next stage is the Great Run.
-// Wrecks are dug in the ENG phase (d20 vs the wreck's depth): relics, pieces (permanent upgrades) or scrap.
+// Wrecks are delved in the ENG phase, chamber by chamber: relics, pieces (permanent upgrades) or spare parts.
 // Damage, parts and upgrades carry over; between stages the Bazaar buys the relics for parts.
-const TOUR={STAGE_TURNS:48,RELIC_ODDS:2,MAX_STAGES:5,RELICS_TO_WIN:3,DIGS:4,DIG_DC:[7,11,15],DEEP_DC:19,CEIL:9,CEIL_LEG:13,
+const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],ROOM_DC:[6,8,10],FIT:3,VAULT:[40,65,90],STRAY:[3,8,14],PIECE:[20,22,25],CEIL:9,CEIL_LEG:13,
   HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},DIG_BONUS:{HAULER:2},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
-  LOOT:[[10,40,50],[30,50,20],[55,40,5]],                                   // relic, piece, scrap (%) by depth
   DEPTHS:{WASTE:[45,40,15],CANYON:[35,45,20],LABYRINTH:[10,35,55]},        // shallow, buried, deep (%) by map
   FAVOURITE:{SKIFF:"WASTE",HAULER:"LABYRINTH",DREAD:"CANYON",RELIC:"WASTE"},
   STING:{RELIC:"DRIFT",SKIFF:"DRIFT",DREAD:"WEAPONS",HAULER:"WEAPONS"}, HULK_ARMOR:2};
@@ -1028,47 +1032,122 @@ const smallHull=s=>s.cls==="SKIFF"||s.cls==="RELIC";
 const relicsHeld=s=>(s.hold||[]).filter(x=>x==="RELIC").length;
 const holdCap=s=>TOUR.HOLD[s.cls]||4;
 const tSeed=G=>G.tseed||G.seed;
-// a wreck's depth and its digs left (depth from the stage's terrain seed: same for both players)
+// THE DELVE. A wreck is an old-world hull buried in the sand: 2 chambers deep (shallow), 3 (buried) or 4 (deep), the
+// vault at the bottom. Its rooms and hazards come from the stage seed (the same for both players). In ENG the crew
+// climbs in: each chamber, pick who leads (d20 vs the chamber's DC; a hand whose faction knows the hazard +3).
+// Success: the chamber's find goes into the haul; press on or climb out. Failure: the hazard springs and the crew
+// drops the haul and runs. The dropped haul stays in that chamber for whoever clears it next.
+// A delve takes the rest of the turn.
+const ROOMS={
+  CARGO:   {name:"Cargo hold",find:["HULL","ENG"],text:"Crates under the sand, stencils nobody can read."},
+  ENGINE:  {name:"Engine room",find:["ENG","BST"],text:"Dead turbines the size of houses, cold for a thousand years."},
+  ARMOURY: {name:"Armoury",find:["WPN"],text:"Racks of old-world guns, rusted to the walls."},
+  BRIDGE:  {name:"Bridge",find:["DFT","BST"],text:"Cracked screens, a helm chair, the dune pressing at the windows."},
+  QUARTERS:{name:"Crew quarters",find:["HULL","DFT"],text:"Bunks, lockers, a photograph nobody can name."},
+  MALL:    {name:"Ancient mall",find:["BST","DFT","HULL"],text:"Moving stairs stopped a thousand years ago; the dune pours in through the glass roof."},
+  FACTORY: {name:"Dead factory",find:["WPN","ENG","HULL"],text:"Hooks on chains, cold presses, a walkway over the dark."},
+  VAULT:   {name:"Vault",find:["RELIC"],text:"A sealed door at the bottom of the wreck. Something old waits behind it."},
+  CORE:    {name:"The core",find:["RELIC"],text:"The wreck's heart, fallen on its side in a nest of cables. It still glows."}};
+const HAZARDS={
+  SAND:    {name:"Sand",fac:"HEART",dmg:2,text:"The ceiling sags under the dune.",fit:"Vesti hands read sand like water",fail:"The ceiling gives way!"},
+  WIRES:   {name:"Live wires",fac:"MACHINE",dmg:1,shock:2,text:"Old cables still hum with power.",fit:"Mirdun hands know old wiring",fail:"Live wires!"},
+  SENTINEL:{name:"Sentinel",fac:"WIND",dmg:3,text:"An old-world sentinel still watches the dark.",fit:"Yol hands are quick on their feet",fail:"The sentinel wakes and fires!"}};
+const ROOM_KINDS=["CARGO","ENGINE","ARMOURY","BRIDGE","QUARTERS","MALL","FACTORY"], HAZ_KINDS=["SAND","WIRES","SENTINEL"];
+const isVault=k=>k==="VAULT"||k==="CORE";   // the bottom chamber: the relic
+const ITEM_NAMES={PARTS:"2 spare parts",PART:"1 spare part",RELIC:"a relic",BST:"a boost piece",DFT:"a drift piece",WPN:"a weapons piece",HULL:"a hull piece",ENG:"an energy piece"};
+function wreckPlan(G,k,depth){
+  const n=TOUR.ROOMS[depth], out=[];
+  for(let i=0;i<n;i++){ const h=hashStr(tSeed(G)+":room:"+k+":"+i);
+    out.push({kind:i===n-1?(depth===2?"CORE":"VAULT"):ROOM_KINDS[h%ROOM_KINDS.length],hz:HAZ_KINDS[(h>>>8)%HAZ_KINDS.length]}); }
+  return out;
+}
+// a wreck's depth, its chambers and how many are cleared, and anything dropped inside (depth from the stage seed)
 function wreckAt(G,q,r){
   if(terrain(q,r)!==4) return null;
   const k=q+","+r, h=hashStr(tSeed(G)+":w:"+k)%100, D=TOUR.DEPTHS[G.cfg.map]||TOUR.DEPTHS.WASTE;
-  const depth=h<D[0]?0:h<D[0]+D[1]?1:2, hint=hashStr(tSeed(G)+":h:"+k)%100<TOUR.LOOT[depth][0];
-  const digs=G.wrecks&&k in G.wrecks?G.wrecks[k]:TOUR.DIGS;
-  return {k,q,r,depth,hint,digs};
+  const depth=h<D[0]?0:h<D[0]+D[1]?1:2, hint=hashStr(tSeed(G)+":h:"+k)%100<50;
+  const st=G.wrecks&&G.wrecks[k]||{c:0,stash:[]}, rooms=TOUR.ROOMS[depth];
+  return {k,q,r,depth,hint,rooms,c:st.c,stash:st.stash,digs:rooms-st.c};
 }
-const digSpeed=s=>TOUR.DIG_SPEED[s.cls]||0;   // hexes you may fly before digging this turn (only the Lembo digs on the move)
+const digSpeed=s=>TOUR.DIG_SPEED[s.cls]||0;   // hexes you may fly before delving this turn (only the Lembo delves on the move)
 function canDig(G,s){
   if(!isTour(G)||shutDown(s)) return false;
   const w=wreckAt(G,s.q,s.r);
   return !!(w&&w.digs>0&&(s.f.moved||0)<=digSpeed(s));
 }
-const relicChance=(s,w)=>Math.min(100,Math.round(TOUR.LOOT[w.depth][0]*(w.hint?1.4:0.6)*TOUR.RELIC_ODDS*(smallHull(s)?1.5:1)));
-const digDC=(s,w)=>w.depth===2&&s.cls!=="HAULER"&&!s.forge?TOUR.DEEP_DC:TOUR.DIG_DC[w.depth];
+// the vault's relic odds: deeper is richer; a glint (hint) raises them; small hulls slip in further
+const relicChance=(s,w)=>Math.min(95,Math.round(TOUR.VAULT[w.depth]*(w.hint?1.3:0.7)*(smallHull(s)?1.25:1)));
+const roomDC=(depth,i)=>TOUR.ROOM_DC[depth]+2*i;
+const digDC=(s,w)=>roomDC(w.depth,Math.min(w.c,w.rooms-1));               // the next chamber's DC
+// the leader's modifiers for a chamber: hull class, damage, a hand who knows the hazard, abilities
+function delveMods(G,s,c,hz,consume){
+  return [[TOUR.DIG_BONUS[s.cls]||0,"hull class"],[hullPen(s),"hull"],[CREW_BY[c.key].f===HAZARDS[hz].fac?TOUR.FIT:0,CREW_BY[c.key].name+" knows "+HAZARDS[hz].name.toLowerCase()],...crewMods(s,"DIG",null,consume)];
+}
+function delveOdds(G,s,c){ const d=G.delve, r=d.plan[d.at], m=delveMods(G,s,c,r.hz,false).reduce((a,x)=>a+x[0],0);
+  return Math.max(5,Math.min(95,(21-(roomDC(d.depth,d.at)-m))*5)); }
 // Digging takes the rest of your turn: every phase still planned after it (NAV and/or ATK) is skipped.
 function digDone(G){ if(G.st==="stage_over"||G.st==="over") return; const left=G.queue.slice(G.qi+1);
-  if(left.length) log(G,`The crew is busy digging: no ${left.join(" or ")} this turn.`); G.queue=G.queue.slice(0,G.qi+1); G.st="eng"; endPhase(G); }
+  if(left.length) log(G,`The crew is busy in the wreck: no ${left.join(" or ")} this turn.`); G.queue=G.queue.slice(0,G.qi+1); G.st="eng"; endPhase(G); }
+function setWreck(G,w,c,stash){ G.wrecks[w.k]={c,stash}; if(c>=w.rooms&&!G.looted.includes(w.k)) G.looted.push(w.k); }
 function doDig(G){
-  const s=S(G), w=wreckAt(G,s.q,s.r), dc=digDC(s,w);
-  G.wrecks[w.k]=w.digs-1; if(w.digs-1<=0&&!G.looted.includes(w.k)) G.looted.push(w.k);
-  if(G.traps[w.k]&&G.traps[w.k]!==s.pid){ delete G.traps[w.k]; log(G,"BOOBY TRAP! The wreck blows up in the diggers' faces: 3 damage, nothing found.","bad"); damage(G,s,3); if(!checkWin(G)) digDone(G); return; }
-  const ok=rollCheck(G,`DIG (${DEPTH_NAMES[w.depth]})`,20,[[TOUR.DIG_BONUS[s.cls]||0,"hull class"],[hullPen(s),"hull"],...crewMods(s,"DIG",null,true)],dc,"DC",s.pid);
-  if(G.st==="over"||checkWin(G)) return;
+  const s=S(G), w=wreckAt(G,s.q,s.r);
   s.f.dug=true;
-  if(!ok){
-    if(G.nat===1){ log(G,"The wreck collapses on the diggers!","bad"); damage(G,s,2); if(checkWin(G)) return; }
-    else if(rnd(G,2)===1&&addParts(s,1)) log(G,"Nothing worth keeping, but a spare part comes up with the sand.","ok");
-    else log(G,"The dig turns up only sand.","bad");
-    digDone(G); return;
+  G.delve={pid:s.pid,k:w.k,q:w.q,r:w.r,depth:w.depth,hint:w.hint,plan:wreckPlan(G,w.k,w.depth),at:w.c,start:w.c,haul:[],steps:[],end:null,dropped:0,pts:false};
+  G.st="delve";
+  log(G,`${shipName(s)}'s crew climbs into the ${DEPTH_NAMES[w.depth]} wreck${w.c?`, past ${w.c} stripped chamber${w.c>1?"s":""}`:""}.`,"ok");
+  tell(G,"wreck",{p:cname(s)},s.fac);
+  ev(G,{t:"delve",pid:s.pid});
+  if(G.traps[w.k]&&G.traps[w.k]!==s.pid){ delete G.traps[w.k];
+    log(G,"BOOBY TRAP! The hatch blows up in the crew's faces: 3 damage. They pull back out.","bad");
+    G.delve.end="trap"; damage(G,s,3); if(!checkWin(G)) finishDelve(G); return; }
+  revealRoom(G);
+}
+function revealRoom(G){ const d=G.delve, r=d.plan[d.at], w=wreckAt(G,d.q,d.r);
+  log(G,`Chamber ${d.at+1} of ${d.plan.length}: the ${ROOMS[r.kind].name.toLowerCase()}. ${HAZARDS[r.hz].text} (DC ${roomDC(d.depth,d.at)}; ${HAZARDS[r.hz].fit}: +${TOUR.FIT})${w.stash.length&&d.at===w.c?" Someone dropped a haul in here.":""}`); }
+function delveFind(G,s,d,r){
+  if(isVault(r.kind)) return rnd(G,100)<=relicChance(s,{depth:d.depth,hint:d.hint})?"RELIC":PIECES[rnd(G,PIECES.length)-1];
+  const u=rnd(G,100); if(u<=TOUR.STRAY[d.depth]) return "RELIC";
+  if(u>TOUR.STRAY[d.depth]+TOUR.PIECE[d.depth]) return "PARTS";             // most chambers hold only scrap
+  const f=ROOMS[r.kind].find.filter(x=>x!=="PARTS"); return f[rnd(G,f.length)-1];
+}
+function delveLead(G,i){
+  const s=S(G), d=G.delve, c=s.crew[i], r=d.plan[d.at], hz=HAZARDS[r.hz], dc=roomDC(d.depth,d.at), name=CREW_BY[c.key].name;
+  const ok=rollCheck(G,`DELVE: ${name} leads into the ${ROOMS[r.kind].name.toLowerCase()}`,20,delveMods(G,s,c,r.hz,true),dc,"DC",s.pid,true);
+  const step={i:d.at,kind:r.kind,hz:r.hz,lead:c.key,die:G.roll.die,total:G.roll.total,dc,ok,nat:G.nat};
+  d.steps.push(step);
+  const w=wreckAt(G,d.q,d.r);
+  if(ok){
+    const item=delveFind(G,s,d,r); step.find=item; d.haul.push(item);
+    if(w.stash.length){ step.stash=w.stash.slice(); d.haul.push(...w.stash); log(G,`They find what someone dropped here: ${w.stash.map(x=>ITEM_NAMES[x]).join(", ")}.`,"ok"); }
+    if(G.roll.total>=dc+5){ d.haul.push("PART"); step.clean=true; }
+    setWreck(G,w,d.at+1,[]);
+    log(G,`${name} comes back with ${ITEM_NAMES[item]}${step.clean?" (a clean search: +1 spare part)":""}.`,"ok");
+    if(!d.pts){ d.pts=true; gainPts(G,s,1,"a successful delve"); }
+    ev(G,{t:"order",pid:s.pid,text:item==="RELIC"?"RELIC!":ITEM_NAMES[item]});
+    d.at++;
+    if(d.at>=d.plan.length){ d.end="clean"; log(G,`${d.depth===2?"The core is cracked open":"The vault is open"}: the wreck is stripped to the keel.`,"ok"); finishDelve(G); }
+    else revealRoom(G);
+    return;
   }
-  gainPts(G,s,1,"a successful dig");
-  if(G.roll.total>=dc+5&&addParts(s,1)) log(G,"A clean dig: +1 spare part as well.","ok");
-  const L=TOUR.LOOT[w.depth], relicP=L[0]*(w.hint?1.4:0.6)*TOUR.RELIC_ODDS*(smallHull(s)?1.5:1), u=rnd(G,1000)/10;
-  const item=u<relicP?"RELIC":u<relicP+L[1]?PIECES[rnd(G,PIECES.length)-1]:"SCRAP";
-  if(item==="SCRAP"){ const n=addParts(s,1); log(G,n?"Scrap: +1 spare part.":"Scrap, but the hold for parts is full.","ok"); tell(G,"wreck",{p:cname(s)},s.fac); digDone(G); return; }
-  G.loot={item}; G.st="loot";
-  log(G,item==="RELIC"?`${shipName(s)} digs up a RELIC from the old world!`:`${shipName(s)} digs up a ${PIECE_NAMES[item]} piece.`,"ok");
-  tell(G,item==="RELIC"?"relic":"wreck",{p:cname(s)},s.fac);
-  ev(G,{t:"order",pid:s.pid,text:item==="RELIC"?"RELIC!":PIECE_NAMES[item]+" piece"});
+  // the hazard springs: the crew drops everything and runs; the haul stays in this chamber
+  d.end="fail"; d.dropped=d.haul.length; setWreck(G,w,w.c,w.stash.concat(d.haul)); d.haul=[];
+  let txt=`${hz.fail} ${hz.dmg} damage`;
+  if(hz.shock){ c.rest=Math.max(c.rest,TAB[c.key].cd+1)+hz.shock; txt+=`, and ${name} is shocked (ability rests ${c.rest} turns)`; }
+  if(G.nat===1){ c.stun=true; txt+=`. ${name} is hurt in the scramble (stunned)`; }
+  log(G,`${txt}. The crew runs for the light${d.dropped?`, dropping the haul (${d.dropped} find${d.dropped>1?"s":""} left in the dark)`:""}.`,"bad");
+  ev(G,{t:"order",pid:s.pid,text:hz.name+"!"});
+  damage(G,s,hz.dmg); if(checkWin(G)) return;
+  finishDelve(G);
+}
+// out of the wreck: spare parts go straight into the hold; pieces and relics are installed, kept or scrapped one by one
+function finishDelve(G){
+  const s=S(G), d=G.delve; G.delve=null; G.lastDelve=d; if(!d.end) d.end="out";
+  const parts=d.haul.reduce((a,x)=>a+(x==="PARTS"?2:x==="PART"?1:0),0), items=d.haul.filter(x=>x!=="PARTS"&&x!=="PART");
+  if(parts){ const n=addParts(s,parts); log(G,n?`+${n} spare part${n>1?"s":""} into the hold.`:"The hold for parts is full.","ok"); }
+  if(d.end==="out"&&d.steps.length) log(G,`${shipName(s)}'s crew climbs out with the haul.`,"ok");
+  if(items.length){ G.loot={item:items[0],rest:items.slice(1)}; G.st="loot";
+    if(items.includes("RELIC")) tell(G,"relic",{p:cname(s)},s.fac); return; }
+  digDone(G);
 }
 // stat levels: bst/dft/wpn in s.upg (roll bonuses), hull and energy direct. Small hulls gain 3 levels a piece,
 // big hulls one level. Energy is flexible, so it costs two pieces per point on every hull. Ceiling +9 (Toma +11); legendary (Great Run relics) +13 (Toma +15).
@@ -1097,7 +1176,10 @@ function lootLegal(G){
   L.push("LOOT:SCRAP");
   return L;
 }
-function doLoot(G,arg){ lootChoice(G,arg); digDone(G); }
+function doLoot(G,arg){ const rest=G.loot.rest||[]; lootChoice(G,arg);
+  if(G.st==="stage_over"||G.st==="over") return;
+  if(rest.length){ G.loot={item:rest[0],rest:rest.slice(1)}; G.st="loot"; return; }
+  digDone(G); }
 function lootChoice(G,arg){
   const s=S(G), it=G.loot.item, leg=G.tour.great; G.loot=null; G.st="eng";
   if(arg==="SCRAP"){ const n=addParts(s,2); log(G,`${it==="RELIC"?"The relic":"The piece"} is broken down: +${n} spare parts.`,"ok"); return; }
@@ -1157,7 +1239,7 @@ function betweenStages(G){
 }
 function newStage(G,map){
   const T=G.tour; T.stage++; G.cfg.map=map; G.tseed=hashStr(G.seed+":stage:"+T.stage)>>>0||1; setTerrain(G.tseed,map);
-  G.looted=[]; G.wrecks={}; G.loot=null; G.traps={}; G.stageStart=G.turn;
+  G.looted=[]; G.wrecks={}; G.loot=null; G.traps={}; G.delve=null; G.lastDelve=null; G.stageStart=G.turn;
   SPAWNS.forEach((p,i)=>{ const s=G.ships[i]; s.q=p[0]; s.r=p[1]; s.o=p[2];
     s.sys={eng:0,bst:0,dft:0,wpn:0}; s.crew.forEach(c=>{ c.rest=0; c.stun=false; }); s.slowed=false; s.hardHit=false; s.pts=0; s.iron=s.forge=s.song=s.holdLine=false;
     s.mastery=T.great?Object.fromEntries(PIECES.filter(K=>mastered(G,s,K)).map(K=>[K,true])):{};
@@ -1276,7 +1358,7 @@ function aiOrder(G,s,o,P,L){
 function nearestWreck(G,s){
   let best=null, bv=1e9;
   for(let d=0;d<=12;d++) for(const [q,r] of (d?ring(d):[[0,0]])){ const w=wreckAt(G,s.q+q,s.r+r); if(!w||w.digs<=0) continue;
-    const v=d+(digDC(s,w)-7)/2+(G.traps[w.k]&&G.traps[w.k]!==s.pid?20:0); if(v<bv){ best=w; bv=v; } }
+    const v=d+(digDC(s,w)-8)/2-2*w.stash.length+(G.traps[w.k]&&G.traps[w.k]!==s.pid?20:0); if(v<bv){ best=w; bv=v; } }
   return best;
 }
 function aiGoal(G,s,o,P){
@@ -1291,6 +1373,18 @@ function aiCrew(G,s){
   const pool=[...AI_CREW[s.fac],...CREW.filter(c=>c.f===s.fac&&!c.capt).map(c=>c.key),...CREW.filter(c=>!c.capt).map(c=>c.key)];
   for(const k of pool) if(out.length<n&&!taken.has(k)&&!out.includes(k)&&(!CREW_BY[k].capt||(CREW_BY[k].f===s.fac&&!out.some(x=>CREW_BY[x].capt)))) out.push(k);
   return "CREW:"+out.join(",");
+}
+// Inside a wreck: the hand who knows the hazard leads; press on while the odds beat what the crew would drop.
+const ITEM_VALUE={RELIC:6,BST:3,DFT:3,WPN:3,HULL:3,ENG:2,PARTS:1.5,PART:0.7};
+function aiDelve(G,s){
+  const d=G.delve, r=d.plan[d.at], ready=s.crew.map((c,i)=>[c,i]).filter(([c])=>!c.stun);
+  if(!ready.length) return "LEAVE";
+  const [c,i]=ready.reduce((a,b)=>delveOdds(G,s,b[0])>delveOdds(G,s,a[0])?b:a), p=delveOdds(G,s,c)/100;
+  const haul=d.haul.reduce((a,x)=>a+ITEM_VALUE[x],0), hz=HAZARDS[r.hz];
+  const next=(isVault(r.kind)?relicChance(s,d)/100*6+3*(1-relicChance(s,d)/100):3)+wreckAt(G,d.q,d.r).stash.reduce((a,x)=>a+ITEM_VALUE[x],0);
+  const risk=s.hp<=hz.dmg+2?99:hz.dmg*0.5;
+  if(!d.steps.length||p*next>(1-p)*(haul+risk)) return "LEAD:"+(i+1);
+  return "LEAVE";
 }
 function aiLoot(G,s){
   const L=lootLegal(G), it=G.loot.item;
@@ -1310,6 +1404,7 @@ function aiMove(G){
   }
   if(G.st==="stage_over") return `MAP:${TOUR.FAVOURITE[S(G).cls]}:${aiD6(G,"weather"+G.tour.stage)>=5?"STORM":"CALM"}`;
   if(G.st==="loot") return aiLoot(G,S(G));
+  if(G.st==="delve"){ const s=S(G), o=L.some(m=>m.startsWith("O:"))?aiOrder(G,s,other(G,s),aiPlan(G),L):null; return o||aiDelve(G,s); }
   const s=S(G), o=other(G,s), P=aiPlan(G);
   const ord=aiOrder(G,s,o,P,L);
   if(ord&&!["atk_debuff","atk_dmg","nav_drift"].includes(G.st)) return ord;
@@ -1356,7 +1451,7 @@ function aiMove(G){
     case "atk_dmg": return "DMG";
     case "eng":
       if(L.includes("REP")&&s.hp*2<s.maxHp) return "REP";
-      if(L.includes("DIG")) return "DIG";
+      if(L.includes("DELVE")) return "DELVE";
       { const fx=(P.engage?["WEAPONS","SPEED","BOOST","DRIFT"]:["SPEED","BOOST","DRIFT","WEAPONS"]).find(k=>L.includes("FIX:"+k)); if(fx) return "FIX:"+fx; }   // fix crippled systems
       if(shutDown(s)) return allNavOptions({...s,sys:{...s.sys,eng:0}}).length?"+ENG":"END";   // restart once a course is open
       if(s.sys.eng===0&&!allNavOptions(s).length&&G.queue.slice(G.qi+1).includes("NAV")&&L.includes("-ENG")) return "-ENG";   // boxed in: shut down and glide
@@ -1381,4 +1476,4 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,digDC,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={isVault,ROOMS,HAZARDS,wreckPlan,roomDC,delveOdds,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,digDC,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};

@@ -156,6 +156,24 @@ details.help ul{margin:8px 0 0;padding-left:20px;font-size:18px;color:var(--dim)
 .record div{font-family:ui-monospace,monospace;font-size:12px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
 .record div b{color:var(--ink);font-weight:normal}
 .overlay .box.wide{max-width:560px;width:100%;text-align:left;align-items:stretch}
+.overlay.delve{place-items:start center;overflow:auto;background:#0a0604f0}
+.overlay .box.delve{max-width:680px;width:100%;text-align:left;align-items:stretch;gap:8px;padding:10px}
+.overlay .box.delve .delveimg{width:auto;max-width:100%;max-height:38vh;align-self:center}
+.dctrl{display:flex;flex-direction:column;gap:8px;border-top:2px solid var(--line);padding-top:8px}
+.overlay .box.delve h2{font-size:clamp(10px,2vw,14px)}
+.dtrack{display:flex;align-items:stretch;gap:3px;flex-wrap:wrap}
+.dtrack .down{align-self:center;color:var(--dim)}
+.dtrack .ch{flex:1 1 70px;min-width:62px;border:2px solid var(--line);padding:3px 5px;display:flex;flex-direction:column;font-size:15px;line-height:1.1;background:#0a0604}
+.dtrack .ch b{font-weight:normal;color:var(--ink)}
+.dtrack .ch span{color:var(--dim)}
+.dtrack .ch.top{border-style:dashed}
+.dtrack .ch.gone{opacity:.5}
+.dtrack .ch.ok{border-color:var(--good)} .dtrack .ch.ok span{color:var(--good)}
+.dtrack .ch.bad{border-color:var(--bad)} .dtrack .ch.bad span{color:var(--bad)}
+.dtrack .ch.here{border-color:var(--c);box-shadow:0 0 8px var(--c)}
+.dtrack .ch.dark{border-style:dotted}
+.dsteps{font-size:15px;line-height:1.25} .dsteps .ok{color:var(--good)} .dsteps .bad{color:var(--bad)}
+.dhaul{color:var(--ink)}
 .overlay .box p{margin:0}
 .msg{font-size:18px;color:var(--dim)}
 .msg.err{color:var(--bad)}
