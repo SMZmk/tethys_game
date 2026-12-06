@@ -914,11 +914,15 @@ test("notation: plies group consecutive moves by the same player", () => {
 
 // ---------- the Grand Tournament ----------
 const tour = (o = {}) => drafted({ set: "WASTE:TOUR:CALM", crew2: ["DRIFTER", "SPOTTER", "TECH"], ...o });
-function wreckHex(G, shallowOnly) { for (let d = 0; d < 14; d++) for (let q = -d; q <= d; q++) for (let r = -d; r <= d; r++) if (L.hexDist(q, r) === d && L.terrain(q, r) === 4 && (!shallowOnly || L.wreckAt(G, q, r).depth === 0)) return [q, r]; throw new Error("no wreck"); }
-function onWreck(G, i = 0, shallowOnly) { const [q, r] = wreckHex(G, shallowOnly); Object.assign(sh(G, i), { q, r }); return L.wreckAt(G, q, r); }
-// into the wreck: put the ship's next chamber at the vault (or leave it), then lead with a forced d20 and find roll
-function toVault(G, w) { G.wrecks[w.k] = { c: w.rooms - 1, stash: [] }; }
-function delveRelic(G) { L.apply(G, "DELVE"); forceSeq(G, [[20, 20], [100, 1]]); L.apply(G, "LEAD:1"); }
+function wreckHex(G, shallowOnly, pred) { for (let d = 0; d < 16; d++) for (let q = -d; q <= d; q++) for (let r = -d; r <= d; r++) if (L.hexDist(q, r) === d && L.terrain(q, r) === 4) { const w = L.wreckAt(G, q, r); if ((!shallowOnly || w.depth === 0) && (!pred || pred(w))) return [q, r]; } throw new Error("no wreck"); }
+function onWreck(G, i = 0, shallowOnly, pred) { const [q, r] = wreckHex(G, shallowOnly, pred); Object.assign(sh(G, i), { q, r }); return L.wreckAt(G, q, r); }
+const planOf = (G, w) => L.wreckPlan(G, w.k, w.depth, w.hint);
+// a wreck whose vault holds a relic, already cleared down to the vault
+function relicWreck(G, i = 0) { const w = onWreck(G, i, false, w => planOf(G, w)[w.rooms - 1].find === "RELIC"); G.wrecks[w.k] = { c: w.rooms - 1, stash: [] }; return w; }
+function delveRelic(G) { forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:1"); }
+// play out the active player's turn doing nothing
+function passTurn(G) { const a = G.active; for (let n = 0; G.active === a && n < 30; n++) { const ls = L.legal(G);
+  if (ls.includes("END")) L.apply(G, "END"); else if (G.st === "cmd") plan(G, "ENG", "NAV", "ATK"); else if (ls.includes("OUT")) L.apply(G, "OUT"); else if (G.st === "loot") L.apply(G, ls.find(m => m === "LOOT:SCRAP") || ls[0]); else L.apply(G, ls[0]); } }
 
 test("tournament: every crew member is unique — P2 cannot take P1's crew", () => {
   const G = fresh(5, "WASTE:TOUR:CALM");
@@ -926,50 +930,74 @@ test("tournament: every crew member is unique — P2 cannot take P1's crew", () 
   assert.ok(!L.isLegal(G, "CREW:ACE,SPOTTER,TECH"), "IKKAR is taken");
   assert.ok(L.isLegal(G, "CREW:DRIFTER,SPOTTER,TECH"));
 });
-test("tournament: delve chamber by chamber; a find per chamber; the delve ends the turn; small hulls +3 a piece", () => {
+test("tournament: a party of one works a chamber a turn; the ship is anchored; back aboard: ENG or ATK", () => {
   const G = tour(); const w = onWreck(G, 0, true); plan(G, "ENG", "NAV", "ATK");
   assert.strictEqual(w.rooms, 2, "a shallow wreck: 2 chambers, the vault at the bottom");
-  assert.ok(L.legal(G).includes("DELVE"), "can delve on a wreck");
-  L.apply(G, "DELVE"); assert.strictEqual(G.st, "delve"); assert.strictEqual(G.delve.at, 0);
-  assert.ok(L.legal(G).includes("LEAD:1") && L.legal(G).includes("LEAVE"));
-  forceSeq(G, [[20, 20], [100, 99]]); L.apply(G, "LEAD:1");                          // chamber 1: scrap, and a clean search
-  assert.deepStrictEqual(G.delve.haul, ["PARTS", "PART"]); assert.strictEqual(L.wreckAt(G, w.q, w.r).c, 1);
-  assert.strictEqual(G.delve.plan[1].kind, "VAULT");
-  const s = sh(G, 0), parts = s.parts, wpn = s.upg.wpn;
-  forceSeq(G, [[20, 20], [100, 100], [5, 3]]); L.apply(G, "LEAD:2");                 // the vault: no relic, a weapons piece
-  assert.strictEqual(s.parts, Math.min(L.R.MAX_PARTS, parts + 4), "2 + 1 + 1 spare parts into the hold");
-  assert.strictEqual(G.st, "loot"); assert.strictEqual(G.loot.item, "WPN");
-  L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.upg.wpn, wpn + 3, "small hull: +3 a piece");
-  assert.ok(G.looted.includes(w.k), "the wreck is stripped to the keel");
-  assert.strictEqual(G.st, "cmd"); assert.strictEqual(G.active, 1, "the delve took the rest of the turn: NAV and ATK skipped");
+  const ls = L.legal(G);
+  assert.ok(ls.includes("DELVE:1") && ls.includes("DELVE:1,2") && ls.includes("DELVE:2,3"), "a party of 1 or 2");
+  assert.ok(!ls.some(m => /^DELVE:\d,\d,/.test(m)), "never more than 2");
+  const r = planOf(G, w)[0], s = sh(G, 0);
+  forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:1");                                     // a natural 20 beats both checks
+  assert.ok(s.party, "the party stays down"); assert.strictEqual(s.party.haul[0], r.find);
+  assert.strictEqual(L.wreckAt(G, w.q, w.r).c, 1, "chamber 1 cleared");
+  assert.ok(s.f.anchored); assert.strictEqual(G.phase, "ATK", "NAV is skipped (anchored); 2 crew aboard may still fight");
+  passTurn(G); passTurn(G);
+  assert.strictEqual(G.active, 0); assert.strictEqual(G.st, "delve", "next turn, the party acts first");
+  assert.ok(L.legal(G).includes("WORK") && L.legal(G).includes("OUT"));
+  L.apply(G, "OUT"); while (G.st === "loot") L.apply(G, L.legal(G).find(m => m === "LOOT:SCRAP") || L.legal(G)[0]);
+  assert.ok(!s.party, "back aboard"); assert.strictEqual(G.st, "cmd");
+  const c = L.legal(G); assert.ok(c.includes("Q:ENG") && c.includes("Q:ATK") && !c.includes("Q:NAV"), "still anchored this turn: ENG or ATK");
+  L.apply(G, "Q:ENG"); assert.strictEqual(G.phase, "ENG");
+  assert.ok(!L.legal(G).some(m => m.startsWith("DELVE:")), "no new party the turn they climbed out");
 });
-test("tournament: a sprung hazard drops the haul in the dark; the next crew through finds it", () => {
-  const G = tour(); const w = onWreck(G, 0, true); onWreck(G, 1, true); plan(G, "ENG", "NAV", "ATK");
-  L.apply(G, "DELVE"); forceSeq(G, [[20, 20], [100, 99]]); L.apply(G, "LEAD:1");
-  const hz = L.HAZARDS[G.delve.plan[1].hz], hp = sh(G, 0).hp;
-  forceSeq(G, [[20, 2]]); L.apply(G, "LEAD:1");                                       // the vault's hazard springs
-  assert.strictEqual(sh(G, 0).hp, hp - hz.dmg);
-  assert.deepStrictEqual(L.wreckAt(G, w.q, w.r).stash, ["PARTS", "PART"], "the haul stays in the vault chamber");
-  assert.strictEqual(G.active, 1);
-  plan(G, "ENG", "NAV", "ATK"); L.apply(G, "DELVE"); assert.strictEqual(G.delve.at, 1, "P2 starts past the stripped chamber");
-  forceSeq(G, [[20, 20], [100, 1]]); L.apply(G, "LEAD:1");
-  assert.strictEqual(G.loot.item, "RELIC"); assert.ok(sh(G, 1).parts >= 3, "P2 carries off P1's dropped haul too");
+test("tournament: two delvers roll first, then choose who faces the hazard and who searches", () => {
+  const G = tour(); const w = onWreck(G, 0, true); plan(G, "ENG", "NAV", "ATK");
+  forceSeq(G, [[20, 15], [20, 2]]); L.apply(G, "DELVE:1,2");
+  assert.strictEqual(G.st, "delve_assign"); assert.deepStrictEqual(sh(G, 0).party.dice, [15, 2]);
+  assert.deepStrictEqual(L.legal(G).filter(m => m.startsWith("ASSIGN")), ["ASSIGN:1", "ASSIGN:2"]);
+  L.apply(G, "ASSIGN:1");                                                             // 15 faces the hazard, 2 searches
+  const st = sh(G, 0).party.steps[0];
+  assert.ok(st.haz.ok, "15 gets through"); assert.ok(!st.srch.ok, "2 finds nothing");
+  assert.strictEqual(L.wreckAt(G, w.q, w.r).c, 0, "the find stays put: try again next turn");
+  assert.strictEqual(G.active, 1, "1 hand aboard (the Lembo needs 2): the rest of the turn is spent");
+  const r = planOf(G, w)[0]; assert.ok(L.partyOdds(G, sh(G, 0), [0, 1], r) > L.partyOdds(G, sh(G, 0), [0], r), "two delvers beat one");
 });
-test("tournament: a hand whose faction knows the hazard leads +3", () => {
-  const G = tour({ c1: "HAULER", f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "MEDIC", "BULWARK"] }); onWreck(G); plan(G, "ENG", "NAV", "ATK");
-  L.apply(G, "DELVE"); const s = sh(G, 0), r = G.delve.plan[G.delve.at], fac = L.HAZARDS[r.hz].fac;
-  const fit = s.crew.find(c => L.CREW_BY[c.key].f === fac);
-  if (fit) { const odds = L.delveOdds(G, s, fit); s.crew.forEach(c => { if (L.CREW_BY[c.key].f !== fac) assert.strictEqual(L.delveOdds(G, s, c), Math.max(5, odds - 15)); }); }
+test("tournament: a failed hazard hurts the delver; with nobody left the haul drops; the next crew finds it", () => {
+  const G = tour(); const w = onWreck(G, 0, true); plan(G, "ENG", "NAV", "ATK");
+  forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:3"); const s = sh(G, 0), haul = s.party.haul.slice();
+  passTurn(G); passTurn(G);
+  forceSeq(G, [[20, 1]]); L.apply(G, "WORK");                                        // a natural 1: the hazard springs
+  assert.ok(!s.party, "nobody left down there"); assert.ok(s.crew[2].hurt > 0, "the delver is hurt");
+  assert.ok(!L.delvers(s).includes(2), "hurt crew cannot delve");
+  assert.deepStrictEqual(L.wreckAt(G, w.q, w.r).stash, haul, "the haul waits in chamber 2");
+  passTurn(G);
+  Object.assign(sh(G, 1), { q: w.q, r: w.r }); sh(G, 1).f.moved = 0; plan(G, "ENG", "NAV", "ATK");
+  forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:1");
+  assert.ok(G.lastDelve.steps[0].stash, "P2 carries off P1's dropped haul");
+});
+test("tournament: the Toma sails with 1 hand aboard and slips past hazards (+3)", () => {
+  const G = tour({ c1: "RELIC", crew1: ["ACE", "GUNNER"] }); const w = onWreck(G, 0, true); plan(G, "ENG", "NAV", "ATK");
+  const s = sh(G, 0), r = planOf(G, w)[0]; assert.strictEqual(L.crewToAct(s), 1);
+  assert.strictEqual(L.sumM(L.delveChecks(G, s, 0, r, [])[0]), 3 + (L.CREW_BY.ACE.f === L.HAZARDS[r.hz].fac ? 3 : 0));
+  forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:2");
+  assert.ok(s.party); assert.strictEqual(G.phase, "ATK", "1 hand aboard is enough on the Toma");
+  const wpn = s.upg.wpn || 0; L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, wpn + 3, "small hull: +3 a piece");
+});
+test("tournament: a hand whose faction knows the hazard +3; delve skill and the Hulk's tools for the search", () => {
+  const G = tour({ c1: "HAULER", f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "MEDIC", "BULWARK"] }); const w = onWreck(G); const r = planOf(G, w)[0], s = sh(G, 0);
+  s.crew.forEach((c, i) => { const [h, sr] = L.delveChecks(G, s, i, r, []);
+    assert.strictEqual(L.sumM(h), L.CREW_BY[c.key].f === L.HAZARDS[r.hz].fac ? 3 : 0);
+    assert.strictEqual(L.sumM(sr), (L.DLV[c.key] || 0) + 2); });
 });
 test("tournament: no delve after a long move; big hulls +1 a piece; energy costs two pieces", () => {
   const G = tour({ c1: "HAULER", f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "MEDIC", "BULWARK"] }); onWreck(G);
   plan(G, "ENG", "NAV", "ATK"); sh(G, 0).f.moved = 1;
-  assert.ok(!L.legal(G).includes("DELVE"), "moved 1: too late to delve (only the Lembo delves on the move)");
+  assert.ok(!L.legal(G).some(m => m.startsWith("DELVE")), "moved 1: too late to delve (only the Lembo delves on the move)");
   const s = sh(G, 0); L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, 1, "big hull: one level a piece");
   const e = s.baseEnergy; L.install(G, s, "ENG", 1); assert.strictEqual(s.baseEnergy, e, "energy: half a point"); L.install(G, s, "ENG", 1); assert.strictEqual(s.baseEnergy, e + 1);
 });
 test("tournament: 3 relics in the hold win the stage; the loser picks the map; relics go to the Bazaar", () => {
-  const G = tour(); toVault(G, onWreck(G)); plan(G, "ENG", "NAV", "ATK");
+  const G = tour(); relicWreck(G); plan(G, "ENG", "NAV", "ATK");
   sh(G, 0).hold = ["RELIC", "RELIC"]; sh(G, 0).parts = 0;
   delveRelic(G); assert.strictEqual(G.loot.item, "RELIC");
   L.apply(G, "LOOT:KEEP");
@@ -985,7 +1013,7 @@ test("tournament: 3 relics in the hold win the stage; the loser picks the map; r
 });
 test("tournament: two stage wins in a row take it; a win after a loss is only match point", () => {
   const G = tour();
-  const relicWin = pid => { const s = sh(G, pid - 1); G.active = pid - 1; G.st = "cmd"; G.queue = []; toVault(G, onWreck(G, pid - 1)); s.f.moved = 0; s.hold = ["RELIC", "RELIC"]; plan(G, "ENG", "NAV", "ATK"); delveRelic(G); L.apply(G, "LOOT:KEEP"); };
+  const relicWin = pid => { const s = sh(G, pid - 1); G.active = pid - 1; G.st = "cmd"; G.queue = []; relicWreck(G, pid - 1); s.f.moved = 0; s.hold = ["RELIC", "RELIC"]; plan(G, "ENG", "NAV", "ATK"); delveRelic(G); L.apply(G, "LOOT:KEEP"); };
   relicWin(1); assert.strictEqual(G.st, "stage_over"); L.apply(G, "MAP:WASTE:CALM");
   relicWin(2); assert.strictEqual(G.st, "stage_over"); assert.deepStrictEqual(G.tour.streak, { pid: 2, n: 1 }); assert.ok(G.tour.great); L.apply(G, "MAP:WASTE:CALM");
   relicWin(2); assert.strictEqual(G.st, "over"); assert.strictEqual(G.winner, 2); assert.strictEqual(G.tour.history.length, 3);
@@ -1041,7 +1069,7 @@ test("tournament: Evasive stops lock-on, Hold the Line stops theft, a booby trap
   sh(G2, 0).pts = 3; plan(G2, "ENG", "NAV", "ATK"); const q = sh(G2, 0).crew.findIndex(c => c.key === "QM"); L.apply(G2, "O:" + (q + 1));
   assert.strictEqual(G2.traps[w.k], 1);
   L.apply(G2, "END"); L.apply(G2, "END"); L.apply(G2, "END");                       // P1's turn ends
-  const hp = sh(G2, 1).hp; plan(G2, "ENG", "NAV", "ATK"); L.apply(G2, "DELVE");
+  const hp = sh(G2, 1).hp; plan(G2, "ENG", "NAV", "ATK"); L.apply(G2, "DELVE:1");
   assert.strictEqual(sh(G2, 1).hp, hp - 3); assert.strictEqual(G2.active, 0, "the delve still took the turn");
 });
 

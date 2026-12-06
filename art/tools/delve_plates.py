@@ -9,14 +9,22 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from pixelate import pixelate
 
-# crop boxes as fractions (left, top, right, bottom) of each panel
-CROPS = {"delve-wreckage": (0, 0, 1, 1), "delve-breach": (0, 0.08, 1, 0.92), "delve-entry": (0, 0, 1, 1),
-         "delve-mall": (0, 0.5, 1, 0.97), "delve-factory": (0, 0.55, 1, 1), "delve-core": (0, 0, 1, 1),
-         "delve-salvage": (0, 0.06, 1, 1)}
+# source panel -> (plate key, crop box as fractions (left, top, right, bottom)). Room and hazard plates are keyed
+# "delve-<ROOM>" / "delve-<HAZARD>" as the overlay looks them up; the rest are scenes (the way in, the way out).
+PANELS = {"delve-wreckage": ("delve-wreckage", (0, 0, 1, 1)), "delve-breach": ("delve-breach", (0, 0.08, 1, 0.92)),
+          "delve-entry": ("delve-entry", (0, 0, 1, 1)), "delve-salvage": ("delve-salvage", (0, 0.06, 1, 1)),
+          "delve-mall": ("delve-MALL", (0, 0.5, 1, 0.97)), "delve-factory": ("delve-FACTORY", (0, 0.55, 1, 1)),
+          "delve-core": ("delve-CORE", (0, 0, 1, 1)),
+          # the second storyboard (art/sketches/delve-storyboard-2.jpg)
+          "delve-pyramid": ("delve-PYRAMID", (0, 0, 1, 1)), "delve-vents": ("delve-VENTS", (0, 0, 1, 1)),
+          "delve-gates": ("delve-GATES", (0, 0, 1, 1)), "delve-bridge": ("delve-BRIDGE", (0, 0, 1, 1)),
+          "delve-bigvault": ("delve-VAULT", (0, 0, 1, 1)), "delve-sandbreach": ("delve-SAND", (0, 0, 1, 1)),
+          "delve-cords": ("delve-WIRES", (0, 0, 1, 0.97)), "delve-sentinel": ("delve-SENTINEL", (0, 0, 1, 0.97)),
+          "delve-sentinel-full": ("delve-SENTINEL-full", (0.05, 0.16, 0.94, 0.86))}
 src, dst = sys.argv[1], sys.argv[2]; os.makedirs(dst, exist_ok=True)
 tmp = os.path.join(dst, "_crop.png")
-for k, (l, t, r, b) in CROPS.items():
-    im = Image.open(os.path.join(src, k + ".jpg")).convert("RGB")
+for f, (k, (l, t, r, b)) in PANELS.items():
+    im = Image.open(os.path.join(src, f + ".jpg")).convert("RGB")
     im.crop((int(im.width * l), int(im.height * t), int(im.width * r), int(im.height * b))).save(tmp)
     out = pixelate(tmp, crop_title=False)
     out.save(os.path.join(dst, k + ".png")); out.resize((out.width * 3, out.height * 3), Image.NEAREST).save(os.path.join(dst, k + "@3x.png"))
