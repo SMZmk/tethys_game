@@ -290,9 +290,7 @@ def sentinel():
     return R
 
 
-# procedural plates for the rooms the storyboards do not cover (bridge, vault and the hazards now come from the
-# second storyboard via delve_plates.py; their procedural versions are kept above but not rendered)
-PLATES = {"delve-CARGO": cargo, "delve-ENGINE": engine, "delve-ARMOURY": armoury, "delve-QUARTERS": quarters}
+PLATES = {}   # every chamber and hazard now comes from the storyboards (delve_plates.py); the procedural ones above are kept for reference
 
 if __name__ == "__main__":
     dst, js = sys.argv[1], sys.argv[2]; os.makedirs(dst, exist_ok=True); out = []

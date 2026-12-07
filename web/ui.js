@@ -24,6 +24,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,reduceMotion()?Math.min(ms,60):ms));
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const myTurn=()=>G&&G.st!=="over"&&(MODE.mode==="local"||actor(G)===MODE.seat);
 const AI_SEAT=1;
+// the enemy's delve is hidden: who is looking (null in a local game, where both share the screen)
+const viewerPid=()=>MODE.mode==="ai"?(1-AI_SEAT)+1:MODE.mode==="online"?(MODE.seat||0)+1:null;
+const hiddenFor=pid=>!!pid&&viewerPid()!==null&&pid!==viewerPid();
 const aiTurn=()=>G&&MODE.mode==="ai"&&G.st!=="over"&&actor(G)===AI_SEAT;
 
 // ---------------- SAVE / LOAD ----------------
@@ -105,9 +108,10 @@ async function runAI(){
 }
 // a delve that just ended stays on screen as a report until it is closed
 function noteDelve(prev){ const d=G.lastDelve; if(!d||d===prev) return;
-  if(MODE.mode==="ai"&&d.pid===AI_SEAT+1&&!d.end) return;                       // the computer's party: report only when it is back
+  if(hiddenFor(d.pid)) return;                                                  // the enemy's delve stays in the dark
   UI.report=d; }
 async function present(evs){
+  evs=evs.filter(e=>!hiddenFor(e.priv));                                    // the enemy's delve: no dice, no shouts
   if(!evs.length){ return; }
   UI.busy=true; document.body.classList.add("busy");
   for(const e of evs){
@@ -595,7 +599,7 @@ function frame(now){
     if(hover){
       const [q,r]=hover, ob=terrain(q,r);
       if(G.st==="nav_heading"&&showHints()&&(q!==s.q||r!==s.r)) t=`TAP TO FACE ${DIR_NAMES[dirToward(s,q,r)]}`;
-      if(G.st==="nav_pick"&&showHints()){ const op=allNavOptions(s).find(x=>x.q===q&&x.r===r); if(op) t=`SPEED ${op.speed} · TURN ${op.side>0?"+":""}${op.side} · DC ${op.dc}`; }
+      if(G.st==="nav_pick"&&showHints()){ const op=allNavOptions(s).find(x=>x.q===q&&x.r===r); if(op) t=`SPEED ${op.speed} · TURN ${op.side>0?"+":""}${op.side} · BOOST DC ${op.dc} · DRIFT DC ${op.dc-(s.tour?TOUR.NAV_EASE.DRIFT-TOUR.NAV_EASE.BOOST:0)}`; }
       if(!t){ const sh=G.ships.find(x=>x.hp>0&&x.q===q&&x.r===r); if(sh&&sh!==s){ const ai=arcInfo(s,sh); t=`P${sh.pid} · ${hexDist(q-s.q,r-s.r)} HEX · ${ai?"IN ARC, RANGE "+ai.range:rockBlocks(s,sh)?"ROCK BLOCKS THE SHOT":"OUT OF ARC"}`; } }
       if(!t&&ob===4&&isTour(G)){ const w=wreckAt(G,q,r), r1=w.digs>0?nextRoom(G,w):null; t=w.digs>0?`${DEPTH_NAMES[w.depth].toUpperCase()} WRECK · ${w.digs} OF ${w.rooms} CHAMBERS LEFT · NEXT: ${ROOMS[r1.kind].name.toUpperCase()}, ${HAZARDS[r1.hz].name.toUpperCase()} · VAULT RELIC ~${relicChance(s,w)}%${w.stash.length?" · A DROPPED HAUL INSIDE":""}`:"STRIPPED WRECK"; }
       if(!t&&ob) t=ob===4?(G.looted.includes(q+","+r)?"PICKED-CLEAN WRECK":"OLD-WORLD WRECK · +1 PART"):(ob===2?"SCREE · FLY OVER · LANDING "+R.SCREE_DMG+" DMG":ob===5?"DUNES · FLY OVER · LANDING "+R.DUNE_DMG+" DMG":TERRAIN_NAMES[ob].toUpperCase()+" · BLOCKS · CRASH "+R.CRASH_DMG+" DMG");
@@ -684,7 +688,7 @@ function momentPlate(){
   if(G.st==="over"){                                                       // the end: away toward the horizon, or the wreck
     const me=MODE.mode==="ai"?(1-AI_SEAT)+1:MODE.mode==="online"?(MODE.seat||0)+1:G.winner;
     return G.winner&&G.winner===me?["event-victory","Away toward the horizon"]:["event-lost","A ship is lost"]; }
-  for(const l of G.log) for(const [re,k,alt] of MOMENTS){ const m=l.t.match(re); if(!m) continue;
+  for(const l of G.log) for(const [re,k,alt] of MOMENTS){ if(hiddenFor(l.p)) break; const m=l.t.match(re); if(!m) continue;
     if(k==="order"){ const c=CREW.find(x=>x.name===m[1]); if(!c) continue;   // a crew order: only the first time in the game
       const total=G.ships.reduce((a,s)=>a+s.crew.filter(x=>x.key===c.key).reduce((b,x)=>b+(x.n||0),0),0), pre="Order: "+c.name+" —";
       const rank=G.log.slice(0,G.log.indexOf(l)+1).filter(x=>x.t.startsWith(pre)).length;   // lines of this order from here on
@@ -830,8 +834,9 @@ function shipCard(s){
   if(isTour(G)){ const up=[["bst","BOOST"],["dft","DRIFT"],["wpn","WEAPONS"]].filter(([k])=>s.upg[k]).map(([k,n])=>`${n} +${s.upg[k]}`);
     if(s.baseEnergy>CLASSES[s.cls].energy) up.push(`ENERGY ${s.baseEnergy}`); if(s.maxHp>CLASSES[s.cls].hull) up.push(`HULL +${s.maxHp-CLASSES[s.cls].hull}`);
     flags.push([`FACTION POINTS ${s.pts||0}/${G.tour.great?5:3} · +1 a turn, a chamber cleared, ${POINT_FOR[s.fac]}`,""]);
-    if(s.party) flags.push([`PARTY DOWN: ${s.party.crew.map(i=>CREW_BY[s.crew[i].key].name).join(", ")} · chamber ${s.party.at+1}/${s.party.plan.length} · haul ${s.party.haul.length} · ANCHORED: +2 to hit`,"red"]);
-    if(s.top) flags.push([`ABOARD: ${s.top.m==="adv"?"ADVANTAGE (more hands on deck)":"DISADVANTAGE (short-handed)"} on its rolls${s.top.left>1?" through next turn":" this turn"}`,s.top.m==="adv"?"":"red"]);
+    if(s.party&&hiddenFor(s.pid)) flags.push(["ANCHORED OVER A WRECK: +2 to hit","red"]);
+    else if(s.party) flags.push([`PARTY DOWN: ${s.party.crew.map(i=>CREW_BY[s.crew[i].key].name).join(", ")} · chamber ${s.party.at+1}/${s.party.plan.length} · haul ${s.party.haul.length} · ANCHORED: +2 to hit`,"red"]);
+    if(s.top&&!hiddenFor(s.pid)) flags.push([`ABOARD: ${s.top.m==="adv"?"ADVANTAGE (more hands on deck)":"DISADVANTAGE (short-handed)"} on its rolls${s.top.left>1?" through next turn":" this turn"}`,s.top.m==="adv"?"":"red"]);
     flags.push([`RELICS ${relicsHeld(s)}/${TOUR.RELICS_TO_WIN} · HOLD ${s.hold.length}/${holdCap(s)}`,relicsHeld(s)>=2?"red":""]);
     for(const [k,n] of [["iron","IRON RULE +4"],["song","SONG OF THE WIND"],["holdLine","HOLDING THE LINE: NO THEFT"],["forge","DEEP FORGE"]]) if(s[k]) flags.push([n,""]);
     if(s.evasive) flags.push(["EVASIVE: NO LOCK-ON",""]);
@@ -861,7 +866,8 @@ function shipCard(s){
 }
 function diceInner(){
   if(UI.rolling) return `<div class="die ${UI.rolling.sides!==20?"d6":""} rolling">${UI.rolling.shown}</div><div class="formula">Rolling d${UI.rolling.sides}…</div>`;
-  const r=UI.shown||G.roll; if(!r) return `<div class="die" style="opacity:.25">20</div><div class="formula dim">No roll yet this turn.</div>`;
+  let r=UI.shown||G.roll; if(r&&/^DELVE/.test(r.label)&&hiddenFor(r.pid)) r=null;
+  if(!r) return `<div class="die" style="opacity:.25">20</div><div class="formula dim">No roll yet this turn.</div>`;
   let body;
   if(r.auto) body=`<b>${r.label}</b><br><span class="ok">AUTO-SUCCESS</span> <span class="dim">(Afterburn)</span>`;
   else {
@@ -969,7 +975,7 @@ function wreckRows(s,L){
   if(!w){ out.push(`<div class="btnrow"><span class="lab">WRECK</span><span class="dim">Delving: stop on a wreck (badge: colour = depth, pips = chambers left). Next turn, plan ENG first and send a party of 1 or 2 down.</span></div>`); return out; }
   if(w.digs<=0){ out.push(`<div class="btnrow"><span class="lab">WRECK</span><span class="dim">This wreck is stripped to the keel.</span></div>`); return out; }
   const r=nextRoom(G,w), can=L.some(m=>m.startsWith("DELVE:"));
-  out.push(`<div class="btnrow"><span class="lab">WRECK</span><span>${DEPTH_NAMES[w.depth]} · ${w.digs} of ${w.rooms} chambers · vault relic ~${relicChance(s,w)}%${w.stash.length?" · a dropped haul inside":""}. Through the hole: the ${esc(ROOMS[r.kind].name.toLowerCase())}, ${esc(ITEM_NAMES[r.find])} (search DC ${r.sdc}), ${esc(HAZARDS[r.hz].name.toLowerCase())} (hazard DC ${r.hdc}; ★ ${esc(HAZARDS[r.hz].fit)}).</span></div>`);
+  out.push(`<div class="btnrow"><span class="lab">WRECK</span><span>${DEPTH_NAMES[w.depth]} · ${w.digs} of ${w.rooms} chambers · vault relic ~${relicChance(s,w)}%${w.stash.length?" · a dropped haul inside":""}. Through the hole: ${esc(theRoom(r.kind))}, ${esc(ITEM_NAMES[r.find])} (search DC ${r.sdc}), ${esc(HAZARDS[r.hz].name.toLowerCase())} (hazard DC ${r.hdc}; ★ ${esc(HAZARDS[r.hz].fit)}).</span></div>`);
   if(!can){ out.push(`<div class="btnrow"><span class="dim">${s.f.anchored?"The party just came back aboard: no new delve this turn.":`You already moved this turn${s.cls==="SKIFF"?" more than 2 hexes":""}. Next turn, plan ENG first and send the party down before moving.`}</span></div>`); return out; }
   const ok=delvers(s), sel=(UI.party||[]).filter(i=>ok.includes(i)).slice(0,2), mods=crewMods(s,"DIG",null,false);
   out.push(`<div class="btnrow"><span class="lab">PARTY</span>${s.crew.map((c,i)=>{ const [sm,gm]=delveChecks(G,s,i,r,mods), g=sumM(gm), on=sel.includes(i);
@@ -997,14 +1003,14 @@ function delveOverlay(d,live,ctrl){
   else if(live&&!d.steps.length){ k=d.start?"delve-entry":"delve-breach"; alt=d.start?"Back in through the old hole":"Cutting into the hull";       // first, the way in
     title=`P${d.pid} · ${d.start?"BACK IN THROUGH THE OLD HOLE":"CUTTING INTO THE HULL"} · ${ROOMS[room.kind].name.toUpperCase()}`; }
   else if(!live&&last&&last.out==="hurt"){ k="delve-"+last.hz; alt=HAZARDS[last.hz].name; title=`${HAZARDS[last.hz].fail.toUpperCase()} ${nm(last.lead)} IS HURT`; }
-  else if(!live&&last){ k="delve-"+last.kind; alt=ROOMS[last.kind].name; title=last.ok?`FOUND: ${ITEM_NAMES[last.find].toUpperCase()} · THE PARTY WAITS IN CHAMBER ${d.at+1}`:`NOTHING YET IN THE ${ROOMS[last.kind].name.toUpperCase()} · THE PARTY WAITS`; }
+  else if(!live&&last){ k="delve-"+last.kind; alt=ROOMS[last.kind].name; title=last.ok?`FOUND: ${ITEM_NAMES[last.find].toUpperCase()} · THE PARTY WAITS IN CHAMBER ${d.at+1}`:`NOTHING YET IN ${theRoom(last.kind).toUpperCase()} · THE PARTY WAITS`; }
   else { k="delve-"+room.kind; alt=ROOMS[room.kind].name; title=`P${d.pid} · ${DEPTH_NAMES[d.depth].toUpperCase()} WRECK · CHAMBER ${d.at+1} OF ${d.plan.length}`; }
   const done=i=>d.steps.find(x=>x.i===i&&x.ok), tried=i=>d.steps.filter(x=>x.i===i);
   const track=d.plan.map((r,i)=>{ const st=done(i), here=!d.end&&i===d.at, known=i<d.start||st||here||isVault(r.kind);
     const t=tried(i), lastT=t[t.length-1], cls=i<d.start?"gone":st?"ok":here?"here":lastT?"bad":"dark";
     const what=i<d.start?"stripped":st?ITEM_NAMES[st.find]+(st.stash?" + a dropped haul":""):here?`${ITEM_NAMES[r.find]} · ${HAZARDS[r.hz].name}`:lastT?HAZARDS[r.hz].name+"!":"?";
     return `<div class="ch ${cls}"><b>${i+1}${known?" · "+esc(ROOMS[r.kind].name):""}</b><span>${esc(what)}</span></div>`; }).join('<span class="down">▸</span>');
-  const steps=d.steps.map(x=>`<div><span class="${x.ok?"ok":x.out==="hurt"?"bad":"dim"}">${esc(nm(x.lead))} leads in the ${esc(ROOMS[x.kind].name.toLowerCase())} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.ok?`✓ ${esc(ITEM_NAMES[x.find])}${x.stash?" + a dropped haul":""}${x.clean?" +1 part":""}`:x.out==="hurt"?`✗ ${esc(HAZARDS[x.hz].name.toLowerCase())}! hurt`:"nothing yet"}</span></div>`).join("");
+  const steps=d.steps.map(x=>`<div><span class="${x.ok?"ok":x.out==="hurt"?"bad":"dim"}">${esc(nm(x.lead))} leads in ${esc(theRoom(x.kind))} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.ok?`✓ ${esc(ITEM_NAMES[x.find])}${x.stash?" + a dropped haul":""}${x.clean?" +1 part":""}`:x.out==="hurt"?`✗ ${esc(HAZARDS[x.hz].name.toLowerCase())}! hurt`:"nothing yet"}</span></div>`).join("");
   const haul=d.end==="fail"||d.end==="trap"?[]:d.haul, down=d.end?"":(d.crew||[]).map(i=>nm(sh.crew[i].key)).join(" and ");
   return `<div class="overlay delve"><div class="box delve" style="--c:${col}">
     ${delvePlate(k,alt)}<h2>${esc(title)}</h2>
@@ -1019,7 +1025,7 @@ function renderGame(){
   let overlay="";
   const s=S(G);
   if(UI.report&&!G.lastDelve&&G.st!=="loot") UI.report=null;
-  const liveParty=G.st==="delve"&&s.party;
+  const liveParty=G.st==="delve"&&s.party&&!hiddenFor(s.pid);
   if(G.st!=="over"&&(liveParty||UI.report)){
     const ov=document.getElementById("ovl"), port=ov&&ov.closest(".ps-port");      // on a phone the console stays visible below the porthole
     const mine=!port&&(liveParty||G.st==="loot")&&!UI.busy&&(MODE.mode!=="online"||myTurn())&&!aiTurn();
@@ -1060,7 +1066,7 @@ function renderGame(){
       <li>Natural 20: +3 to your next roll this turn. Natural 1: the roll fails and a mishap follows (d6): 1–2 turned around, 3–4 engine stall (a boost also overshoots 2×), 5 disaster on deck, 6 lucky second chance.</li>
       <li><b>Rock</b> (grey slate, brown mesa) blocks: courses must not cross it, and a failed boost bounces back off the first rock it hits (crash, 3 damage). <b>Scree</b> (loose rubble) and <b>dunes</b> (light sand stripes) can be flown over, but ending a move on them deals 2 (scree) or 1 (dunes) damage.</li>
       <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win. Only a locked-on hit knocks it loose onto the sand.</li>
-      <li>Grand Tournament: stages of 24 turns each. Crew passives and faction perks are off: each crew member brings one ability paid with faction points (+1 a turn, +1 a chamber cleared, +1 a hit for Mirdun, a stable drift for Vesti, a successful boost for Yol; bank 3, Great Run 5; reset each stage). Stop on a wreck; next turn plan ENG first (the Lembo may fly 2 hexes first) and send a party of 1 or 2 crew down. A wreck has 2 chambers (shallow), 3 (buried) or 4 (deep), the vault at the bottom; the party works one chamber a turn and stays down until it climbs out. Each turn one delver leads and rolls a d20 for the chamber: two below roll with advantage (the higher of two dice) but the ship above has disadvantage on its own rolls; one below rolls with disadvantage and the ship has advantage (both until the end of its next turn). Search: the leader's delve skill (pilots are poor delvers), Hulk +2, Toma +2; beat the chamber's DC to find. A roll 6 or more below it springs the hazard, unless the leader's faction knows it (+3 guard: Vesti sand, Mirdun live wires, Yol the sentinel; Toma +3). A sprung hazard hurts the leader (back aboard, out 2 turns; the sentinel also hits the ship for 2); a party with nobody left drops its haul in that chamber. While a party is down the ship is anchored: no NAV, +2 to hit it; with 2 crew aboard it may plan ENG or ATK (the Toma half-steers itself: always). Finds: relics, pieces (install for good: small hulls +3 levels, big hulls half a level; ceiling +9, Toma +11) or spare parts. Hold 3 relics, or sink the enemy, to win a stage; a lock can STEAL a relic (Trem 2). The Lembo's hits sting (−2 to the target's key system, 1 hex next turn) but deal −2 damage; the Hulk's plating stops 2. Two stage wins in a row take the tournament (after 5 stages: most wins). At match point the next stage is the Great Run: relics become legendary (+13), and stats at the ceiling are mastered.</li>
+      <li>Grand Tournament: stages of 24 turns each. Seasoned crews: boost DC −2, drift DC −4. Crew passives and faction perks are off: each crew member brings one ability paid with faction points (+1 a turn, +1 a chamber cleared, +1 a hit for Mirdun, a stable drift for Vesti, a successful boost for Yol; bank 3, Great Run 5; reset each stage). Stop on a wreck; next turn plan ENG first (the Lembo may fly 2 hexes first) and send a party of 1 or 2 crew down. A wreck has 2 chambers (shallow), 3 (buried) or 4 (deep), the vault at the bottom; the party works one chamber a turn and stays down until it climbs out. Each turn one delver leads and rolls a d20 for the chamber: two below roll with advantage (the higher of two dice) but the ship above has disadvantage on its own rolls; one below rolls with disadvantage and the ship has advantage (both until the end of its next turn). Search: the leader's delve skill (pilots are poor delvers), Hulk +2, Toma +2; beat the chamber's DC to find. A roll 6 or more below it springs the hazard, unless the leader's faction knows it (+3 guard: Vesti sand breaches and collapses, Mirdun live wires and the rare sentinel, Yol accidents on the chains; Toma +3). A sprung hazard hurts the leader (back aboard, out 2 turns; the sentinel also hits the ship for 2); a party with nobody left drops its haul in that chamber. While a party is down the ship is anchored: no NAV, +2 to hit it; with 2 crew aboard it may plan ENG or ATK (the Toma half-steers itself: always). Finds: relics, pieces (install for good: small hulls +3 levels, big hulls half a level; ceiling +9, Toma +11) or spare parts. Hold 3 relics, or sink the enemy, to win a stage; a lock can STEAL a relic (Trem 2). The Lembo's hits sting (−2 to the target's key system, 1 hex next turn) but deal −2 damage; the Hulk's plating stops 2. Two stage wins in a row take the tournament (after 5 stages: most wins). At match point the next stage is the Great Run: relics become legendary (+13), and stats at the ceiling are mastered.</li>
       <li>Storm: the wind turns every two rounds. Into the wind DC +2; with the wind DC −1 and drag 1 hex; shots without a lock −2.</li>
       <li>Rolls: d20 + modifiers must meet the DC or AC. Boost and drift DC: 5 + hexes + turn.</li><li>Shut down (engine −1, set in ENG): every system off, no bonuses, no attacks, no orders. NAV becomes a glide: 1 or 2 hexes in any direction but straight back, no roll, then turn at most one step. Passives still work. + on the engine restarts the ship.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
       <li>Rock blocks shots: no firing through it (scree and dunes don't block). The red arc shows only hexes you can see.</li>
@@ -1078,7 +1084,7 @@ function renderGame(){
   document.getElementById("storywrap").innerHTML=storyHTML();
   const waiting=MODE.mode==="online"&&!myTurn()&&!UI.busy&&G.st!=="over";
   document.getElementById("console").innerHTML=waiting?waitingPanel():G.st==="over"?`<div class="prompt">GAME OVER</div>`:`<div class="split"><div style="flex:2 1 320px;display:flex;flex-direction:column;gap:10px;min-width:0">${overlay.includes('class="dctrl"')?`<div class="prompt">IN THE WRECK<span class="sub">Choose in the wreck view above.</span></div>`:actionsHTML()}</div><div class="dice" id="dicebox">${diceInner()}</div></div>`;
-  document.getElementById("log").innerHTML=G.log.slice(0,40).map(l=>{
+  document.getElementById("log").innerHTML=G.log.filter(l=>!hiddenFor(l.p)).slice(0,40).map(l=>{
     const c=l.c==="ok"?"var(--good)":l.c==="bad"?"var(--bad)":l.c==="crew"?"var(--any)":l.c==="p1"?P_COLORS[0]:l.c==="p2"?P_COLORS[1]:"var(--ink)";
     return `<div style="color:${c}">${esc(l.t)}</div>`; }).join("");
   const rb=document.getElementById("record-box"); if(rb.open) document.getElementById("record").innerHTML=recordHTML();

@@ -999,6 +999,26 @@ test("tournament: a hand whose faction knows the hazard guards +3; delve skill a
     assert.strictEqual(L.sumM(gm), L.CREW_BY[c.key].f === L.HAZARDS[r.hz].fac ? 3 : 0);
     assert.strictEqual(L.sumM(sm), (L.DLV[c.key] || 0) + 2); });
 });
+test("tournament: the delve is private: only the delving player's log shows what happens below", () => {
+  const G = tour(); onWreck(G, 0, true); plan(G, "ENG", "NAV", "ATK");
+  forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:1");
+  const anchor = G.log.find(l => /anchors over the wreck/.test(l.t)), lead = G.log.find(l => /leads in the/.test(l.t));
+  assert.ok(anchor && !anchor.p, "the enemy sees the ship anchor"); assert.strictEqual(lead.p, 1, "the chamber roll is P1's alone");
+  assert.ok(G.log.filter(l => /climbs into|Chamber 1 of/.test(l.t)).every(l => l.p === 1));
+});
+test("tournament: wrecks use the storyboard rooms; hazards vary and the sentinel is rare", () => {
+  const G = tour(), rooms = new Set(), hz = {}; let n = 0;
+  for (let k = 0; k < 400; k++) for (const r of L.wreckPlan(G, "w" + k, k % 3, false)) { rooms.add(r.kind); hz[r.hz] = (hz[r.hz] || 0) + 1; n++; }
+  for (const k of rooms) assert.ok(["BRIDGE", "MALL", "FACTORY", "PYRAMID", "VENTS", "GATES", "VAULT", "CORE"].includes(k), k);
+  assert.deepStrictEqual(Object.keys(hz).sort(), ["ACCIDENT", "COLLAPSE", "SAND", "SENTINEL", "WIRES"]);
+  assert.ok(hz.SENTINEL / n < 0.2, "sentinel " + (100 * hz.SENTINEL / n).toFixed(0) + "%");
+});
+test("tournament: seasoned crews fly easier: boost DC −2, drift DC −4", () => {
+  const T = tour(), D = drafted(); plan(T, "NAV", "ATK", "ENG"); plan(D, "NAV", "ATK", "ENG");
+  const t = L.allNavOptions(sh(T, 0)).find(o => o.speed === 3 && o.side === 0), d = L.allNavOptions(sh(D, 0)).find(o => o.speed === 3 && o.side === 0);
+  assert.strictEqual(t.dc, d.dc - 2);
+  force(T, 20, v => v >= 19); L.apply(T, `B:${t.speed}:${t.side}`); assert.strictEqual(T.st, "nav_drift"); assert.strictEqual(T.dc, t.dc - 2);
+});
 test("tournament: no delve after a long move; big hulls +1 a piece; energy costs two pieces", () => {
   const G = tour({ c1: "HAULER", f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "MEDIC", "BULWARK"] }); onWreck(G);
   plan(G, "ENG", "NAV", "ATK"); sh(G, 0).f.moved = 1;
