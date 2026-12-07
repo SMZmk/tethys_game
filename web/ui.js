@@ -24,6 +24,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,reduceMotion()?Math.min(ms,60):ms));
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const myTurn=()=>G&&G.st!=="over"&&(MODE.mode==="local"||actor(G)===MODE.seat);
 const AI_SEAT=1;
+// the enemy's delve is hidden: who is looking (null in a local game, where both share the screen)
+const viewerPid=()=>MODE.mode==="ai"?(1-AI_SEAT)+1:MODE.mode==="online"?(MODE.seat||0)+1:null;
+const hiddenFor=pid=>!!pid&&viewerPid()!==null&&pid!==viewerPid();
 const aiTurn=()=>G&&MODE.mode==="ai"&&G.st!=="over"&&actor(G)===AI_SEAT;
 
 // ---------------- SAVE / LOAD ----------------
@@ -66,13 +69,13 @@ async function makeShare(){
 async function act(m){
   if(UI.busy||!myTurn()) return;
   if(!isLegal(G,m)) return;
-  const before=actor(G);
-  apply(G,m); const evs=G.ev; G.ev=[]; UI.heading=null; UI.pickCls=null; UI.pickFac=null; UI.pickCrew=[];
+  const before=actor(G), last=G.lastDelve;
+  apply(G,m); noteDelve(last); const evs=G.ev; G.ev=[]; UI.heading=null; UI.pickCls=null; UI.pickFac=null; UI.pickCrew=[]; UI.party=[];
   save();
   await present(evs);
   if(MODE.mode==="online"&&before===MODE.seat&&actor(G)!==MODE.seat) await makeShare();
   render();
-  if(aiTurn()) await runAI();
+  if(aiTurn()&&!UI.report) await runAI();                 // your own delve report: the computer waits until you close it
 }
 // The computer plays its moves one by one, with the same animations as a player.
 let aiRunning=false;
@@ -88,21 +91,27 @@ async function runAI(){
         UI.aiNote=`Computer rolls: faction d6 ${su.rolls[0]} → ${FACTIONS[su.fac].name}, ship d6 ${su.rolls[1]} → ${CLASSES[su.cls].name}.`;
         log(G,UI.aiNote,"crew");
       }
+      if(G.st==="stage_over") UI.aiNote="Computer picks its favourite map for its hull.";
       if(G.st==="cmd"&&!G.queue.length){
         const p=aiPlan(G);
         UI.aiNote=`Computer rolls: intent d6 ${p.intent} → ${p.engage?"ENGAGE":"ESCAPE"}${p.healthy?"":" (hurt: needs 4+)"}, style d6 ${p.style} → ${p.risky?"RISKY":"EASY"}.`;
         log(G,UI.aiNote,"crew");
       }
       render();
-      await sleep(G.st==="draft"?500:280);
+      await sleep(G.st==="draft"?500:G.st==="delve"?1100:280);
       const m=aiMove(G); if(!m) break;
-      apply(G,m); const evs=G.ev; G.ev=[]; save();
+      const last=G.lastDelve; apply(G,m); noteDelve(last); const evs=G.ev; G.ev=[]; save();
       await present(evs);
     }
   } finally { aiRunning=false; }
   UI.handoff=false; render();
 }
+// a delve that just ended stays on screen as a report until it is closed
+function noteDelve(prev){ const d=G.lastDelve; if(!d||d===prev) return;
+  if(hiddenFor(d.pid)) return;                                                  // the enemy's delve stays in the dark
+  UI.report=d; }
 async function present(evs){
+  evs=evs.filter(e=>!hiddenFor(e.priv));                                    // the enemy's delve: no dice, no shouts
   if(!evs.length){ return; }
   UI.busy=true; document.body.classList.add("busy");
   for(const e of evs){
@@ -151,7 +160,9 @@ async function importCode(text){
   }
   UI.screen="game"; UI.handoff=false; render();
   for(const m of tail){
+    const last=G.lastDelve;
     try{ apply(G,m); }catch(e){ return fail("This code contains an illegal move. Ask your friend to send it again."); }
+    noteDelve(last);
     const evs=G.ev; G.ev=[]; await present(evs);
   }
   if(MODE.seat===null) MODE.seat=Math.max(0,actor(G));
@@ -165,15 +176,14 @@ async function importCode(text){
 // ======================================================================
 const W=384,H=264,HS=11,SQ3=Math.sqrt(3);
 const hexPx=(q,r)=>[HS*1.5*q, HS*(SQ3/2*q+SQ3*r)];
-let cv,ctx,img,qBuf,rBuf,cam={x:0,y:0},hover=null,dust=[],parts=[],floats=[],shake=0,shots=[],disp={},terrainKey="";
+let cv,ctx,cam={x:0,y:0},hover=null,dust=[],parts=[],floats=[],shake=0,shots=[],disp={};
 // Old letters, bleached on wrecks of the old world (3x5): Σ Λ Π Δ Ξ Φ
 const GLYPHS=[["###","#..",".#.","#..","###"],[".#.","#.#","#.#","#.#","#.#"],["###","#.#","#.#","#.#","#.#"],
   [".#.",".#.","#.#","#.#","###"],["###","...","###","...","###"],[".#.","###","#.#","###",".#."]];
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
 function hash2(x,y){ let h=(x*374761393+y*668265263)|0; h=(h^(h>>>13))*1274126177|0; return ((h^(h>>>16))>>>0)/4294967295; }
 function initCanvas(el){
-  cv=el; ctx=cv.getContext("2d"); ctx.imageSmoothingEnabled=false; terrainKey="";
-  img=ctx.createImageData(W,H); qBuf=new Int32Array(W*H); rBuf=new Int32Array(W*H);
+  cv=el; ctx=cv.getContext("2d"); ctx.imageSmoothingEnabled=false;
   if(!dust.length) for(let i=0;i<220;i++) dust.push({x:Math.random()*W,y:Math.random()*H,s:.2+Math.random()*.5,c:Math.random(),ph:Math.random()*6.28});
   cv.addEventListener("pointermove",e=>{ hover=screenToHex(e); });
   cv.addEventListener("pointerleave",()=>{ hover=null; });
@@ -239,8 +249,7 @@ function vnoise(x,y,s){ const X=Math.floor(x/s), Y=Math.floor(y/s), fx=sm(x/s-X)
   const a=hash2(X,Y), b=hash2(X+1,Y), c=hash2(X,Y+1), d=hash2(X+1,Y+1);
   return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy; }
 function winE(x,y){ const dx=x+.5-W/2, dy=y+.5-H/2, h=H/2; return (dx*dx+dy*dy)/(h*h); }
-const PAD=12, EW=W+PAD*2, EH=H+PAD*2+E;
-let tB=null;
+const PAD=12;
 // the sides: your ship glows a soft blue, the enemy a soft orange (the same colours everywhere the players are marked)
 const OWN="#7fb6d6", FOE="#d99a62";
 function sideColors(){ const me=MODE.mode==="ai"?(1-AI_SEAT):MODE.mode==="online"?(MODE.seat||0):0;
@@ -255,33 +264,30 @@ function glowTiles(){
     ctx.globalAlpha=0.18+pulse*0.14; hexOutline(x,y,HS+1); ctx.restore(); }
 }
 function hexPath(x,y,s){ ctx.beginPath(); for(let i=0;i<6;i++){ const a=Math.PI/3*i, px=x+s*Math.cos(a), py=y+s*Math.sin(a); i?ctx.lineTo(px,py):ctx.moveTo(px,py);} ctx.closePath(); }
-function drawTerrain(cs){
-  setTerrain(G.seed,G.cfg?G.cfg.map:"WASTE");
-  const key=[G.seed,G.cfg&&G.cfg.map,cam.x.toFixed(2),cam.y.toFixed(2),hover&&hover.join(","),G.st,UI.speed,UI.side,UI.heading,G.moves.length,showHints(),cs.q.toFixed(2),cs.r.toFixed(2),G.looted.length].join("|");
-  sideColors();
-  if(key===terrainKey){ ctx.putImageData(img,0,0); glowTiles(); return; }
-  terrainKey=key;
-  if(!tB) tB=new Int8Array(EW*EH);
-  const d=img.data, hl=highlights(), hv=hover&&showHints()?hover[0]*10007+hover[1]:null;
-  const looted=new Set(G.looted), ox=cam.x-W/2, oy=cam.y-H/2, ar=Math.round(cs.q), arr=Math.round(cs.r);
-  const hexAt=(wx,wy)=>{ const fq=(2/3*wx)/HS, fr=(-wx/3+SQ3/3*wy)/HS, fy=-fq-fr;
-    let rx=Math.round(fq), ry=Math.round(fy), rz=Math.round(fr);
-    const ex=Math.abs(rx-fq), ey=Math.abs(ry-fy), ez=Math.abs(rz-fr);
-    if(ex>ey&&ex>ez) rx=-ry-rz; else if(ey>ez) ry=-rx-rz; else rz=-rx-ry; return [rx,rz]; };
-  for(let y=-PAD;y<H+PAD+E;y++) for(let x=-PAD;x<W+PAD;x++){
-    const wx=x+ox, wy=y+oy, i=(y+PAD)*EW+(x+PAD);
-    if(x>=0&&x<W&&y>=0&&y<H){ const [q,r]=hexAt(wx,wy); qBuf[y*W+x]=q; rBuf[y*W+x]=r; }
+// The desert is painted once into world tiles (TS x TS pixels, cached); each frame only blits the tiles in view and
+// lays the move highlights, the hover, the sight fog and the window's rim fog over them.
+const TS=96, tiles=new Map(); let tilesKey="";
+function hexAtPx(wx,wy){ const fq=(2/3*wx)/HS, fr=(-wx/3+SQ3/3*wy)/HS, fy=-fq-fr;
+  let rx=Math.round(fq), ry=Math.round(fy), rz=Math.round(fr);
+  const ex=Math.abs(rx-fq), ey=Math.abs(ry-fy), ez=Math.abs(rz-fr);
+  if(ex>ey&&ex>ez) rx=-ry-rz; else if(ey>ez) ry=-rx-rz; else rz=-rx-ry; return [rx,rz]; }
+function paintTile(tx,ty,looted){
+  const ox=tx*TS, oy=ty*TS, EWt=TS+PAD*2, tB=new Int8Array(EWt*(TS+PAD*2+E)), qT=new Int32Array((TS+1)*(TS+1)), rT=new Int32Array((TS+1)*(TS+1));
+  for(let y=-PAD;y<TS+PAD+E;y++) for(let x=-PAD;x<TS+PAD;x++){
+    const wx=x+ox, wy=y+oy;
+    if(x>=-1&&x<TS&&y>=-1&&y<TS){ const [q,r]=hexAtPx(wx,wy), j=(y+1)*(TS+1)+(x+1); qT[j]=q; rT[j]=r; }
     const jx=(vnoise(wx,wy,5)-.5)*3+(vnoise(wx+40,wy,13)-.5)*2.5, jy=(vnoise(wx,wy+70,5)-.5)*3+(vnoise(wx,wy+20,13)-.5)*2.5;
-    const [q2,r2]=hexAt(wx+jx,wy+jy); tB[i]=terrain(q2,r2); }
-  const T=(x,y)=>tB[(y+PAD)*EW+(x+PAD)];
-  const rock=(x,y)=>{ if(x<-PAD||x>=W+PAD||y<-PAD||y>=H+PAD+E) return false; const t=T(x,y); return t===1||t===3; };
+    const [q2,r2]=hexAtPx(wx+jx,wy+jy); tB[(y+PAD)*EWt+(x+PAD)]=terrain(q2,r2); }
+  const T=(x,y)=>tB[(y+PAD)*EWt+(x+PAD)];
+  const rock=(x,y)=>{ if(x<-PAD||x>=TS+PAD||y<-PAD||y>=TS+PAD+E) return false; const t=T(x,y); return t===1||t===3; };
   // a mesa's top sits exactly on its hex; its cliff face drops onto the hex below it
   const top=(x,y)=>rock(x,y);
   const cliffK=(x,y)=>{ if(rock(x,y)) return 0; for(let k=1;k<=E;k++) if(rock(x,y-k)) return k; return 0; };
   const cliff=(x,y)=>cliffK(x,y)>0;
-  for(let y=0;y<H;y++){ const wy=Math.floor(y+oy);
-    for(let x=0;x<W;x++){
-      const i=y*W+x, q=qBuf[i], r=rBuf[i], wx=Math.floor(x+ox), t=T(x,y);
+  const c0=document.createElement("canvas"); c0.width=c0.height=TS; const g=c0.getContext("2d"), im=g.createImageData(TS,TS), d=im.data;
+  for(let y=0;y<TS;y++){ const wy=y+oy;
+    for(let x=0;x<TS;x++){
+      const j=(y+1)*(TS+1)+(x+1), q=qT[j], r=rT[j], wx=x+ox, t=T(x,y);
       const b=BAYER[(wy&3)*4+(wx&3)], n=hash2(wx,wy), nb=vnoise(wx,wy,26), nm=vnoise(wx+91,wy+37,7);
       let c;
       if(top(x,y)){                                                  // the top of a mesa, seen from above
@@ -323,18 +329,76 @@ function drawTerrain(cs){
           if(!gone&&dd<2.5&&n>0.9) c=[255,170,80]; }                 // a glint: salvage
       }
       let R0=c[0],G0=c[1],B0=c[2];
-      const h=hl.get(q*10007+r);
-      if(h){ const a=h.a*0.75; R0=R0*(1-a)+h.c[0]*a; G0=G0*(1-a)+h.c[1]*a; B0=B0*(1-a)+h.c[2]*a; }
-      if(hv!==null&&q*10007+r===hv){ R0+=20; G0+=16; B0+=8; }
-      const edge=(x>0&&(qBuf[i-1]!==q||rBuf[i-1]!==r))||(y>0&&(qBuf[i-W]!==q||rBuf[i-W]!==r));
-      if(edge){ if(h&&h.sel){R0=40;G0=24;B0=12;} else if(!top(x,y)&&((wx+wy)&1)===0){ R0*=.9;G0*=.88;B0*=.86; } }
-      const dist=hexDist(q-ar,r-arr), e=winE(x,y);
-      const fv=dist>5?Math.min(1,(dist-5)/4.5):0, fe=Math.max(0,Math.min(1,(e-0.38)/0.5)), f=Math.max(fv*0.85,fe);
-      if(f>0){ const bb=BAYER[((y>>1)&3)*4+((x>>1)&3)], lv=Math.min(1,Math.floor(f*5+bb)/5);
-        R0=R0*(1-lv)+22*lv; G0=G0*(1-lv)+15*lv; B0=B0*(1-lv)+8*lv; }
-      const o=i*4; d[o]=R0; d[o+1]=G0; d[o+2]=B0; d[o+3]=255;
+      if((qT[j-1]!==q||rT[j-1]!==r||qT[j-TS-1]!==q||rT[j-TS-1]!==r)&&!top(x,y)&&((wx+wy)&1)===0){ R0*=.9;G0*=.88;B0*=.86; }   // the hex grid, faint
+      const o=(y*TS+x)*4; d[o]=R0; d[o+1]=G0; d[o+2]=B0; d[o+3]=255;
     } }
-  ctx.putImageData(img,0,0); glowTiles();
+  g.putImageData(im,0,0); return c0;
+}
+// paint the tiles just outside the view while the browser is idle, so a moving camera rarely meets an unpainted one
+let warming=false;
+function prewarm(ox,oy,looted){
+  if(warming||typeof requestIdleCallback!=="function") return;
+  const tx0=Math.floor(ox/TS)-1, ty0=Math.floor(oy/TS)-1, tx1=Math.floor((ox+W)/TS)+1, ty1=Math.floor((oy+H)/TS)+1;
+  for(let ty=ty0;ty<=ty1;ty++) for(let tx=tx0;tx<=tx1;tx++){ const k=tx+","+ty; if(tiles.has(k)) continue;
+    warming=true; const key=tilesKey;
+    requestIdleCallback(()=>{ warming=false; if(key===tilesKey&&!tiles.has(k)) tiles.set(k,paintTile(tx,ty,looted)); },{timeout:1000});
+    return; }
+}
+// fog: the sight fog by distance and the window's rim fog, the stronger of the two, dithered in five steps.
+// Both are drawn as grey levels into a small canvas ("lighten" keeps the larger), then turned into a dithered overlay.
+let fogG=null, fogOut=null, fogImg=null, rimMask=null;
+function makeRimMask(){ const c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d"), im=g.createImageData(W,H);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const v=Math.round(Math.max(0,Math.min(1,(winE(x,y)-0.38)/0.5))*255), o=(y*W+x)*4;
+    im.data[o]=im.data[o+1]=im.data[o+2]=v; im.data[o+3]=255; }
+  g.putImageData(im,0,0); return c; }
+function fogBegin(){
+  if(!fogG){ const c=document.createElement("canvas"); c.width=W; c.height=H; fogG=c.getContext("2d",{willReadFrequently:true});
+    fogOut=document.createElement("canvas"); fogOut.width=W; fogOut.height=H; fogImg=fogOut.getContext("2d").createImageData(W,H); rimMask=makeRimMask(); }
+  fogG.globalCompositeOperation="source-over"; fogG.drawImage(rimMask,0,0); fogG.globalCompositeOperation="lighten"; return fogG; }
+function fogEnd(){
+  const src=fogG.getImageData(0,0,W,H).data, d=fogImg.data;
+  for(let y=0;y<H;y++){ const by=((y>>1)&3)*4; for(let x=0;x<W;x++){ const o=(y*W+x)*4, f=src[o]/255;
+    if(f<=0){ d[o+3]=0; continue; }
+    const lv=Math.min(1,Math.floor(f*5+BAYER[by+((x>>1)&3)])/5); d[o]=22; d[o+1]=15; d[o+2]=8; d[o+3]=lv*255; } }
+  fogOut.getContext("2d").putImageData(fogImg,0,0); ctx.drawImage(fogOut,0,0); }
+function drawTerrain(cs){
+  setTerrain(tSeed(G),G.cfg?G.cfg.map:"WASTE");
+  sideColors();
+  const tk=[tSeed(G),G.cfg&&G.cfg.map,G.looted.join(";")].join("|");
+  if(tk!==tilesKey||tiles.size>400){ tiles.clear(); tilesKey=tk; }
+  const looted=new Set(G.looted), ox=Math.floor(cam.x-W/2), oy=Math.floor(cam.y-H/2);
+  ctx.fillStyle="#16100a"; ctx.fillRect(0,0,W,H);
+  for(let ty=Math.floor(oy/TS);ty*TS<oy+H;ty++) for(let tx=Math.floor(ox/TS);tx*TS<ox+W;tx++){
+    const k=tx+","+ty; let t=tiles.get(k); if(!t){ t=paintTile(tx,ty,looted); tiles.set(k,t); }
+    ctx.drawImage(t,tx*TS-ox,ty*TS-oy); }
+  prewarm(ox,oy,looted);
+  // the hexes in view: highlights, hover, sight fog
+  const hl=highlights(), hv=hover&&showHints()?hover[0]*10007+hover[1]:null, ar=Math.round(cs.q), arr=Math.round(cs.r);
+  const fg=fogBegin(), tour=isTour(G), wrecks=[];
+  const q0=Math.floor((ox-HS)/(HS*1.5))-1, q1=Math.ceil((ox+W+HS)/(HS*1.5))+1;
+  for(let q=q0;q<=q1;q++){
+    const r0=Math.floor((oy-HS*2)/(HS*SQ3)-q/2)-1, r1=Math.ceil((oy+H+HS*2)/(HS*SQ3)-q/2)+1;
+    for(let r=r0;r<=r1;r++){
+      const [x,y]=toScreen(q,r), h=hl.get(q*10007+r), dist=hexDist(q-ar,r-arr);
+      if(h){ ctx.globalAlpha=h.a*0.75; ctx.fillStyle=`rgb(${h.c[0]},${h.c[1]},${h.c[2]})`; hexPath(x,y,HS); ctx.fill(); ctx.globalAlpha=1;
+        if(h.sel){ ctx.strokeStyle="#281808"; ctx.lineWidth=1; hexOutline(x,y,HS-0.5); } }
+      if(hv!==null&&q*10007+r===hv){ ctx.fillStyle="rgba(255,226,170,.12)"; hexPath(x,y,HS); ctx.fill(); }
+      if(tour&&terrain(q,r)===4) wrecks.push([x,y,wreckAt(G,q,r)]);
+      if(dist>5){ const v=Math.round(Math.min(1,(dist-5)/4.5)*0.85*255); fg.fillStyle=`rgb(${v},${v},${v})`; fg.beginPath();
+        for(let i=0;i<6;i++){ const a=Math.PI/3*i; fg.lineTo(x+(HS+0.5)*Math.cos(a),y+(HS+0.5)*Math.sin(a)); } fg.fill(); }
+    } }
+  fogEnd();
+  for(const [x,y,w] of wrecks) wreckPips(x,y,w);
+  glowTiles();
+}
+// Tournament wrecks: a depth badge (shallow sand, buried amber, deep violet) and one pip per dig left.
+const DEPTH_COL=["#e8d8a8","#f0a040","#b070f0"];
+function wreckPips(x,y,w){
+  if(!w) return;
+  const n=w.digs, c=n?DEPTH_COL[w.depth]:"#6a5a4a";
+  ctx.fillStyle="#1a1008"; ctx.fillRect(x-7,y+HS-9,15,7);
+  ctx.fillStyle=c; ctx.fillRect(x-6,y+HS-8,3,5);
+  for(let i=0;i<4;i++){ ctx.fillStyle=i<n?c:"#3a2a1a"; ctx.fillRect(x-1+i*2,y+HS-6,1,3); }
 }
 // Side views for the ship choice (bow to the right).
 const SHIP_SIDE={"SKIFF": ["............oSro....................", "............oSro....................", "............oSSo....................", "............oSSo....................", "............oSSro...................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", ".............oSSro..................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "..............oSSro.................", "...............oSSro................", "...............oSSro................", "............ooooSSro................", "...........oAcccSSrAo...............", "......ooooooAAAASSrAoooooooo........", ".ooo.ommmmmmmmmmmmmmmmmmmmmmo.......", "oAAAoooooooooooooooooooooooooooo....", ".oAAAAAAFFFAFFFAFFFAFFFAFAAExEAAoo..", "..osssssFssFFssFFssFFssFFssssssssso.", "...omoooooooooooooooooooomoooooooo..", "..ommmmo..............ooomooo.......", "...oooo..............ommmmmmmo......", "y.y.y.y...............ooooooo.......", "....................................", "...................................."], "HAULER": ["........................o.............", ".......................odoooooo.......", ".......................odrrrrrro......", ".......................odSSSSSo....o..", ".......................odrrrrrro..omo.", "....................oooodSSSSSSo.odmo.", "................oooommxodrrrrro.odomo.", ".........ooooooommmmoooodSSSSSSodoomo.", "........ommmmmmmoooo...odoooooodo.omo.", "........ommmmmmo.......odo...odo..oxo.", "........ommmmmmo..o....odo..odo....o..", ".........oooooooooAooooodooodo........", "........oomAAAAAAAmAAdAAAAmoo.........", "......ooAAmAAAAAAAmAAmAAAAmAAoo.......", ".....oAAAAmAAAAAAAmAAdAAAAmAExEo......", "....oAAAAAmAAAAAAAmAAmAAAAmAAAAAo.....", "....oAAAAAmAAAAAAAmAAdAAAAmAAAAAo.....", "...oAAAAFFFAFFFAFFFAFFFAFFFAFAAAAo....", "....oAAAFAmFFAAFFAmFFdAFFAmFFAAAo.....", "....osssssmsssssssmssmssssmssssso.....", ".....ossssmsssssssmssdssssmsssso......", "......oossmsssssssmssmssssmssoo.......", "........oomsssssssmssdssssmoo.........", ".......omooooooooosooooooooomo........", "......KKKKKKKKKKKKKKKKKKKKKKKKK.......", "......................................", "......................................", "......................................"], "DREAD": ["......................................", "..............oo......................", ".............oSro.....................", ".............oSro.....................", ".............oSSo....oo...............", ".............oSSro..oSro..............", ".............oSSro..oSro..............", "..............oSSro.oSSo..............", "..............oSSro.oSSro.............", "..............oSSro..oSSro............", "..............oSSrmoooSSro............", "..............oSSrmmmoSSro..oooooo....", "..............ommmmmmmoooooommmmmxo...", "............oooommmmmooommmmoooooo....", "...........owFFFwFFFwFFFwwoo..........", "...........owFwwFFwwFFwwwwooo.........", "...........owwwwwwwwwwExEwgggoo.......", ".........oooAAAAAAAAAAAAAAgggggo......", "........oAAAooooooooooooooAAAoo.......", ".....oooAooo..............oooAooo.....", "....oAAAo....................oAAAo....", "..ooAooo......................oooAoo..", ".oAAo............................oAAo.", ".KKKKKKKK.....................KKKKKKKK", "......................................", "......................................"], "RELIC": ["......oooooo..........", "....ooAAAAAAoo........", "..ooAAAGGGAAAAoo....oo", ".oAAAsAGFGAAsAAAoooAAo", "oAAAAssAGAAssAAAAAAAAo", ".ooAAAAAAAAAAAAAAAoo.o", "...oooAAAAAAAAAooo....", "o.....ooooooooo.......", ".oGo......m...........", "..oGGo..KKKKKK.K......", "..........g...........", "......kkkkkkkkkk......", "..y........y.......y.."]};
@@ -535,8 +599,9 @@ function frame(now){
     if(hover){
       const [q,r]=hover, ob=terrain(q,r);
       if(G.st==="nav_heading"&&showHints()&&(q!==s.q||r!==s.r)) t=`TAP TO FACE ${DIR_NAMES[dirToward(s,q,r)]}`;
-      if(G.st==="nav_pick"&&showHints()){ const op=allNavOptions(s).find(x=>x.q===q&&x.r===r); if(op) t=`SPEED ${op.speed} · TURN ${op.side>0?"+":""}${op.side} · DC ${op.dc}`; }
+      if(G.st==="nav_pick"&&showHints()){ const op=allNavOptions(s).find(x=>x.q===q&&x.r===r); if(op) t=`SPEED ${op.speed} · TURN ${op.side>0?"+":""}${op.side} · BOOST DC ${op.dc} · DRIFT DC ${op.dc-(s.tour?TOUR.NAV_EASE.DRIFT-TOUR.NAV_EASE.BOOST:0)}`; }
       if(!t){ const sh=G.ships.find(x=>x.hp>0&&x.q===q&&x.r===r); if(sh&&sh!==s){ const ai=arcInfo(s,sh); t=`P${sh.pid} · ${hexDist(q-s.q,r-s.r)} HEX · ${ai?"IN ARC, RANGE "+ai.range:rockBlocks(s,sh)?"ROCK BLOCKS THE SHOT":"OUT OF ARC"}`; } }
+      if(!t&&ob===4&&isTour(G)){ const w=wreckAt(G,q,r), r1=w.digs>0?nextRoom(G,w):null; t=w.digs>0?`${DEPTH_NAMES[w.depth].toUpperCase()} WRECK · ${w.digs} OF ${w.rooms} CHAMBERS LEFT · NEXT: ${ROOMS[r1.kind].name.toUpperCase()}, ${HAZARDS[r1.hz].name.toUpperCase()} · VAULT RELIC ~${relicChance(s,w)}%${w.stash.length?" · A DROPPED HAUL INSIDE":""}`:"STRIPPED WRECK"; }
       if(!t&&ob) t=ob===4?(G.looted.includes(q+","+r)?"PICKED-CLEAN WRECK":"OLD-WORLD WRECK · +1 PART"):(ob===2?"SCREE · FLY OVER · LANDING "+R.SCREE_DMG+" DMG":ob===5?"DUNES · FLY OVER · LANDING "+R.DUNE_DMG+" DMG":TERRAIN_NAMES[ob].toUpperCase()+" · BLOCKS · CRASH "+R.CRASH_DMG+" DMG");
     }
     if(hud.textContent!==t) hud.textContent=t;
@@ -573,6 +638,7 @@ function header(){
       return `<span class="slot ${on?"on":""}" style="border-color:${col};${on?`background:${col}`:""}">${p}</span>`; }).join("")+`</div>`;
     const who=MODE.mode==="online"?(myTurn()?"YOUR TURN":`WAITING · P${s.pid}`):MODE.mode==="ai"?(myTurn()?"YOUR TURN":"COMPUTER'S TURN"):`PLAYER ${s.pid}`;
     track+=`<span class="turnchip" style="color:${P_COLORS[s.pid-1]}">${G.st==="over"?"GAME OVER":who}</span>`;
+    if(isTour(G)){ const T=G.tour; track+=`<span class="turnchip" title="Stage ${T.stage}. Stage wins P1–P2; two in a row take the tournament.${T.streak.n?` P${T.streak.pid} is on match point.`:""}">S${T.stage}${T.great&&G.st!=="stage_over"&&G.st!=="over"?" · GREAT RUN":""} · <b style="color:${P_COLORS[0]}">${T.wins[0]}</b>–<b style="color:${P_COLORS[1]}">${T.wins[1]}</b> · T${Math.min(TOUR.STAGE_TURNS,G.turn-G.stageStart)}/${TOUR.STAGE_TURNS}</span>`; }
   }
   const seatChip=G&&MODE.mode==="online"&&MODE.seat!==null?`<span class="turnchip" style="color:${P_COLORS[MODE.seat]}">YOU ARE P${MODE.seat+1}</span>`:"";
   return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}</div>`;
@@ -601,7 +667,7 @@ const MOMENTS=[[/escapes with the relic/,"event-victory","Away with the relic"],
   [/fire in the engines/i,"event-fire","Fire in the engines"],[/Collision!|^Ram!/,"event-ram","Hulls collide"],[/crashed into/,"event-crash","Into the rock"],
   [/takes the relic/,"event-relic","The gilded hide"],[/drops the relic/,"ruins-gorge","The relic lost in the sand"],
   [/^Order: (\w+) —/,"order","Crew order"],[/storm turns/,"storm-camp-wreck","The storm"],
-  [/salvages a wreck|strips a wreck/,"salvage-wreck","Stripping a wreck"],[/^Repaired|spends a spare part/,"lembo-repair","Repairs on the sand"],
+  [/salvages a wreck|strips a wreck/,"salvage-wreck","Stripping a wreck"],[/crew climbs into the \w+ wreck/,"delve-wreckage","Into the wreck"],[/climbs out with the haul/,"delve-salvage","Stripping the haul on the sand"],[/^Repaired|spends a spare part/,"lembo-repair","Repairs on the sand"],
   [/stunned!$/,"moment-stunned","Crew down"],[/^Hit!|^Two hits!/,"moment-hit","A hit"],[/^Shot missed/,"moment-miss","A miss"],
   [/^Lock confirmed/,"moment-lockon","Lock-on"],[/grinds down on scree/,"moment-scree","Scree"],[/ploughs into a dune/,"moment-dune","Into a dune"],
   [/glides \d/,"moment-shutdown","Gliding"],[/^Drift stable/,"moment-drift","A clean drift"],[/^Drift failed/,"moment-spinout","Spin-out"],
@@ -622,7 +688,7 @@ function momentPlate(){
   if(G.st==="over"){                                                       // the end: away toward the horizon, or the wreck
     const me=MODE.mode==="ai"?(1-AI_SEAT)+1:MODE.mode==="online"?(MODE.seat||0)+1:G.winner;
     return G.winner&&G.winner===me?["event-victory","Away toward the horizon"]:["event-lost","A ship is lost"]; }
-  for(const l of G.log) for(const [re,k,alt] of MOMENTS){ const m=l.t.match(re); if(!m) continue;
+  for(const l of G.log) for(const [re,k,alt] of MOMENTS){ if(hiddenFor(l.p)) break; const m=l.t.match(re); if(!m) continue;
     if(k==="order"){ const c=CREW.find(x=>x.name===m[1]); if(!c) continue;   // a crew order: only the first time in the game
       const total=G.ships.reduce((a,s)=>a+s.crew.filter(x=>x.key===c.key).reduce((b,x)=>b+(x.n||0),0),0), pre="Order: "+c.name+" —";
       const rank=G.log.slice(0,G.log.indexOf(l)+1).filter(x=>x.t.startsWith(pre)).length;   // lines of this order from here on
@@ -688,8 +754,8 @@ function inFrontArc(s,t){ const d=hexDist(t.q-s.q,t.r-s.r); return d>=1&&d<=3&&i
 // small top-down preview of a map's terrain (same seed as the game)
 function paintMaps(){
   document.querySelectorAll("canvas[data-map]").forEach(c=>{
-    const x=c.getContext("2d"), R0=17, map=c.dataset.map, keep=[G.seed,G.cfg?G.cfg.map:"WASTE"];
-    setTerrain(G.seed,map); x.fillStyle="#140d08"; x.fillRect(0,0,c.width,c.height);
+    const x=c.getContext("2d"), R0=17, map=c.dataset.map, keep=[tSeed(G),G.cfg?G.cfg.map:"WASTE"];
+    setTerrain(c.dataset.seed?+c.dataset.seed:tSeed(G),map); x.fillStyle="#140d08"; x.fillRect(0,0,c.width,c.height);
     for(let q=-R0;q<=R0;q++) for(let r=-R0;r<=R0;r++){ if(hexDist(q,r)>R0) continue;
       const px=Math.round(c.width/2+q*1.5*1.6), py=Math.round(c.height/2+(q/2+r)*1.75*1.6), t=terrain(q,r);
       x.fillStyle=t===0?((q+r)&1?"#c4a470":"#b89660"):t===4?"#7a5a40":t===2?"#8a7060":t===5?"#e0c48a":t===1?"#4a5060":"#8a4a2a"; x.fillRect(px-1,py-1,3,3); }
@@ -697,17 +763,19 @@ function paintMaps(){
     setTerrain(keep[0],keep[1]);
   });
 }
+const MODE_NAMES={DUEL:"Duel",RELIC:"Gilt Fleece",TOUR:"Grand Tournament"};
 function setupBody(pi){
   const m=UI.pickMap||"WASTE", md=UI.pickMode||"DUEL";
   return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 1: CHOOSE THE BATTLEFIELD<span class="sub">Pick a map and a game mode. Then choose your ship. Player 2 will pick the weather.</span></div>
     <div class="classes facs">${Object.entries(MAPS).map(([k,mp])=>`<button class="cls ${m===k?"picked":""}" data-ui="selmap" data-v="${k}" id="sel-map-${k}" aria-pressed="${m===k}">
       <canvas class="mapimg" width="110" height="110" data-map="${k}" aria-hidden="true"></canvas><span class="nm">${mp.name.toUpperCase()}</span><span>${esc(mp.text)}</span></button>`).join("")}</div>
-    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine, and a hit from a shot knocks the relic loose. Or sink the other ship."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
-    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${md==="RELIC"?"Gilt Fleece":"Duel"} ▸</button></div>`;
+    <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine, and only a locked-on hit knocks the relic loose. Or sink the other ship."],
+      ["TOUR","Grand Tournament","The bazaars' festival: stage after stage with the same ship and crew. Delve into old-world wrecks, chamber by chamber, for pieces (permanent upgrades) and relics. Win a stage by sinking the enemy or holding 3 relics; two stage wins in a row take the tournament. At match point comes the Great Run."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
+    <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${MODE_NAMES[md]} ▸</button></div>`;
 }
 function weatherBody(pi){
   const st=UI.pickStorm||"CALM";
-  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${G.cfg.mode==="RELIC"?"Gilt Fleece":"Duel"}. You decide whether a storm rises. Then choose your ship.</span></div>
+  return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 2: CHOOSE THE WEATHER<span class="sub">Player 1 chose ${MAPS[G.cfg.map].name}, ${MODE_NAMES[G.cfg.mode]}. You decide whether a storm rises. Then choose your ship.</span></div>
     <div class="classes">${[["CALM","Calm","No wind."],["STORM","Storm · Sidon's Breath","The wind turns every two rounds. Into the wind DC +2, with the wind DC −1 and drag; shots without a lock −2. Hulks ignore drag but turn worse."]].map(([k,n,t])=>`<button class="cls ${st===k?"picked":""}" data-ui="selstorm" data-v="${k}" id="sel-storm-${k}" aria-pressed="${st===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
     <div class="btnrow"><button class="go" data-m="WX:${st}" id="m-confirm-weather">Confirm: ${st==="STORM"?"storm":"calm"} ▸</button></div>`;
 }
@@ -725,20 +793,21 @@ function renderDraft(){
     <div class="classes ships">${Object.entries(CLASSES).map(([k,c])=>`<button class="cls ${cl===k?"picked":""} ${fa&&!shipAllowed(k,fa)?"taken":""}" data-ui="selcls" data-v="${k}" id="sel-${k}" aria-pressed="${cl===k}" ${fa&&!shipAllowed(k,fa)?"disabled":""}>
       ${sideCanvas(k,s.pid,fa)}<span class="clshead">${shipCanvas(k,s.pid,fa,"big")}<span class="nm">${c.name.toUpperCase()}<em>${c.role.toUpperCase()} · ${c.size.toUpperCase()}</em></span></span>
       <span class="row"><span>HULL ${c.hull}</span><span>ENERGY ${c.energy}</span><span>PARTS ${c.parts}</span></span><span>${esc(c.text)}</span><span class="dim lore">${esc(c.lore)}</span></button>`).join("")}</div>
-    <div class="prompt">FACTION<span class="sub">Each crew member of your faction adds +${KINDRED_HULL} hull. Mirdun won't sail the Toma; Yol won't sail the Trem.</span></div>
+    <div class="prompt">FACTION<span class="sub">${isTour(G)?"Your faction decides what earns you faction points.":`Each crew member of your faction adds +${KINDRED_HULL} hull.`} Mirdun won't sail the Toma; Yol won't sail the Trem.</span></div>
     <div class="classes facs">${Object.entries(FACTIONS).map(([k,f])=>`<button class="cls fac ${fa===k?"picked":""} ${cl&&!shipAllowed(cl,k)?"taken":""}" style="--fc:${f.color}" data-ui="selfac" data-v="${k}" id="sel-${k}" aria-pressed="${fa===k}" ${cl&&!shipAllowed(cl,k)?"disabled":""}>
-      <span class="nm" style="color:${f.color}">${f.name.toUpperCase()}<em>${esc(f.long.toUpperCase())}</em></span><span>${esc(f.perk)}</span><span class="dim">“${esc(f.creed)}”</span>
+      <span class="nm" style="color:${f.color}">${f.name.toUpperCase()}<em>${esc(f.long.toUpperCase())}</em></span><span>${esc(isTour(G)?`Faction points for ${POINT_FOR[k]}. Generalist: ${{MACHINE:"AYAS's Iron Rule",HEART:"KASSA's Sandstorm",WIND:"KALI's Song of the Wind"}[k]}.`:f.perk)}</span><span class="dim">“${esc(f.creed)}”</span>
       <span class="dim">Crew: ${CREW.filter(c=>c.f===k).map(c=>c.name).join(", ")}</span></button>`).join("")}</div>
     <div class="btnrow">${cl&&fa&&shipAllowed(cl,fa)?`<button class="go" data-m="C:${cl}:${fa}" id="m-confirm-ship">Confirm: ${CLASSES[cl].name} of the ${FACTIONS[fa].name} ▸</button>`:`<button class="go" disabled>Choose a ship and a faction</button>`}${undo}</div>`;
   } else {
     const slots=crewSlots(s), pk=(UI.pickCrew||[]).filter(k=>CREW_BY[k]).slice(0,slots);
     const kin=pk.filter(k=>CREW_BY[k].f===s.fac).length;
-    body=`<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER ${s.pid}: CHOOSE YOUR CREW<span class="sub">Pick ${slots} crew (${pk.length}/${slots} chosen), at most one captain, and only a captain of your own faction. Your ${CLASSES[s.cls].name} sails with the ${FACTIONS[s.fac].name}: each of their crew adds +${KINDRED_HULL} hull (now ${kin}). Both players may take the same people.</span></div>
+    body=`<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER ${s.pid}: CHOOSE YOUR CREW<span class="sub">Pick ${slots} crew (${pk.length}/${slots} chosen), at most one captain, and only a captain of your own faction. ${isTour(G)?"Each brings one ability, paid with faction points. Every crew member is unique: nobody sails on both ships.":`Your ${CLASSES[s.cls].name} sails with the ${FACTIONS[s.fac].name}: each of their crew adds +${KINDRED_HULL} hull (now ${kin}). Both players may take the same people.`}</span></div>
     ${Object.entries(FACTIONS).map(([fk,f])=>`<div class="facgroup" style="--fc:${f.color}"><div class="fachead">${f.name.toUpperCase()} <span class="dim">· ${esc(f.long)}${fk===s.fac?" · YOUR FACTION":""}</span></div>
-      <div class="cards">${CREW.filter(c=>c.f===fk).map(c=>{ const on=pk.includes(c.key), capt=isCapt(c.key)&&(c.f!==s.fac||pk.some(k=>k!==c.key&&isCapt(k))), full=!on&&(pk.length>=slots||capt);
+      <div class="cards">${CREW.filter(c=>c.f===fk).map(c=>{ const on=pk.includes(c.key), capt=isCapt(c.key)&&(c.f!==s.fac||pk.some(k=>k!==c.key&&isCapt(k))), gone=isTour(G)&&other(G,s).crew.some(x=>x.key===c.key), full=!on&&(pk.length>=slots||capt||gone);
       return `<button class="card ${on?"picked":""} ${full?"taken":""}" style="--st:${ST_COLOR[c.st]}" data-ui="selcrew" data-v="${c.key}" id="sel-${c.key}" ${full?"disabled":""} aria-pressed="${on}">
       ${faceCanvas(c.key)}<div class="nm">${on?"✓ ":""}${c.name}<em>${c.role.toUpperCase()} · ${c.st}${c.capt?" · CAPTAIN":""}</em></div>
-      <div class="full2"><span class="k">PASSIVE</span><span>${esc(c.passive)}</span><span class="k">ORDER · ${esc(c.order.toUpperCase())}${c.epic?` · <span style="color:var(--any)">EPIC: ${c.epic==="HIT"?"AFTER A HIT":"AFTER A STABLE DRIFT"}</span>`:""}</span><span>${esc(c.text)}</span></div></button>`; }).join("")}</div></div>`).join("")}
+      ${isTour(G)?`<div class="full2"><span class="k">${esc(TAB[c.key].name.toUpperCase())} · ${TAB[c.key].cost} PT${TAB[c.key].cost>1?"S":""} · ${TAB[c.key].cd>50?"ONCE A STAGE":"COOLDOWN "+TAB[c.key].cd}${TAB[c.key].gen?` · <span style="color:var(--any)">GENERALIST</span>`:""}${gone?" · ON THE OTHER SHIP":""}</span><span>${esc(TAB[c.key].text)}</span></div>`
+      :`<div class="full2"><span class="k">PASSIVE</span><span>${esc(c.passive)}</span><span class="k">ORDER · ${esc(c.order.toUpperCase())}${c.epic?` · <span style="color:var(--any)">EPIC: ${c.epic==="HIT"?"AFTER A HIT":"AFTER A STABLE DRIFT"}</span>`:""}</span><span>${esc(c.text)}</span></div>`}</button>`; }).join("")}</div></div>`).join("")}
     <div class="btnrow">${pk.length===slots?`<button class="go" data-m="CREW:${pk.join(",")}" id="m-confirm-crew">Sail with ${pk.map(k=>CREW_BY[k].name).join(", ")} ▸</button>`:`<button class="go" disabled>Choose ${slots-pk.length} more</button>`}<button data-ui="randpick" id="btn-rand">Fill randomly</button>${pk.length?`<button data-ui="clearcrew" id="btn-clear">Clear</button>`:""}${undo}</div>`;
   }
   app.innerHTML=header()+`<section class="full" style="border-color:${P_COLORS[pi]}">${storyHTML()}${body}
@@ -755,28 +824,40 @@ function storyHTML(){
 function paintStory(){ const el=document.getElementById("story"); if(el) el.outerHTML=storyHTML(); }
 function shipCard(s){
   const active=s===S(G)&&G.st!=="over", cap=energyCap(s), used=energyUsed(s), pct=s.hp/s.maxHp, c=CLASSES[s.cls];
-  const flags=[]; if(s.evasive) flags.push(["EVASIVE",""]); if(s.jamW) flags.push(["WEAPONS JAMMED −2","red"]); if(s.lostPhase) flags.push([`FIRE: NO ${s.lostPhase}`,"red"]); if(s.surge) flags.push([`SURGE +${s.surge}`,""]); if(s.autoBoost) flags.push(["AFTERBURN",""]);
+  const flags=[]; if(s.evasive&&!s.tour) flags.push(["EVASIVE",""]); if(s.jamW) flags.push(["WEAPONS JAMMED −2","red"]); if(s.lostPhase) flags.push([`FIRE: NO ${s.lostPhase}`,"red"]); if(s.surge) flags.push([`SURGE +${s.surge}`,""]); if(s.autoBoost) flags.push(["AFTERBURN",""]);
   if(active&&s.f.hit&&s.fac==="MACHINE") flags.push(["HIT: EPIC ORDERS READY",""]); if(active&&s.f.drift&&s.fac==="HEART") flags.push(["STABLE DRIFT: +1, EPIC ORDERS READY",""]); if(s.tailwind) flags.push(["TAILWIND",""]); if(s.brace) flags.push(["BRACED",""]); if(s.storm) flags.push(["SANDSTORM −2","red"]);
   if(active&&G.phase==="ATK"&&s.f.locked) flags.push(["LOCKED",""]); if(active&&s.f.debuff) flags.push([`AIM ${s.f.debuff}`,"red"]); if(active&&s.f.aimHit) flags.push(["AIM +4",""]); if(s.f&&s.f.drift&&!active) flags.push(["DRIFTING · −2 TO HIT",""]);
   if(pct<R.HP_FAIL&&s.hp>0) flags.push(["HULL CRITICAL −1","red"]);
   if(s.relic) flags.push(["CARRIES THE RELIC · −1 ENGINE",""]); if(s.momentum) flags.push([`NATURAL 20: +${s.momentum}`,""]);
   if(shutDown(s)) flags.push(["SHUT DOWN · GLIDE ONLY","red"]);
   if(s.allHands) flags.push(["ALL HANDS",""]); if(s.ram) flags.push(["RAM!",""]);
-  const up=Object.entries(s.upg||{}).filter(([k,v])=>v).map(([k])=>k==="hull"?"+2 HULL":"+1 "+k.toUpperCase()); if(up.length) flags.push(["FORGED: "+up.join(", "),""]);
+  if(isTour(G)){ const up=[["bst","BOOST"],["dft","DRIFT"],["wpn","WEAPONS"]].filter(([k])=>s.upg[k]).map(([k,n])=>`${n} +${s.upg[k]}`);
+    if(s.baseEnergy>CLASSES[s.cls].energy) up.push(`ENERGY ${s.baseEnergy}`); if(s.maxHp>CLASSES[s.cls].hull) up.push(`HULL +${s.maxHp-CLASSES[s.cls].hull}`);
+    flags.push([`FACTION POINTS ${s.pts||0}/${G.tour.great?5:3} · +1 a turn, a chamber cleared, ${POINT_FOR[s.fac]}`,""]);
+    if(s.party&&hiddenFor(s.pid)) flags.push(["ANCHORED OVER A WRECK: +2 to hit","red"]);
+    else if(s.party) flags.push([`PARTY DOWN: ${s.party.crew.map(i=>CREW_BY[s.crew[i].key].name).join(", ")} · chamber ${s.party.at+1}/${s.party.plan.length} · haul ${s.party.haul.length} · ANCHORED: +2 to hit`,"red"]);
+    if(s.top&&!hiddenFor(s.pid)) flags.push([`ABOARD: ${s.top.m==="adv"?"ADVANTAGE (more hands on deck)":"DISADVANTAGE (short-handed)"} on its rolls${s.top.left>1?" through next turn":" this turn"}`,s.top.m==="adv"?"":"red"]);
+    flags.push([`RELICS ${relicsHeld(s)}/${TOUR.RELICS_TO_WIN} · HOLD ${s.hold.length}/${holdCap(s)}`,relicsHeld(s)>=2?"red":""]);
+    for(const [k,n] of [["iron","IRON RULE +4"],["song","SONG OF THE WIND"],["holdLine","HOLDING THE LINE: NO THEFT"],["forge","DEEP FORGE"]]) if(s[k]) flags.push([n,""]);
+    if(s.evasive) flags.push(["EVASIVE: NO LOCK-ON",""]);
+    if(up.length) flags.push(["UPGRADES: "+up.join(" · "),""]);
+    const ms=Object.keys(s.mastery||{}); if(ms.length) flags.push(["MASTERED: "+ms.map(k=>PIECE_NAMES[k]).join(", "),""]);
+    if(s.slowed) flags.push(["STUNG: 1 HEX NEXT TURN","red"]); }
+  else { const up=Object.entries(s.upg||{}).filter(([k,v])=>v).map(([k])=>k==="hull"?"+2 HULL":"+1 "+k.toUpperCase()); if(up.length) flags.push(["FORGED: "+up.join(", "),""]); }
   const sysCell=([k,lab,dk])=>`<div class="stat"><span>${lab}</span>${s.sys[k]<0?"OFF":"+"+s.sys[k]}${s.dmg[dk]?` <span class="hurt" style="display:inline;font-family:var(--f-txt);font-size:18px">−${s.dmg[dk]}</span>`:""}</div>`;
   const canAct=active&&myTurn()&&!UI.busy, L=canAct?legal(G):[];
   const crew=s.crew.map((cm,i)=>{
-    const d=CREW_BY[cm.key], block=orderBlock(G,s,cm), stt=cm.stun?["STUNNED","bad"]:cm.rest>0?(cm.used===G.turn?["ORDER GIVEN","dim"]:[`REST ${cm.rest}`,"dim"]):["READY","ok"];
+    const d=CREW_BY[cm.key], block=orderBlock(G,s,cm), stt=cm.stun?["STUNNED","bad"]:cm.rest>0?(cm.used===G.turn||cm.rest>50?["USED","dim"]:[`${s.tour?"CD":"REST"} ${cm.rest}`,"dim"]):["READY","ok"];
     const mineShip=active&&(MODE.mode==="local"||s.pid-1===MODE.seat), forge=L.filter(m=>m.startsWith(`O:${i+1}:`)), usable=L.includes("O:"+(i+1))||forge.length>0;
     return `<div class="cm ${cm.stun?"stun":""} ${usable?"usable":""}" style="--st:${ST_COLOR[d.st]}">${faceCanvas(cm.key)}
-      <div><div class="nm">${d.name} <em>${d.st}</em></div><div class="tx">${esc(d.passive)}<br><b>${esc(d.order)}${d.epic?" (epic)":""}:</b> ${esc(d.text)}</div>
+      <div><div class="nm">${d.name} <em>${d.st}</em></div><div class="tx">${s.tour?`<b>${esc(TAB[cm.key].name)}</b> · ${TAB[cm.key].cost} pt${TAB[cm.key].cost>1?"s":""} · ${TAB[cm.key].cd>50?"once a stage":"cooldown "+TAB[cm.key].cd}${TAB[cm.key].gen?" · GENERALIST":""}<br>${esc(TAB[cm.key].text)}`:`${esc(d.passive)}<br><b>${esc(d.order)}${d.epic?" (epic)":""}:</b> ${esc(d.text)}`}</div>
       ${mineShip&&!usable&&block&&!UI.busy?`<div class="why">${esc(block)}</div>`:""}
       ${forge.length?`<div class="btnrow forge">${forge.map(m=>{ const k=m.split(":")[2]; return `<button data-m="${m}" id="m-forge-${k}" title="Spend 1 part">${k==="HULL"?"+2 HULL":"+1 "+k}</button>`; }).join("")}</div>`:""}</div>
-      <div><div class="stt ${stt[1]}">${stt[0]}</div>${active&&(MODE.mode==="local"||s.pid-1===MODE.seat)&&!forge.length?`<button data-m="O:${i+1}" id="m-O-${s.pid}-${i+1}" ${usable?"":"disabled"} title="${esc(block||"Give order")}">${usable?"Give order":"Order"}</button>`:""}</div></div>`;
+      <div><div class="stt ${stt[1]}">${stt[0]}</div>${active&&(MODE.mode==="local"||s.pid-1===MODE.seat)&&!forge.length?`<button data-m="O:${i+1}" id="m-O-${s.pid}-${i+1}" ${usable?"":"disabled"} title="${esc(block||"Give order")}">${s.tour?(usable?"Use":TAB[cm.key].cost+" pts"):usable?"Give order":"Order"}</button>`:""}</div></div>`;
   }).join("");
   return `<section class="ship ${active?"active":""} ${s.hp<=0?"dead":""}" style="--c:${P_COLORS[s.pid-1]}">
     <h3><span class="shiphead">${shipCanvas(s.cls,s.pid,s.fac)}P${s.pid} · ${c?c.name.toUpperCase():""}${MODE.mode!=="local"&&MODE.seat===s.pid-1?" (YOU)":""}${MODE.mode==="ai"&&s.pid-1===AI_SEAT?" (COMPUTER)":""}</span><span>${s.hp}/${s.maxHp}</span></h3>
-    <div class="flags">${facChip(s.fac)}<span class="flag" style="background:transparent;color:var(--dim)">${s.fac?esc(FACTIONS[s.fac].perk):""}${kindred(s)?` · KINDRED ${kindred(s)}`:""}</span></div>
+    <div class="flags">${facChip(s.fac)}<span class="flag" style="background:transparent;color:var(--dim)">${s.fac?esc(s.tour?`Faction points for ${POINT_FOR[s.fac]}, a chamber cleared, every turn`:FACTIONS[s.fac].perk):""}${!s.tour&&kindred(s)?` · KINDRED ${kindred(s)}`:""}</span></div>
     <div class="bar"><i class="${pct<HP_LOW?"lo":""}" style="width:${pct*100}%"></i></div>
     <div class="stats"><div class="stat"><span>ENERGY</span>${used}/${cap}</div><div class="stat"><span>AC</span>${R.BASE_AC+(c.ac||0)}</div><div class="stat"><span>PARTS</span>${s.parts}/${R.MAX_PARTS}</div><div class="stat"><span>HEAD</span>${DIR_NAMES[s.o]}</div>
     ${SYS.map(sysCell).join("")}</div>
@@ -785,12 +866,13 @@ function shipCard(s){
 }
 function diceInner(){
   if(UI.rolling) return `<div class="die ${UI.rolling.sides!==20?"d6":""} rolling">${UI.rolling.shown}</div><div class="formula">Rolling d${UI.rolling.sides}…</div>`;
-  const r=UI.shown||G.roll; if(!r) return `<div class="die" style="opacity:.25">20</div><div class="formula dim">No roll yet this turn.</div>`;
+  let r=UI.shown||G.roll; if(r&&/^DELVE/.test(r.label)&&hiddenFor(r.pid)) r=null;
+  if(!r) return `<div class="die" style="opacity:.25">20</div><div class="formula dim">No roll yet this turn.</div>`;
   let body;
   if(r.auto) body=`<b>${r.label}</b><br><span class="ok">AUTO-SUCCESS</span> <span class="dim">(Afterburn)</span>`;
   else {
     const m=(r.mods||[]).map(x=>` ${x[0]>0?"+":"−"}${Math.abs(x[0])} <span class="dim">${x[1]}</span>`).join("");
-    const res=r.dmg?`<span class="bad">${r.total} damage</span>`:r.heal?`<span class="ok">+${r.total} hull</span>`:`${r.total} vs ${r.vs} → <span class="${r.ok?"ok":"bad"}">${r.ok?"SUCCESS":"FAIL"}</span>`;
+    const res=r.free?`<span class="dim">rolled ${r.total}</span>`:r.dmg?`<span class="bad">${r.total} damage</span>`:r.heal?`<span class="ok">+${r.total} hull</span>`:`${r.total} vs ${r.vs} → <span class="${r.ok?"ok":"bad"}">${r.ok?"SUCCESS":"FAIL"}</span>`;
     body=`<b>P${r.pid} ${r.label}</b>${r.nat===20?' <span class="ok">NATURAL 20!</span>':r.nat===1?' <span class="bad">NATURAL 1!</span>':""}<br>${r.die}${m} = ${res}`;
   }
   return `<div class="die ${r.sides!==20?"d6":""}">${r.auto?"✓":r.die}</div><div class="formula">${body}</div>`;
@@ -847,7 +929,7 @@ function actionsHTML(){
       sub=`Lock on (needs a stable drift, no roll; once per turn): +${R.LOCK_BONUS} to hit OR cripple a system or crew. Fire: d20 vs AC ${ai?R.BASE_AC+R.AC_DIST[ai.range-1]:"—"}.`;
       rows.push(`<div class="btnrow">${btn("LOCK",s.f.drift?"Lock on":"Lock on (no drift)","",L)}${btn("FIRE","Fire","atk",L)}${end()}</div>`); break; }
     case "atk_debuff": p="COMBAT · LOCK: +4 TO HIT, OR CRIPPLE"; sub="Take +4 to hit, or cripple a system (−2 to its rolls until they spend a spare part on it) if the shot hits. CREW stuns a random enemy crew member.";
-      rows.push(`<div class="btnrow">${DEBUFFS.map(([k,l])=>btn("AIM:"+k,l,"atk",L)).join("")}</div>`); break;
+      rows.push(`<div class="btnrow">${DEBUFFS.map(([k,l])=>btn("AIM:"+k,l,"atk",L)).join("")}${L.includes("AIM:STEAL")?btn("AIM:STEAL","STEAL A RELIC","atk",L):""}</div>`); break;
     case "atk_dmg": p="COMBAT · HIT!"; rows.push(`<div class="btnrow">${btn("DMG","Roll damage · d6","atk",L)}</div>`); break;
     case "eng": { const cap=energyCap(s), used=energyUsed(s);
       p=`ENGINEERING · ENERGY ${used}/${cap}`; sub=shutDown(s)?"Systems shut down: glide only, no attacks, no orders, no bonuses. + on ENGINE restarts the ship.":"Power stays allocated between turns; each system moves by at most 1 per ENG phase. Heavy hull damage lowers the cap. − on an engine at 0 shuts every system down (glide only).";
@@ -855,24 +937,104 @@ function actionsHTML(){
         return `<span class="sys">${lab}</span>${btn("-"+K,"−","",L)}<span>${s.sys[k]<0?"OFF":"+"+s.sys[k]}${k==="eng"?' <span class="dim">(max 2)</span>':""}</span>${btn("+"+K,"+","eng",L)}`; }).join("")}</div>`);
       const fixes=L.filter(m=>m.startsWith("FIX:")).map(m=>btn(m,`Fix ${m.slice(4).toLowerCase()} (−${s.dmg[m.slice(4)]}) · 1 part`,"eng",L)).join("");
       if(fixes) rows.push(`<div class="btnrow"><span class="lab">CRIPPLED</span>${fixes}</div>`);
+      if(isTour(G)&&!s.party) rows.push(...wreckRows(s,L));
       rows.push(`<div class="btnrow">${btn("REP",`Repair hull · ${s.parts}/${R.MAX_PARTS} parts`,"eng",L)}${end()}</div>`); break; }
+    case "delve": { const d=s.party, r=d.plan[d.at], hz=HAZARDS[r.hz], haul=d.haul.map(x=>ITEM_NAMES[x]).join(", "), two=d.crew.length>1;
+      p=`THE PARTY IS IN CHAMBER ${d.at+1} OF ${d.plan.length}: ${ROOMS[r.kind].name.toUpperCase()}`;
+      sub=`To find: ${ITEM_NAMES[r.find]} (DC ${r.sdc}). ${hz.name}: a roll below ${r.hdc} springs it and hurts the leader. ${two?"Two below: the leader rolls with advantage, but the ship has disadvantage aboard.":"One below: the roll has disadvantage, but the ship has advantage aboard."} Who leads?`;
+      rows.push(partyRow(s,d.crew,r));
+      rows.push(`<div class="btnrow">${d.crew.map(i=>{ const o=partyOdds(G,s,i,r); return btn("WORK:"+(i+1),`${CREW_BY[s.crew[i].key].name} leads · ${o.find}% find · ${o.hurt}% hurt`,"go",L); }).join("")}${btn("OUT",haul?`Climb out with the haul (${haul})`:"Climb out empty-handed","",L)}</div>`); break; }
+    case "loot": { const it=G.loot.item, leg=G.tour.great, more=(G.loot.rest||[]).length;
+      p=it==="RELIC"?(leg?"LOOT · A RELIC (GREAT RUN: LEGENDARY)":"LOOT · A RELIC FROM THE OLD WORLD"):`LOOT · A ${PIECE_NAMES[it].toUpperCase()} PIECE`; if(more) p+=` · ${more} MORE TO SORT`;
+      sub=it==="RELIC"?`Keep it in the hold toward the relic win (${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}; a locked-on hit can steal it), or install it as ${s.cls==="RELIC"?3:2} pieces in one stat${leg?", past the normal ceiling":""}. Or break it down for 2 spare parts.`
+        :`Install it for good (${it==="HULL"?`+${smallHull(s)?3:2} hull`:it==="ENG"?"half an energy point: two pieces per +1":smallHull(s)?"+3 to its rolls: small hull":"+1 to its rolls"}), or break it down for 2 spare parts.`;
+      rows.push(`<div class="btnrow">${L.filter(m=>m.startsWith("LOOT:")).map(m=>{ const a=m.slice(5);
+        return btn(m,a==="KEEP"?`Keep the relic (${relicsHeld(s)+1}/${TOUR.RELICS_TO_WIN})`:a==="SCRAP"?"Scrap it · +2 parts":a==="INSTALL"?`Install: ${PIECE_NAMES[it]}`:`Install in ${PIECE_NAMES[a]}`,a==="SCRAP"?"":"go",L); }).join("")}</div>`); break; }
+    case "stage_over": { const T=G.tour, last=T.last;
+      p=`STAGE ${T.stage}: ${last.winner?`P${last.winner} WINS (${last.how==="relic"?"3 RELICS":"SINKING"})`:"A DRAW"}`;
+      sub=`P${s.pid} picks the weather and the next map (★ suits your hull) and starts with a full hull.${T.great?` Next: THE GREAT RUN.`:""}`;
+      const wx=UI.pickStorm||"CALM";
+      rows.push(`<div class="btnrow"><span class="lab">WEATHER</span>${[["CALM","Calm"],["STORM","Storm"]].map(([k,n])=>`<button data-ui="selstorm" data-v="${k}" id="sel-storm-${k}" class="${wx===k?"sel":""}" aria-pressed="${wx===k}">${n}</button>`).join("")}</div>`);
+      rows.push(`<div class="btnrow"><span class="lab">NEXT MAP</span>${Object.entries(MAPS).map(([k,mp])=>`<button class="go" data-m="MAP:${k}:${wx}" id="m-MAP-${k}" ${L.includes(`MAP:${k}:${wx}`)?"":"disabled"} title="${esc(mp.text)}">${mp.name}${TOUR.FAVOURITE[s.cls]===k?" ★":""}</button>`).join("")}</div>`); break; }
   }
   if(UI.busy) sub="…";
   const orders=L.filter(m=>m.startsWith("O:")).map(m=>{ const p=m.split(":"), c=s.crew[+p[1]-1], d=CREW_BY[c.key];
+    if(s.tour) return `<button class="ord" data-m="${m}" id="c-${m.replace(/:/g,"-")}" title="${esc(TAB[c.key].text)}">${d.name}: ${esc(TAB[c.key].name)} · ${TAB[c.key].cost}</button>`;
     return `<button class="ord" data-m="${m}" id="c-${m.replace(/:/g,"-")}" title="${esc(d.text)}">${d.name}: ${esc(d.order)}${p[2]?` ${p[2]==="HULL"?"+2 HULL":"+1 "+p[2]}`:""}</button>`; });
-  if(orders.length) rows.push(`<div class="btnrow"><span class="lab">CREW ORDERS</span>${orders.join("")}</div>`);
+  if(orders.length) rows.push(`<div class="btnrow"><span class="lab">${s.tour?`ABILITIES · ${s.pts} PT${s.pts===1?"":"S"}`:"CREW ORDERS"}</span>${orders.join("")}</div>`);
   return `<div class="prompt">${p}${sub?`<span class="sub">${esc(sub)}</span>`:""}</div>${rows.join("")}`;
+}
+// one line per delver: search bonus (delve skill, hull) and hazard guard (faction knows it, the Toma slips past)
+function partyRow(s,idx,r){ const mods=crewMods(s,"DIG",null,false);
+  return `<div class="btnrow"><span class="lab">PARTY</span>${idx.map(i=>{ const [sm,gm]=delveChecks(G,s,i,r,mods), g=sumM(gm);
+    return `<span class="flag">${CREW_BY[s.crew[i].key].name}${gm[0][0]?" ★":""} · search ${fmtM(sumM(sm))}${g?` · guard +${g}`:""}</span>`; }).join("")}</div>`; }
+const fmtM=n=>(n>=0?"+":"")+n;
+// ENG on a wreck: peek at the first chamber, pick a party of 1 or 2, send them in
+function wreckRows(s,L){
+  const w=wreckAt(G,s.q,s.r), out=[];
+  if(!w){ out.push(`<div class="btnrow"><span class="lab">WRECK</span><span class="dim">Delving: stop on a wreck (badge: colour = depth, pips = chambers left). Next turn, plan ENG first and send a party of 1 or 2 down.</span></div>`); return out; }
+  if(w.digs<=0){ out.push(`<div class="btnrow"><span class="lab">WRECK</span><span class="dim">This wreck is stripped to the keel.</span></div>`); return out; }
+  const r=nextRoom(G,w), can=L.some(m=>m.startsWith("DELVE:"));
+  out.push(`<div class="btnrow"><span class="lab">WRECK</span><span>${DEPTH_NAMES[w.depth]} · ${w.digs} of ${w.rooms} chambers · vault relic ~${relicChance(s,w)}%${w.stash.length?" · a dropped haul inside":""}. Through the hole: ${esc(theRoom(r.kind))}, ${esc(ITEM_NAMES[r.find])} (search DC ${r.sdc}), ${esc(HAZARDS[r.hz].name.toLowerCase())} (hazard DC ${r.hdc}; ★ ${esc(HAZARDS[r.hz].fit)}).</span></div>`);
+  if(!can){ out.push(`<div class="btnrow"><span class="dim">${s.f.anchored?"The party just came back aboard: no new delve this turn.":`You already moved this turn${s.cls==="SKIFF"?" more than 2 hexes":""}. Next turn, plan ENG first and send the party down before moving.`}</span></div>`); return out; }
+  const ok=delvers(s), sel=(UI.party||[]).filter(i=>ok.includes(i)).slice(0,2), mods=crewMods(s,"DIG",null,false);
+  out.push(`<div class="btnrow"><span class="lab">PARTY</span>${s.crew.map((c,i)=>{ const [sm,gm]=delveChecks(G,s,i,r,mods), g=sumM(gm), on=sel.includes(i);
+    return `<button data-ui="partypick" data-v="${i}" id="party-${i}" class="${on?"sel":""}" aria-pressed="${on}" ${ok.includes(i)?"":"disabled"}>${sel[0]===i&&sel.length>1?"LEADS: ":""}${CREW_BY[c.key].name}${gm[0][0]?" ★":""} · search ${fmtM(sumM(sm))}${g?` · guard +${g}`:""}${c.hurt>0?" · hurt":""}</button>`; }).join("")}</div>`);
+  const left=s.crew.length-sel.length, act=left>=crewToAct(s), o=sel.length?partyOdds(G,s,sel[0],r,sel.length):null;
+  out.push(`<div class="btnrow">${sel.length?btn("DELVE:"+sel.map(i=>i+1).join(","),`Send ${sel.map(i=>CREW_BY[s.crew[i].key].name).join(" and ")} down · ${o.find}% find · ${o.hurt}% hurt`,"go",L):`<span class="dim">Pick 1 or 2 delvers (the first picked leads).</span>`}
+    <span class="dim">${sel.length?`${sel.length>1?"Two below: advantage in the dark, disadvantage aboard.":"One below: disadvantage in the dark, advantage aboard."} ${left} stay aboard: ${act?"the ship can still plan ENG or ATK each turn":"too few to sail or fight while the party is down"}. Anchored, it is +2 to hit.`:""}</span></div>`);
+  return out;
 }
 function recordHTML(){
   const ps=plies(G.seed,G.moves);
   return ps.map((p,i)=>`<div>${i+1}. <b style="color:${P_COLORS[p.who]}">P${p.who+1}</b> ${esc(plyText(p))}</div>`).reverse().join("");
 }
+// ---------------------------------------------------------------- the delve: inside an old-world wreck
+const DELVE_HAS=k=>typeof DELVE_ART!=="undefined"&&DELVE_ART[k];
+const delvePlate=(k,alt)=>DELVE_HAS(k)?`<img class="plate delveimg" src="${DELVE_ART[k]}" alt="${esc(alt)}">`:"";
+function delveOverlay(d,live,ctrl){
+  const sh=G.ships[d.pid-1], last=d.steps[d.steps.length-1], col=P_COLORS[d.pid-1], nm=k=>CREW_BY[k].name;
+  const room=d.plan[Math.min(d.at,d.plan.length-1)];
+  let k, alt, title;
+  if(d.end==="fail"){ k="delve-"+last.hz+(DELVE_HAS("delve-"+last.hz+"-full")?"-full":""); alt=HAZARDS[last.hz].name; title=`${HAZARDS[last.hz].fail.toUpperCase()} NOBODY IS LEFT DOWN THERE${d.dropped?": THE HAUL IS DROPPED IN THE DARK":""}`; }
+  else if(d.end==="trap"){ k="delve-breach"; alt="A booby trap"; title="BOOBY TRAP AT THE HATCH"; }
+  else if(d.end==="clean"){ k="delve-"+last.kind; alt="The bottom chamber, open"; title=`${last.kind==="CORE"?"THE CORE IS CRACKED OPEN":"THE VAULT IS OPEN"} · STRIPPED TO THE KEEL`; }
+  else if(d.end==="out"){ k=last?"delve-salvage":"delve-entry"; alt="Back in the light"; title=d.haul.length?"BACK ON BOARD WITH THE HAUL":"BACK ON BOARD, EMPTY-HANDED"; }
+  else if(live&&!d.steps.length){ k=d.start?"delve-entry":"delve-breach"; alt=d.start?"Back in through the old hole":"Cutting into the hull";       // first, the way in
+    title=`P${d.pid} · ${d.start?"BACK IN THROUGH THE OLD HOLE":"CUTTING INTO THE HULL"} · ${ROOMS[room.kind].name.toUpperCase()}`; }
+  else if(!live&&last&&last.out==="hurt"){ k="delve-"+last.hz; alt=HAZARDS[last.hz].name; title=`${HAZARDS[last.hz].fail.toUpperCase()} ${nm(last.lead)} IS HURT`; }
+  else if(!live&&last){ k="delve-"+last.kind; alt=ROOMS[last.kind].name; title=last.ok?`FOUND: ${ITEM_NAMES[last.find].toUpperCase()} · THE PARTY WAITS IN CHAMBER ${d.at+1}`:`NOTHING YET IN ${theRoom(last.kind).toUpperCase()} · THE PARTY WAITS`; }
+  else { k="delve-"+room.kind; alt=ROOMS[room.kind].name; title=`P${d.pid} · ${DEPTH_NAMES[d.depth].toUpperCase()} WRECK · CHAMBER ${d.at+1} OF ${d.plan.length}`; }
+  const done=i=>d.steps.find(x=>x.i===i&&x.ok), tried=i=>d.steps.filter(x=>x.i===i);
+  const track=d.plan.map((r,i)=>{ const st=done(i), here=!d.end&&i===d.at, known=i<d.start||st||here||isVault(r.kind);
+    const t=tried(i), lastT=t[t.length-1], cls=i<d.start?"gone":st?"ok":here?"here":lastT?"bad":"dark";
+    const what=i<d.start?"stripped":st?ITEM_NAMES[st.find]+(st.stash?" + a dropped haul":""):here?`${ITEM_NAMES[r.find]} · ${HAZARDS[r.hz].name}`:lastT?HAZARDS[r.hz].name+"!":"?";
+    return `<div class="ch ${cls}"><b>${i+1}${known?" · "+esc(ROOMS[r.kind].name):""}</b><span>${esc(what)}</span></div>`; }).join('<span class="down">▸</span>');
+  const steps=d.steps.map(x=>`<div><span class="${x.ok?"ok":x.out==="hurt"?"bad":"dim"}">${esc(nm(x.lead))} leads in ${esc(theRoom(x.kind))} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.ok?`✓ ${esc(ITEM_NAMES[x.find])}${x.stash?" + a dropped haul":""}${x.clean?" +1 part":""}`:x.out==="hurt"?`✗ ${esc(HAZARDS[x.hz].name.toLowerCase())}! hurt`:"nothing yet"}</span></div>`).join("");
+  const haul=d.end==="fail"||d.end==="trap"?[]:d.haul, down=d.end?"":(d.crew||[]).map(i=>nm(sh.crew[i].key)).join(" and ");
+  return `<div class="overlay delve"><div class="box delve" style="--c:${col}">
+    ${delvePlate(k,alt)}<h2>${esc(title)}</h2>
+    ${!d.end?`<p class="dim">${esc(ROOMS[room.kind].text)} ${esc(HAZARDS[room.hz].text)}${down?` Down there: ${esc(down)}.`:""}</p>`:""}
+    <div class="dtrack" aria-label="The wreck, chamber by chamber"><div class="ch top"><b>${esc(shipName(sh))}</b><span>${d.end?"on the sand":"anchored above"}</span></div><span class="down">▸</span>${track}</div>
+    ${steps?`<div class="dsteps">${steps}</div>`:""}
+    <p class="dhaul">${haul.length?`Haul: ${haul.map(x=>esc(ITEM_NAMES[x])).join(", ")}`:!d.end?"Nothing found yet.":d.end==="fail"&&d.dropped?`${d.dropped} find${d.dropped>1?"s":""} left in the dark for the next crew through.`:"Empty-handed."}</p>
+    ${ctrl?`<div class="dctrl">${ctrl}</div>`:""}
+    ${live?"":`<button class="${ctrl?"":"go"}" data-ui="delveclose" id="btn-delve-close">${ctrl?"Close and sort the haul below":"Back to the map"}</button>`}</div></div>`;
+}
 function renderGame(){
   let overlay="";
   const s=S(G);
-  if(G.st==="over"){
+  if(UI.report&&!G.lastDelve&&G.st!=="loot") UI.report=null;
+  const liveParty=G.st==="delve"&&s.party&&!hiddenFor(s.pid);
+  if(G.st!=="over"&&(liveParty||UI.report)){
+    const ov=document.getElementById("ovl"), port=ov&&ov.closest(".ps-port");      // on a phone the console stays visible below the porthole
+    const mine=!port&&(liveParty||G.st==="loot")&&!UI.busy&&(MODE.mode!=="online"||myTurn())&&!aiTurn();
+    // an open report comes first: it has the close button (the computer waits for it), even if a party is live
+    overlay=UI.report?delveOverlay(UI.report,false,G.st==="loot"&&mine?actionsHTML():""):delveOverlay(s.party,true,mine?actionsHTML():"");   // the choices sit beside the picture
+  } else if(G.st==="over"){
     const w=G.ships.find(x=>x.pid===G.winner), c=w?P_COLORS[w.pid-1]:"var(--bad)";
-    overlay=`<div class="overlay"><div class="box ${MODE.mode==="online"&&UI.share?"wide":""}" style="--c:${c}"><h2>${w?`PLAYER ${w.pid} WINS`:"BOTH SHIPS LOST"}</h2>
+    overlay=`<div class="overlay"><div class="box ${MODE.mode==="online"&&UI.share?"wide":""}" style="--c:${c}"><h2>${G.tourOver?(w?`PLAYER ${w.pid} WINS THE GRAND TOURNAMENT`:"NO CHAMPION THIS YEAR"):w?`PLAYER ${w.pid} WINS`:"BOTH SHIPS LOST"}</h2>
+      ${G.tourOver?`<p class="dim">${G.tour.history.map(h=>`Stage ${h.stage}${h.great?" (Great Run)":""}, ${MAPS[h.map].name}: ${h.winner?"P"+h.winner+(h.how==="relic"?" by relics":" sank the enemy"):"draw"}`).join("<br>")}</p>`:""}
       ${w?`<p class="dim">${CLASSES[w.cls].name} · crew ${w.crew.map(c=>CREW_BY[c.key].name).join(", ")}</p>`:""}
       ${MODE.mode==="online"&&UI.share?`<p class="dim">Send the final move so your friend sees the end:</p><textarea id="share-code" class="code" readonly>${esc(UI.shareText)}</textarea><button class="go" data-ui="copy" id="btn-copy">Copy move</button><span class="msg" id="copy-msg"></span>`:""}
       <button data-ui="newgame" id="btn-new">New game</button></div></div>`;
@@ -895,7 +1057,7 @@ function renderGame(){
       <li>Engage: NAV → ATK → ENG, flying to a hex 1–3 from you and turning to face you. Escape: ENG → NAV → ATK, flying as far away as it can and turning away.</li>
       <li>It never turns its bow straight into rock: if rock lies right ahead, it takes the nearest open direction. Boxed in, it pivots toward the side with fewer rocks and keeps turning that way. It lands where it hurts least: sand before dunes, dunes before scree.</li>
       <li>Gilt Fleece: while the relic is free it flies for it; carrying it, it flies for its exit.</li>
-      <li>It gives a crew order as soon as it is useful: PARRI's Double Tap after the first shot, EKTO's Battle Stations for a second shot, PANDRA's Surge only if a roll is still coming, KABBA's All Hands when someone is resting, THESSA's Ram! only when it can reach you (and then it rams), MAKAO at 3+ missing hull, NYAS's Brace when you are close, TALO forges weapons first.</li>
+      <li>It gives a crew order as soon as it is useful: PARRI's Double Tap after the first shot, EKTO's Battle Stations for a second move, PANDRA's Surge only if a roll is still coming, KABBA's All Hands when someone is resting, THESSA's Ram! only when it can reach you (and then it rams), MAKAO at 3+ missing hull, NYAS's Brace when you are close, TALO forges weapons first.</li>
       <li>It targets you when you are in its arc, locks on, then fires as often as it may. Lock aim d6: 1–2 +4 to hit, 3–4 weapons, 5 speed, 6 crew.</li>
       <li>Engineering: below half hull it repairs while it has parts, then powers up WPN, BST, DFT (escaping: ENGINE, BST, DFT).</li>
       <li>Its dice come from the game seed, so the same game always plays out the same way. You can run it with real dice using these rules.</li></ul></details>
@@ -903,7 +1065,8 @@ function renderGame(){
       <li>Lembo: hard to hit (+1 AC), speed 4. Hulk: 22 hull, 4 crew, flies like the Trem but never at speed 1, −1 AC. Trem: broadside arc along both sides; twin guns, every shot rolls to hit twice, each hit does half damage. Toma: hovers (slides sideways, wide turns cost no DC), fires all round at range 1–2, only 12 hull. One captain per crew, of your own faction.</li>
       <li>Natural 20: +3 to your next roll this turn. Natural 1: the roll fails and a mishap follows (d6): 1–2 turned around, 3–4 engine stall (a boost also overshoots 2×), 5 disaster on deck, 6 lucky second chance.</li>
       <li><b>Rock</b> (grey slate, brown mesa) blocks: courses must not cross it, and a failed boost bounces back off the first rock it hits (crash, 3 damage). <b>Scree</b> (loose rubble) and <b>dunes</b> (light sand stripes) can be flown over, but ending a move on them deals 2 (scree) or 1 (dunes) damage.</li>
-      <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win. A hit from a shot knocks it loose onto the sand.</li>
+      <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win. Only a locked-on hit knocks it loose onto the sand.</li>
+      <li>Grand Tournament: stages of 24 turns each. Seasoned crews: boost DC −2, drift DC −4. Crew passives and faction perks are off: each crew member brings one ability paid with faction points (+1 a turn, +1 a chamber cleared, +1 a hit for Mirdun, a stable drift for Vesti, a successful boost for Yol; bank 3, Great Run 5; reset each stage). Stop on a wreck; next turn plan ENG first (the Lembo may fly 2 hexes first) and send a party of 1 or 2 crew down. A wreck has 2 chambers (shallow), 3 (buried) or 4 (deep), the vault at the bottom; the party works one chamber a turn and stays down until it climbs out. Each turn one delver leads and rolls a d20 for the chamber: two below roll with advantage (the higher of two dice) but the ship above has disadvantage on its own rolls; one below rolls with disadvantage and the ship has advantage (both until the end of its next turn). Search: the leader's delve skill (pilots are poor delvers), Hulk +2, Toma +2; beat the chamber's DC to find. A roll 6 or more below it springs the hazard, unless the leader's faction knows it (+3 guard: Vesti sand breaches and collapses, Mirdun live wires and the rare sentinel, Yol accidents on the chains; Toma +3). A sprung hazard hurts the leader (back aboard, out 2 turns; the sentinel also hits the ship for 2); a party with nobody left drops its haul in that chamber. While a party is down the ship is anchored: no NAV, +2 to hit it; with 2 crew aboard it may plan ENG or ATK (the Toma half-steers itself: always). Finds: relics, pieces (install for good: small hulls +3 levels, big hulls half a level; ceiling +9, Toma +11) or spare parts. Hold 3 relics, or sink the enemy, to win a stage; a lock can STEAL a relic (Trem 2). The Lembo's hits sting (−2 to the target's key system, 1 hex next turn) but deal −2 damage; the Hulk's plating stops 2. Two stage wins in a row take the tournament (after 5 stages: most wins). At match point the next stage is the Great Run: relics become legendary (+13), and stats at the ceiling are mastered.</li>
       <li>Storm: the wind turns every two rounds. Into the wind DC +2; with the wind DC −1 and drag 1 hex; shots without a lock −2.</li>
       <li>Rolls: d20 + modifiers must meet the DC or AC. Boost and drift DC: 5 + hexes + turn.</li><li>Shut down (engine −1, set in ENG): every system off, no bonuses, no attacks, no orders. NAV becomes a glide: 1 or 2 hexes in any direction but straight back, no roll, then turn at most one step. Passives still work. + on the engine restarts the ship.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
       <li>Rock blocks shots: no firing through it (scree and dunes don't block). The red arc shows only hexes you can see.</li>
@@ -920,8 +1083,8 @@ function renderGame(){
   document.getElementById("ovl").innerHTML=overlay;
   document.getElementById("storywrap").innerHTML=storyHTML();
   const waiting=MODE.mode==="online"&&!myTurn()&&!UI.busy&&G.st!=="over";
-  document.getElementById("console").innerHTML=waiting?waitingPanel():G.st==="over"?`<div class="prompt">GAME OVER</div>`:`<div class="split"><div style="flex:2 1 320px;display:flex;flex-direction:column;gap:10px;min-width:0">${actionsHTML()}</div><div class="dice" id="dicebox">${diceInner()}</div></div>`;
-  document.getElementById("log").innerHTML=G.log.slice(0,40).map(l=>{
+  document.getElementById("console").innerHTML=waiting?waitingPanel():G.st==="over"?`<div class="prompt">GAME OVER</div>`:`<div class="split"><div style="flex:2 1 320px;display:flex;flex-direction:column;gap:10px;min-width:0">${overlay.includes('class="dctrl"')?`<div class="prompt">IN THE WRECK<span class="sub">Choose in the wreck view above.</span></div>`:actionsHTML()}</div><div class="dice" id="dicebox">${diceInner()}</div></div>`;
+  document.getElementById("log").innerHTML=G.log.filter(l=>!hiddenFor(l.p)).slice(0,40).map(l=>{
     const c=l.c==="ok"?"var(--good)":l.c==="bad"?"var(--bad)":l.c==="crew"?"var(--any)":l.c==="p1"?P_COLORS[0]:l.c==="p2"?P_COLORS[1]:"var(--ink)";
     return `<div style="color:${c}">${esc(l.t)}</div>`; }).join("");
   const rb=document.getElementById("record-box"); if(rb.open) document.getElementById("record").innerHTML=recordHTML();
@@ -938,6 +1101,7 @@ app.addEventListener("click",async e=>{
     case "local": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"local",seat:0}; UI.screen="game"; UI.intro=HAS_PLATES&&!introOff()?1:0; UI.share=null; UI.handoff=false; save(); break;
     case "intronext": UI.intro=UI.intro>=INTRO.length?0:UI.intro+1; break;
     case "introskip": UI.intro=0; break;
+    case "delveclose": UI.report=null; render(); if(aiTurn()) runAI(); return;
     case "ai": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"ai",seat:0}; UI.screen="game"; UI.intro=HAS_PLATES&&!introOff()?1:0; UI.share=null; UI.handoff=false; save(); break;
     case "online": G=newGame(1+Math.floor(Math.random()*2e9)); MODE={mode:"online",seat:0}; UI.screen="game"; UI.intro=HAS_PLATES&&!introOff()?1:0; UI.share=null; UI.msg=""; save(); break;
     case "continue": { const sv=loadSave(); if(!sv||!restore(sv)){ UI.joinMsg="The saved game could not be loaded."; } else if(aiTurn()){ render(); runAI(); return; } break; }
@@ -948,7 +1112,7 @@ app.addEventListener("click",async e=>{
       try{ await navigator.clipboard.writeText(UI.shareText); msg.textContent="Copied."; }
       catch(err){ ta.focus(); ta.select(); msg.textContent="Press Ctrl+C (or ⌘C) to copy."; }
       return; }
-    case "randpick": { const s=G.ships[actor(G)], pk=[...(UI.pickCrew||[])], rest=CREW.map(c=>c.key).filter(k=>!pk.includes(k)).sort(()=>Math.random()-.5);
+    case "randpick": { const s=G.ships[actor(G)], pk=[...(UI.pickCrew||[])], rest=CREW.map(c=>c.key).filter(k=>!pk.includes(k)&&!(isTour(G)&&other(G,s).crew.some(x=>x.key===k))).sort(()=>Math.random()-.5);
       for(const k of rest){ if(pk.length>=crewSlots(s)) break; if(isCapt(k)&&(CREW_BY[k].f!==s.fac||pk.some(isCapt))) continue; pk.push(k); }
       UI.pickCrew=pk; break; }
     case "clearcrew": UI.pickCrew=[]; break;
@@ -960,6 +1124,7 @@ app.addEventListener("click",async e=>{
     case "selmap": UI.pickMap=v; break;
     case "selmode": UI.pickMode=v; break;
     case "selstorm": UI.pickStorm=v; break;
+    case "partypick": { const i=+v, p=UI.party||[]; UI.party=p.includes(i)?p.filter(x=>x!==i):[...p,i].slice(-2); break; }
     case "selfac": UI.pickFac=v; break;
     case "selcrew": { const pk=[...(UI.pickCrew||[])], i=pk.indexOf(v); if(i>=0) pk.splice(i,1); else pk.push(v); UI.pickCrew=pk; break; }
     case "undo": undoLast(); break;
