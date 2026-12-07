@@ -329,7 +329,9 @@ function crewMods(s,kind,target,consume){
 // THESSA rerolls a natural 1 once. Sets G.nat to 1 or 20 for callers (a natural-1 boost overshoots 2x).
 function rollCheck(G,label,sides,mods,vs,vsLabel,pid,second){
   const s=G.ships[pid-1];
-  let v=rnd(G,sides);
+  let v=rnd(G,sides), adv="";
+  if(sides===20&&s&&s.top&&s.top.left>0){ const w=rnd(G,20), k=s.top.m==="adv"?Math.max(v,w):Math.min(v,w);   // the delve's effect aboard
+    adv=` (${s.top.m==="adv"?"advantage":"disadvantage"}: ${v}·${w})`; v=k; label+=adv; }
   if(sides===20&&v===1&&!second&&s&&pas(s,"STORMCAPT")){ log(G,"THESSA laughs off the bad luck: reroll.","crew"); v=rnd(G,sides); }
   const m=mods.filter(x=>x[0]!==0), total=v+m.reduce((a,x)=>a+x[0],0);
   const nat=sides===20&&(v===1||v===20)?v:0, ok=nat===1?false:total>=vs;
@@ -509,6 +511,7 @@ function startTurn(G,idx){
   G.repeated=false; G.phase="CMD"; G.queue=[]; G.qi=0; G.st="cmd"; G.target=null; G.roll=null; G.aim=null;
   log(G,`— Turn ${isTour(G)?G.turn-G.stageStart:G.turn}: Player ${s.pid} —`,"p"+s.pid);
   s.crew.forEach(c=>{ if(c.hurt>0) c.hurt--; });
+  if(s.top&&--s.top.left<=0) s.top=null;   // the delve's effect aboard wears off
   if(s.party){ G.st="delve"; G.phase="DELVE"; G.delveCtx="start"; s.f.anchored=true;            // the party below works first
     log(G,`${shipName(s)} is anchored over the wreck; the party is in chamber ${s.party.at+1}.`); }
   if(s.lostPhase) log(G,`Fire in the engines! ${shipName(s)} cannot use ${s.lostPhase} this turn.`,"bad");
@@ -675,9 +678,9 @@ function legal(G){
   if(G.st==="stage_over"){ for(const m in MAPS) for(const w of ["CALM","STORM"]) L.push(`MAP:${m}:${w}`); return L; }
   if(G.st==="loot") return lootLegal(G);
   const s=S(G);
-  if(G.st==="delve"||G.st==="delve_assign"){
-    if(G.st==="delve") L.push("WORK","OUT"); else s.party.crew.forEach((c,k)=>L.push("ASSIGN:"+(k+1)));
-    if(G.st==="delve") s.crew.forEach((c,i)=>{ if(DELVE_ORDERS.includes(c.key)&&!orderBlock(G,s,c)) L.push("O:"+(i+1)); }); return L; }
+  if(G.st==="delve"){
+    s.party.crew.forEach(i=>L.push("WORK:"+(i+1))); L.push("OUT");
+    s.crew.forEach((c,i)=>{ if(DELVE_ORDERS.includes(c.key)&&!orderBlock(G,s,c)) L.push("O:"+(i+1)); }); return L; }
   if(G.phase!=="CMD") s.crew.forEach((c,i)=>{ if(!orderBlock(G,s,c)){ if(c.key==="FORGE") for(const K of forgeChoices(s)) L.push(`O:${i+1}:${K}`); else L.push("O:"+(i+1)); } });
   switch(G.st){
     case "cmd": for(const p of s.f.anchored?["ATK","ENG"]:["NAV","ATK","ENG"]) if(!G.queue.includes(p)&&p!==s.lostPhase) L.push("Q:"+p); if(G.queue.length) L.push("Q-"); if(s.f.anchored) L.push("END"); break;
@@ -705,7 +708,7 @@ function legal(G){
         const b0=(s.f.sys0||s.sys)[k];
         if(used<cap&&!(k==="eng"&&s.sys.eng>=2)&&s.sys[k]<b0+1) L.push("+"+K);
         if((s.sys[k]>0||(k==="eng"&&s.sys.eng===0))&&s.sys[k]>b0-1) L.push("-"+K); }     // engine 0 → −1 shuts the ship down                  // engine 0 → −1 shuts the ship down
-      if(canDig(G,s)){ const d=delvers(s).map(i=>i+1); for(const a of d){ L.push("DELVE:"+a); for(const b of d) if(b>a) L.push(`DELVE:${a},${b}`); } }
+      if(canDig(G,s)){ const d=delvers(s).map(i=>i+1); for(const a of d){ L.push("DELVE:"+a); for(const b of d) if(b!==a) L.push(`DELVE:${a},${b}`); } }   // the first named leads
       if(s.parts>0&&s.hp<s.maxHp) L.push("REP");
       if(s.parts>0) for(const k in s.dmg) if(s.dmg[k]>0) L.push("FIX:"+k);          // repair one crippling hit
       L.push("END"); break; }
@@ -735,8 +738,7 @@ function apply(G,a){
   if(a.startsWith("O:")) { const p=a.split(":"); useOrder(G,+p[1]-1,p[2]); return G; }
   const [head,arg,arg2]=a.split(":");
   if(G.st==="loot"){ doLoot(G,arg); return G; }
-  if(G.st==="delve"){ if(a==="WORK") workRoom(G); else finishParty(G); return G; }
-  if(G.st==="delve_assign"){ resolveRoom(G,+arg-1); return G; }
+  if(G.st==="delve"){ if(head==="WORK") workRoom(G,+arg-1); else finishParty(G); return G; }
   if(G.st==="stage_over"){ G.cfg.storm=arg2==="STORM"; if(G.cfg.storm) G.windStart=hashStr("wind"+G.seed+":"+G.tour.stage)%6;
     log(G,`P${G.active+1} picks the next map: ${MAPS[arg].name}, ${G.cfg.storm?"in a storm":"calm"}.`,"p"+(G.active+1)); betweenStages(G); newStage(G,arg); return G; }
   switch(G.st){
@@ -1028,8 +1030,8 @@ function gainPts(G,s,n,why){ if(!s.tour||n<=0) return; const cap=G.tour&&G.tour.
 // (after 5 stages: the most stage wins). At match point the next stage is the Great Run.
 // Wrecks are delved in the ENG phase, chamber by chamber: relics, pieces (permanent upgrades) or spare parts.
 // Damage, parts and upgrades carry over; between stages the Bazaar buys the relics for parts.
-const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],HAZ_DC:[5,7,9],SRCH_DC:[5,7,9],FIT:3,HURT:2,VAULT:[55,80,95],STRAY:[8,14,20],PIECE:[22,28,32],CEIL:9,CEIL_LEG:13,
-  HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},DIG_BONUS:{HAULER:2,RELIC:1},SLIP:{RELIC:3},CREW_TO_ACT:{RELIC:0},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
+const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],SRCH_DC:[9,11,13],HAZ_GAP:6,FIT:3,HURT:2,VAULT:[55,80,95],STRAY:[8,14,20],PIECE:[22,28,32],CEIL:9,CEIL_LEG:13,
+  HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},DIG_BONUS:{HAULER:2,RELIC:2},SLIP:{RELIC:3},CREW_TO_ACT:{RELIC:0},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
   DEPTHS:{WASTE:[45,40,15],CANYON:[35,45,20],LABYRINTH:[10,35,55]},        // shallow, buried, deep (%) by map
   FAVOURITE:{SKIFF:"WASTE",HAULER:"LABYRINTH",DREAD:"CANYON",RELIC:"WASTE"},
   STING:{RELIC:"DRIFT",SKIFF:"DRIFT",DREAD:"WEAPONS",HAULER:"WEAPONS"}, HULK_ARMOR:2};
@@ -1083,7 +1085,7 @@ function wreckPlan(G,k,depth,hint){
     const pick=f.length?f[(h>>>16)%f.length]:PIECES[(h>>>16)%PIECES.length];
     const find=last?(u<relicChance(null,{depth,hint})?"RELIC":PIECES[(h>>>16)%PIECES.length])
       :u<TOUR.STRAY[depth]?"RELIC":u<TOUR.STRAY[depth]+TOUR.PIECE[depth]?pick:"PARTS";
-    out.push({kind,hz:HAZ_KINDS[(h>>>8)%HAZ_KINDS.length],find,hdc:TOUR.HAZ_DC[depth]+2*i,sdc:TOUR.SRCH_DC[depth]+2*i+(last?2:0)}); }
+    const sdc=TOUR.SRCH_DC[depth]+i+(last?1:0); out.push({kind,hz:HAZ_KINDS[(h>>>8)%HAZ_KINDS.length],find,sdc,hdc:sdc-TOUR.HAZ_GAP}); }
   return out;
 }
 // a wreck's depth, its chambers, how many are cleared, and anything dropped inside
@@ -1105,24 +1107,32 @@ const nextRoom=(G,w)=>wreckPlan(G,w.k,w.depth,w.hint)[Math.min(w.c,w.rooms-1)]; 
 const aboard=s=>s.crew.length-(s.party?s.party.crew.length:0);
 const crewToAct=s=>TOUR.CREW_TO_ACT[s.cls]??2;   // hands needed aboard to sail a phase while a party is down (the Toma half-steers itself: 0)
 const inParty=(s,i)=>!!(s.party&&s.party.crew.includes(i));
-// the two checks for one delver in the current chamber: [hazard mods, search mods]
+// One d20 per chamber, led by one delver. Two below: roll with ADVANTAGE (two dice, keep the higher) and the ship
+// above has DISADVANTAGE on its own rolls; one below: disadvantage in the dark, advantage aboard. The effect aboard
+// lasts until the end of the ship's next turn. Result: total >= search DC finds it; else if total + hazard guard is
+// below the hazard DC (search DC - 6) the hazard springs and the leader is hurt; else nothing yet. Nat 20 finds, nat 1 springs.
+// [search mods, hazard guard] for crew i leading in chamber r
 function delveChecks(G,s,i,r,mods){
-  const c=s.crew[i], key=c.key;
-  return [[[CREW_BY[key].f===HAZARDS[r.hz].fac?TOUR.FIT:0,CREW_BY[key].name+" knows "+HAZARDS[r.hz].name.toLowerCase()],[TOUR.SLIP[s.cls]||0,"slips past"],...mods],
-          [[DLV[key]||0,CREW_BY[key].name+"'s delve skill"],[TOUR.DIG_BONUS[s.cls]||0,s.cls==="RELIC"?"light hands":"heavy tools"],...mods]];
+  const key=s.crew[i].key;
+  return [[[DLV[key]||0,CREW_BY[key].name+"'s delve skill"],[TOUR.DIG_BONUS[s.cls]||0,s.cls==="RELIC"?"light hands":"heavy tools"],...mods],
+          [[CREW_BY[key].f===HAZARDS[r.hz].fac?TOUR.FIT:0,CREW_BY[key].name+" knows "+HAZARDS[r.hz].name.toLowerCase()],[TOUR.SLIP[s.cls]||0,"slips past"]]];
 }
 const sumM=m=>m.reduce((a,x)=>a+x[0],0);
-// the odds of clearing the current chamber safely (both checks) with the best assignment
-function partyOdds(G,s,idx,r){
-  idx=idx||s.party.crew; r=r||s.party.plan[s.party.at];
-  const mods=crewMods(s,"DIG",null,false), ch=idx.map(i=>delveChecks(G,s,i,r,mods));
-  const pass=(d,m,dc)=>d===20||(d>1&&d+sumM(m)>=dc);
-  let ok=0, n=0;
-  if(ch.length===1) ch.push(ch[0]);   // alone: two dice, no choice — the same as a pair that is one person, in a fixed order
-  for(let a=1;a<=20;a++) for(let b=1;b<=20;b++){ n++;
-    if((pass(a,ch[0][0],r.hdc)&&pass(b,ch[1][1],r.sdc))||(idx.length>1&&pass(b,ch[1][0],r.hdc)&&pass(a,ch[0][1],r.sdc))) ok++; }
-  return Math.round(ok/n*100);
+const delveMode=n=>n>=2?"adv":"dis";   // the roll below: two delvers advantage, one disadvantage
+// the outcome of one kept die
+function delveOutcome(die,sm,guard,r){ const t=die+sm;
+  if(die===20) return "find"; if(die===1) return "hurt";
+  return t>=r.sdc?"find":t+guard<r.hdc?"hurt":"none"; }
+// {find, hurt} in % for crew `lead` leading a party of `size` in chamber r
+function partyOdds(G,s,lead,r,size){
+  const d=s.party; if(lead==null) lead=d.crew[0]; r=r||d.plan[d.at]; size=size||(d?d.crew.length:1);
+  const [sm,gm]=delveChecks(G,s,lead,r,crewMods(s,"DIG",null,false)), smv=sumM(sm), g=sumM(gm), mode=delveMode(size);
+  let f=0, h=0;
+  for(let a=1;a<=20;a++) for(let b=1;b<=20;b++){ const k=mode==="adv"?Math.max(a,b):Math.min(a,b), o=delveOutcome(k,smv,g,r); if(o==="find") f++; else if(o==="hurt") h++; }
+  return {find:Math.round(f/4),hurt:Math.round(h/4)};
 }
+// advantage or disadvantage on the ship's own rolls, set by the last delve roll, until the end of its next turn
+function setTop(s,n){ s.top={m:n>=2?"dis":"adv",left:2}; }
 // After the party's action: back into the turn. On the turn it went in, the rest of the turn is spent (no NAV; ATK only
 // with 2 crew aboard). On later turns: with 2 crew aboard (or the party back on board), plan ENG or ATK; else the turn ends.
 function partyNext(G){
@@ -1139,49 +1149,41 @@ function setWreck(G,w,c,stash){ G.wrecks[w.k]={c,stash}; if(c>=w.rooms&&!G.loote
 // ENG: send the party in (1 or 2 crew) and work the first chamber at once
 function doDig(G,idx){
   const s=S(G), w=wreckAt(G,s.q,s.r);
-  s.party={pid:s.pid,k:w.k,q:w.q,r:w.r,depth:w.depth,hint:w.hint,plan:wreckPlan(G,w.k,w.depth,w.hint),at:w.c,start:w.c,crew:idx,size:idx.length,haul:[],steps:[],end:null,dropped:0,dice:null};
+  s.party={pid:s.pid,k:w.k,q:w.q,r:w.r,depth:w.depth,hint:w.hint,plan:wreckPlan(G,w.k,w.depth,w.hint),at:w.c,start:w.c,crew:idx,size:idx.length,haul:[],steps:[],end:null,dropped:0};
   G.delveCtx="enter"; s.f.dug=true;
-  log(G,`${shipName(s)}'s crew climbs into the ${DEPTH_NAMES[w.depth]} wreck: ${idx.map(i=>CREW_BY[s.crew[i].key].name).join(" and ")} go${idx.length>1?"":"es"} down.`,"ok");
+  log(G,`${shipName(s)}'s crew climbs into the ${DEPTH_NAMES[w.depth]} wreck: ${idx.map(i=>CREW_BY[s.crew[i].key].name).join(" and ")} go${idx.length>1?"":"es"} down${idx.length>1?` (${CREW_BY[s.crew[idx[0]].key].name} leads)`:""}.`,"ok");
   tell(G,"wreck",{p:cname(s)},s.fac);
   if(G.traps[w.k]&&G.traps[w.k]!==s.pid){ delete G.traps[w.k];
     log(G,"BOOBY TRAP! The hatch blows up in the crew's faces: 3 damage. They pull back out.","bad");
     s.party.end="trap"; damage(G,s,3); if(!checkWin(G)) finishParty(G); return; }
-  revealRoom(G,s); workRoom(G);
+  revealRoom(G,s); workRoom(G,idx[0]);
 }
 function revealRoom(G,s){ const d=s.party, r=d.plan[d.at], w=wreckAt(G,d.q,d.r);
-  log(G,`Chamber ${d.at+1} of ${d.plan.length}: the ${ROOMS[r.kind].name.toLowerCase()}. ${ITEM_NAMES[r.find]} to find (search DC ${r.sdc}); ${HAZARDS[r.hz].name.toLowerCase()} (hazard DC ${r.hdc}).${w.stash.length&&d.at===w.c?" Someone dropped a haul in here.":""}`); }
-// the party rolls: one d20 per delver
-function workRoom(G){
-  const s=S(G), d=s.party;
-  // two dice every chamber: alone, the first is the hazard and the second the search; a pair chooses who takes which
-  const who=d.crew.length===1?[d.crew[0],d.crew[0]]:d.crew, tag=d.crew.length===1?[" (hazard)"," (search)"]:["",""];
-  d.dice=who.map((i,k)=>{ const v=rnd(G,20); ev(G,{t:"roll",roll:{label:`DELVE: ${CREW_BY[s.crew[i].key].name}${tag[k]}`,sides:20,die:v,mods:[],total:v,vs:"",ok:true,free:true,pid:s.pid,nat:v===1||v===20?v:0}}); return v; });
-  log(G,`The party rolls: ${who.map((i,k)=>`${CREW_BY[s.crew[i].key].name}${tag[k]} ${d.dice[k]}`).join(", ")}.`);
-  if(d.crew.length===1) resolveRoom(G,0); else G.st="delve_assign";
-}
-// h = which delver (index in the party) faces the hazard; the other searches (one delver: both)
-function resolveRoom(G,h){
-  const s=S(G), d=s.party, r=d.plan[d.at], w=wreckAt(G,d.q,d.r), mods=crewMods(s,"DIG",null,true);
-  const si=d.crew.length===1?0:1-h, hi=d.crew[h], sIdx=d.crew[si], hc=delveChecks(G,s,hi,r,mods)[0], sc=delveChecks(G,s,sIdx,r,mods)[1];
-  const hd=d.dice[h], sd=d.dice[d.crew.length===1?1:si], ht=hd+sumM(hc), st=sd+sumM(sc);
-  const hok=hd===20||(hd>1&&ht>=r.hdc), sok=sd===20||(sd>1&&st>=r.sdc);
-  const hn=CREW_BY[s.crew[hi].key].name, sn=CREW_BY[s.crew[sIdx].key].name;
-  log(G,`${hn} faces the ${HAZARDS[r.hz].name.toLowerCase()}: ${hd}${hc.filter(x=>x[0]).map(x=>` ${x[0]>0?"+":""}${x[0]} ${x[1]}`).join("")} = ${ht} vs DC ${r.hdc}: ${hok?"through safely":"FAILS"}.`,hok?"ok":"bad");
-  log(G,`${sn} searches: ${sd}${sc.filter(x=>x[0]).map(x=>` ${x[0]>0?"+":""}${x[0]} ${x[1]}`).join("")} = ${st} vs DC ${r.sdc}: ${sok?"found":"nothing yet"}.`,sok?"ok":"bad");
-  G.roll={label:`DELVE: ${sn} searches`,sides:20,die:sd,mods:sc.filter(x=>x[0]),total:st,vs:`DC ${r.sdc}`,ok:sok,pid:s.pid,nat:sd===1||sd===20?sd:0};
-  const step={i:d.at,kind:r.kind,hz:r.hz,haz:{key:s.crew[hi].key,die:hd,total:ht,dc:r.hdc,ok:hok},srch:{key:s.crew[sIdx].key,die:sd,total:st,dc:r.sdc,ok:sok},ok:sok&&(hok||d.crew.length>1)};
-  d.steps.push(step); d.dice=null;
-  if(!hok){ const c=s.crew[hi]; c.hurt=TOUR.HURT; c.rest=Math.max(c.rest,TOUR.HURT);
-    log(G,`${HAZARDS[r.hz].fail} ${hn} is hurt and carried back to the ship (out for ${TOUR.HURT} turns).`,"bad");
+  log(G,`Chamber ${d.at+1} of ${d.plan.length}: the ${ROOMS[r.kind].name.toLowerCase()}. ${ITEM_NAMES[r.find]} to find (DC ${r.sdc}); ${HAZARDS[r.hz].name.toLowerCase()} below ${r.hdc}.${w.stash.length&&d.at===w.c?" Someone dropped a haul in here.":""}`); }
+// one roll for the chamber, led by crew `lead`, with advantage (two below) or disadvantage (one)
+function workRoom(G,lead){
+  const s=S(G), d=s.party, r=d.plan[d.at], w=wreckAt(G,d.q,d.r), mods=crewMods(s,"DIG",null,true), mode=delveMode(d.crew.length);
+  const [sm,gm]=delveChecks(G,s,lead,r,mods), smv=sumM(sm), g=sumM(gm);
+  const a=rnd(G,20), b=rnd(G,20), die=mode==="adv"?Math.max(a,b):Math.min(a,b), total=die+smv, out=delveOutcome(die,smv,g,r);
+  const ln=CREW_BY[s.crew[lead].key].name, mw=mode==="adv"?"advantage":"disadvantage";
+  log(G,`${ln} leads in the ${ROOMS[r.kind].name.toLowerCase()} with ${mw} (${a} and ${b}): ${die}${sm.filter(x=>x[0]).map(x=>` ${x[0]>0?"+":""}${x[0]} ${x[1]}`).join("")} = ${total} vs DC ${r.sdc}${g?` (guard +${g} vs ${HAZARDS[r.hz].name.toLowerCase()})`:""}: ${out==="find"?"found":out==="hurt"?HAZARDS[r.hz].name.toUpperCase()+"!":"nothing yet"}.`,out==="hurt"?"bad":"ok");
+  G.roll={label:`DELVE: ${ln} (${mw}: ${a}·${b})`,sides:20,die,mods:sm.filter(x=>x[0]),total,vs:`DC ${r.sdc}`,ok:out==="find",pid:s.pid,nat:die===1||die===20?die:0};
+  ev(G,{t:"roll",roll:{...G.roll}});
+  setTop(s,d.crew.length);
+  log(G,`Aboard, ${shipName(s)} rolls with ${s.top.m==="adv"?"advantage (more hands on deck)":"disadvantage (short-handed)"} until the end of its next turn.`);
+  const step={i:d.at,kind:r.kind,hz:r.hz,lead:s.crew[lead].key,mode,dice:[a,b],die,total,dc:r.sdc,hdc:r.hdc,guard:g,out,ok:out==="find"};
+  d.steps.push(step);
+  if(out==="hurt"){ const c=s.crew[lead]; c.hurt=TOUR.HURT; c.rest=Math.max(c.rest,TOUR.HURT);
+    log(G,`${HAZARDS[r.hz].fail} ${ln} is hurt and carried back to the ship (out for ${TOUR.HURT} turns).`,"bad");
     ev(G,{t:"order",pid:s.pid,text:HAZARDS[r.hz].name+"!"});
-    d.crew=d.crew.filter(i=>i!==hi);
+    d.crew=d.crew.filter(i=>i!==lead);
     if(HAZARDS[r.hz].dmg){ damage(G,s,HAZARDS[r.hz].dmg); if(checkWin(G)) return; } }
-  if(sok&&d.crew.length){
+  if(out==="find"){
     step.find=r.find; d.haul.push(r.find);
     if(w.stash.length){ step.stash=w.stash.slice(); d.haul.push(...w.stash); log(G,`They find what someone dropped here: ${w.stash.map(x=>ITEM_NAMES[x]).join(", ")}.`,"ok"); }
-    if(st>=r.sdc+5){ d.haul.push("PART"); step.clean=true; }
+    if(total>=r.sdc+5){ d.haul.push("PART"); step.clean=true; }
     setWreck(G,w,d.at+1,[]);
-    log(G,`${sn} comes back with ${ITEM_NAMES[r.find]}${step.clean?" (a clean search: +1 spare part)":""}.`,"ok");
+    log(G,`${ln} comes back with ${ITEM_NAMES[r.find]}${step.clean?" (a clean search: +1 spare part)":""}.`,"ok");
     gainPts(G,s,1,"a chamber cleared");
     ev(G,{t:"order",pid:s.pid,text:r.find==="RELIC"?"RELIC!":ITEM_NAMES[r.find]});
     d.at++;
@@ -1296,7 +1298,7 @@ function newStage(G,map){
   const T=G.tour; T.stage++; G.cfg.map=map; G.tseed=hashStr(G.seed+":stage:"+T.stage)>>>0||1; setTerrain(G.tseed,map);
   G.looted=[]; G.wrecks={}; G.loot=null; G.traps={}; G.lastDelve=null; G.stageStart=G.turn;
   SPAWNS.forEach((p,i)=>{ const s=G.ships[i]; s.q=p[0]; s.r=p[1]; s.o=p[2];
-    s.sys={eng:0,bst:0,dft:0,wpn:0}; s.crew.forEach(c=>{ c.rest=0; c.stun=false; c.hurt=0; }); s.party=null; s.slowed=false; s.hardHit=false; s.pts=0; s.iron=s.forge=s.song=s.holdLine=false;
+    s.sys={eng:0,bst:0,dft:0,wpn:0}; s.crew.forEach(c=>{ c.rest=0; c.stun=false; c.hurt=0; }); s.party=null; s.top=null; s.slowed=false; s.hardHit=false; s.pts=0; s.iron=s.forge=s.song=s.holdLine=false;
     s.mastery=T.great?Object.fromEntries(PIECES.filter(K=>mastered(G,s,K)).map(K=>[K,true])):{};
     Object.assign(s,{evasive:false,surge:0,autoBoost:false,tailwind:false,storm:false,brace:false,jamW:false,lostPhase:null,momentum:0,ram:false,jury:false}); });
   log(G,`=== STAGE ${T.stage}: ${MAPS[map].name}${T.great?" — THE GREAT RUN":""} ===`,"p"+(G.active+1));
@@ -1436,24 +1438,19 @@ function aiParty(G,s,L){
   const o=other(G,s), near=hexDist(o.q-s.q,o.r-s.r), w=wreckAt(G,s.q,s.r), r=nextRoom(G,w);
   const score=i=>{ const k=s.crew[i].key; return (DLV[k]||0)+(CREW_BY[k].f===HAZARDS[r.hz].fac?2:0); };
   const ds=delvers(s).sort((a,b)=>score(b)-score(a)), n=s.crew.length;
-  const two=ds.length>=2&&(n-2>=crewToAct(s)||near>6);
-  const pick=(two?ds.slice(0,2):ds.slice(0,1)).map(i=>i+1).sort((a,b)=>a-b);
+  // two below: advantage in the dark but short-handed aboard, so only with the enemy at a distance
+  const two=ds.length>=2&&(near>6||(n-2>=crewToAct(s)&&near>4));
+  const pick=(two?ds.slice(0,2):ds.slice(0,1)).map(i=>i+1);   // the best scorer leads
   const m="DELVE:"+pick.join(","); return L.includes(m)?m:L.find(x=>x.startsWith("DELVE:"));
 }
 function aiDelve(G,s){
   const d=s.party, r=d.plan[d.at], o=other(G,s), near=hexDist(o.q-s.q,o.r-s.r);
-  const haul=d.haul.reduce((a,x)=>a+ITEM_VALUE[x],0), p=partyOdds(G,s)/100;
+  const haul=d.haul.reduce((a,x)=>a+ITEM_VALUE[x],0);
+  let best=d.crew[0], bv=-1e9, bo=null;
+  for(const i of d.crew){ const p=partyOdds(G,s,i,r), v=p.find*ITEM_VALUE[r.find]-p.hurt*(2+(d.crew.length===1?haul:0)); if(v>bv){ bv=v; best=i; bo=p; } }
   const danger=s.hp*2<s.maxHp||(near<=3&&haul>0)||(d.crew.length<d.size&&haul>=3);
-  if(danger||(haul>0&&p*ITEM_VALUE[r.find]<(1-p)*haul*0.5)) return "OUT";
-  return "WORK";
-}
-function aiAssign(G,s){
-  const d=s.party, r=d.plan[d.at], mods=crewMods(s,"DIG",null,false), haul=d.haul.reduce((a,x)=>a+ITEM_VALUE[x],0);
-  let best=1, bv=-1e9;
-  for(const h of [0,1]){ const si=1-h, hc=delveChecks(G,s,d.crew[h],r,mods)[0], sc=delveChecks(G,s,d.crew[si],r,mods)[1];
-    const hok=d.dice[h]===20||(d.dice[h]>1&&d.dice[h]+sumM(hc)>=r.hdc), sok=d.dice[si]===20||(d.dice[si]>1&&d.dice[si]+sumM(sc)>=r.sdc);
-    const v=(sok?ITEM_VALUE[r.find]:0)-(hok?0:2+(HAZARDS[r.hz].dmg||0)*0.5+(d.crew.length===1?haul:0)); if(v>bv){ bv=v; best=h+1; } }
-  return "ASSIGN:"+best;
+  if(danger||(haul>0&&bo.find/100*ITEM_VALUE[r.find]<bo.hurt/100*haul*(d.crew.length===1?1:0.3)+(1-bo.find/100)*haul*0.15)) return "OUT";
+  return "WORK:"+(best+1);
 }
 function aiLoot(G,s){
   const L=lootLegal(G), it=G.loot.item;
@@ -1474,7 +1471,6 @@ function aiMove(G){
   if(G.st==="stage_over") return `MAP:${TOUR.FAVOURITE[S(G).cls]}:${aiD6(G,"weather"+G.tour.stage)>=5?"STORM":"CALM"}`;
   if(G.st==="loot") return aiLoot(G,S(G));
   if(G.st==="delve"){ const s=S(G), o=L.some(m=>m.startsWith("O:"))?aiOrder(G,s,other(G,s),aiPlan(G),L):null; return o||aiDelve(G,s); }
-  if(G.st==="delve_assign") return aiAssign(G,S(G));
   const s=S(G), o=other(G,s), P=aiPlan(G);
   const ord=aiOrder(G,s,o,P,L);
   if(ord&&!["atk_debuff","atk_dmg","nav_drift"].includes(G.st)) return ord;
