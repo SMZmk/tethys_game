@@ -220,7 +220,7 @@ The NAV choice becomes a ship's wheel for the turn and a throttle lever for the 
 | **Throttle 1–4** `helm-throttle-1` … `helm-throttle-4` | Four tall panels: "A tall throttle lever in a notched brass quadrant with four notches, front view, a worn leather grip on top; the lever sits in notch 1 (lowest) / 2 / 3 / 4 (top, red zone painted on the quadrant)." |
 | **Boost / drift** `helm-boost`, `helm-drift` | "A big round push-button with a hinged safety cover flipped open, front view" / "a short stubby side lever with a ratchet, front view" (the two ways to fly the move). |
 
-## Sheet Q · The targeting glass (square 1:1, instrument style line) · Lembo DELIVERED; still wanted: the same 6 panels over the Hulk, Trem and Toma blueprints (the game shows the Lembo glass for every target until then)
+## Sheet Q · The targeting glass (square 1:1, instrument style line) · Lembo DELIVERED; the other three: sheets Q2–Q4 at the end (the game shows the Lembo glass for every target until then)
 
 The attack arc shows the enemy as a small blueprint; tapping a part picks what to aim at (hull, speed, boost, drift,
 weapons, crew). One panel per hull, all four drawn the same way.
@@ -245,3 +245,160 @@ draws the waves on its screen; the sketch gives the instrument and the reference
 | **Energy signature** `scan-core` | "The scanner's screen: one huge bright pulse in the centre with radiating lines, the rest of the wave pulled toward it." (a relic or core) |
 | **Danger** `scan-danger` | "The scanner's screen: a jagged, broken, noisy wave with static blocks and a thick dark band across it." (a hazard ahead) |
 | **Needle low / high** `scan-needle-0`, `scan-needle-1` | "The round needle gauge alone, front view: needle resting far left / needle swung hard right into a hatched zone." |
+
+## Sheet S · The delve console (frame, 8-bit chamber map, sensor; three style lines) · DELIVERED, in the game (the middle frame is used as a stretching screen for the log, not stacked)
+
+The delve window becomes a handheld console: a brass frame around several small screens. The main screen shows the
+painted plate (as now); a second screen draws the wreck as an **8-bit map**, chamber by chamber; a third holds a
+**sensor** whose bars ping and fizzle with what lies in the next chamber. The game writes all text and numbers
+(the DCs, the names).
+
+The window is **as wide as the phone (about 360 px) and grows downward**, so the frame comes in three slices that the
+game stacks: a top cap, a middle that repeats as often as needed, and a bottom cap. All three are the same width and
+must line up at the joins.
+
+**Frame style line:** the instrument style line above, plus "the openings for the screens are left empty, plain
+paper".
+**Pixel style line** (map tiles and sensor only): "8-bit pixel art, crisp square pixels, no anti-aliasing, only four
+colours: black, dark green, mid green, bright phosphor green, flat, front view, no lettering."
+
+| Label / key | Shape | Prompt |
+|---|---|---|
+| **Top cap** `dcon-top` | wide 4:1 | "The top of a battered handheld scanning console, front view: a thick riveted brass rim with rounded corners, a stubby antenna and a small dish taped on at the right, three tiny round glass lamps at the left, a blank brass name plate in the middle; along the bottom edge the top of a big empty rectangular screen opening begins (plain paper inside)." |
+| **Middle** `dcon-mid` | wide 4:1, **tiles top to bottom** | "The two side rails of the same console, front view: riveted brass strips at left and right with cable bundles and cloth tape running down them, the whole middle left empty (plain paper). The top and bottom edges cut straight across so the strip can be stacked on itself without a seam." |
+| **Bottom cap** `dcon-bot` | wide 4:1 | "The bottom of the same console, front view: the rails close into a thick rounded brass base with a round speaker grille at left, two knurled knobs, a toggle switch and a strap loop; the top edge continues the side rails, the middle above them left empty (plain paper)." |
+| **Screen bezel** `dcon-bezel` | square 1:1 | "A small square screen bezel of the same console, front view: dark bakelite rim with four screws, rounded corners, the screen itself left empty (plain paper)." (Used around the map and the sensor.) |
+| **Map: the ship** `map-ship` | square 1:1, pixel style | "A tiny sand ship seen from the side, sitting on a line of dunes, a rope ladder hanging down into a dark hole." |
+| **Map: shaft** `map-shaft` | tall 1:2, pixel style | "A short vertical shaft of broken metal walls, a ladder down its middle." (Joins one chamber to the next.) |
+| **Map: unknown chamber** `map-dark` | square 1:1, pixel style | "A chamber outline drawn in dotted dark green, empty and black inside, a faint question of shapes." |
+| **Map: chamber here** `map-here` | square 1:1, pixel style | "A chamber lit by a lamp: walls of rusted plates, two tiny delvers standing in the middle, a soft halo around them." |
+| **Map: chamber found** `map-found` | square 1:1, pixel style | "The same chamber, empty of people, with an open crate and a bright tick-shaped glint." |
+| **Map: chamber hurt** `map-hurt` | square 1:1, pixel style | "The same chamber with a jagged crack across it and falling rubble." |
+| **Map: stripped** `map-gone` | square 1:1, pixel style | "The same chamber, dim and bare, its walls stripped, a few loose bolts on the floor." |
+| **Map: vault** `map-vault` | square 1:1, pixel style | "A heavy round wheel-locked vault door set in thick walls at the bottom of the shaft." |
+| **Map: vault open** `map-vault-open` | square 1:1, pixel style | "The same vault door swung open, a bright core glowing inside." |
+| **Map: sand** `map-sand` | square 1:1, pixel style | "A chamber filling with sand from the top, diagonal streams pouring in." (the climb) |
+| **Sensor bars 0–4** `sens-0` … `sens-4` | wide 2:1, pixel style | "A signal meter of five upright bars rising from left to right, like a phone signal; (0) all bars dark, (1) one lit, (2) two lit, (3) three lit, (4) four lit." Same framing in all five panels. |
+| **Sensor ping** `sens-ping-a`, `sens-ping-b` | square 1:1, pixel style | "A small round radar scope with a sweep line: (a) the sweep at twelve o'clock, empty; (b) the sweep past it, one bright blip with a ring around it." (The game blinks a and b.) |
+| **Sensor static** `sens-fizz-a`, `sens-fizz-b` | wide 2:1, pixel style | "The same signal meter drowned in static: random bright noise pixels and broken horizontal lines across it; (a) and (b) are two different noise patterns." (The game flickers between them for danger.) |
+| **Wave strips** `wave-calm`, `wave-peaks`, `wave-pulse`, `wave-noise` (each `-a`, `-b`) | wide 4:1, pixel style | "A single line of an oscilloscope trace across a black screen: (calm) a slow even sine; (peaks) an even line broken by a cluster of tall sharp spikes; (pulse) one huge spike in the middle with smaller echoes either side; (noise) a ragged, broken, jittering line. Draw each twice, (a) and (b), shifted by a quarter wave, so the game can make it crawl." |
+
+How the game will use them: the top cap, then the plate in the big opening, then as many middle slices as the
+text needs, then the bottom cap. Inside the middle: the map screen (the chambers stacked down the shaft, the party
+where it stands) and, beside it, the sensor screen, which reads the next chamber: bars and a calm wave for light
+salvage, peaks and more bars for dense metal, the pulse with the ping blinking for a core, static and fizzle for
+an awake hazard. (No sound for now.)
+
+## Sheet T · The wreck in cross-section (3 screens, portrait 3:4, pixel style line)
+
+The empty space in the delve console becomes one big screen: a cut through the ground. Above, the ship anchored
+beside the wreck; below, the chambers hang from a shaft like roots, down to the vault. The game lays a **pulsing
+orange square** over the chamber the party is in, so the art itself has **no orange, no people in the chambers, no
+lettering**. Wrecks have 2, 3 or 4 chambers (shallow, buried, deep): one screen for each.
+
+Rules for all three, so the game can find the chambers:
+- **Portrait 3:4**, shown about 340 px wide on a phone. Same framing in all three.
+- **The ground line sits at one quarter of the height**, flat across the whole picture.
+- **Each chamber is a clear, separate rectangle** (a little wider than tall, about a fifth of the picture wide),
+  dark inside, with a bright outline, not overlapping anything. The vault is always the lowest one.
+- **One shaft** links them: from the hole in the wreck's hull straight down, then branching sideways like roots to
+  each chamber, a ladder in the vertical parts.
+- Leave a little empty margin all round.
+
+| Label / key | Prompt |
+|---|---|
+| **Shallow wreck** `xsec-2` | "8-bit pixel art, crisp square pixels, no anti-aliasing, only four colours: black, dark green, mid green, bright phosphor green; a cross-section through a desert, front view. Top quarter: a night sky and dunes; on the dune line a small futuristic sand ship with sails and skids, anchored beside the half-buried hull of a huge old-world wreck, a rope ladder from the ship into a cut hole in the wreck. Below the ground line, layers of sand and rock in stripes; from the hole a single shaft with a ladder goes down and branches like a root to two chambers: one rectangular chamber on the left, a third of the way down, and the vault at the bottom centre, a heavy round wheel-locked door inside its chamber. Nothing else in the chambers. No lettering." |
+| **Buried wreck** `xsec-3` | The same picture, same ship, same wreck and same ground line, but the shaft branches to **three** chambers: left a third of the way down, right half way down, the vault at the bottom centre. |
+| **Deep wreck** `xsec-4` | The same picture, but the shaft winds deeper through more rock layers to **four** chambers: left a third of the way down, right a little lower, left again lower still, and the vault at the very bottom centre. Old bones of other wrecks and roots of dead trees in the rock. |
+
+## Sheet Q2–Q4 · The targeting glass for the Hulk, the Trem and the Toma (6 square panels each, instrument style line)
+
+Draw each sheet exactly like the delivered Lembo glass (`art/sketches/instruments/aim.jpg`): a 3 × 2 grid of square
+panels, each a round brass porthole with eight screws, a thin crosshair with range ticks, a pale grey-brown glass,
+and the ship as a **top-down blueprint** in fine dark lines, bow up, centred, filling about two thirds of the glass.
+In five panels **one part glows in turquoise**, the rest stays plain; the sixth is the plain blueprint on lighter
+glass. Same order on every sheet, so the game can cut them the same way:
+
+1. **hull** (the body that takes the hits, and what holds the drift: outriggers, skids or skirt) ·
+2. **engines** (at the stern) · 3. **sail** · 4. **gun** · 5. **crew deck** · 6. **plain** (no glow).
+
+Keys: `aim-<SHIP>-hull`, `-speed`, `-sail`, `-weapons`, `-crew`, `-ring` with SHIP = HAULER, DREAD, RELIC.
+
+Common prompt (put the ship line in the brackets): "Ink and sepia wash technical sketch on warm paper: six square
+panels in a 3 by 2 grid, each a round brass targeting porthole with eight screws and a fine crosshair with range
+ticks, front view, flat. Inside each glass the same top-down blueprint of [SHIP], bow up, in fine dark technical
+lines with rivets and panel seams. Panel 1: only the [HULL] glows turquoise. Panel 2: only the [ENGINES] glow.
+Panel 3: only the [SAIL] glows. Panel 4: only the [GUN] glows. Panel 5: only the [CREW DECK] glows. Panel 6: no
+glow, lighter glass. Same size and position of the ship in all six. No lettering, plain paper between the panels."
+
+| Sheet / ship | [SHIP] | [HULL] | [ENGINES] | [SAIL] | [GUN] | [CREW DECK] |
+|---|---|---|---|---|---|---|
+| **Q2 · Hulk** `aim-HAULER-*` | "the Hulk: a broad old-world tank hull on two long skids, a turret amidships, a crane arm folded along one side, a ragged square sail on a short mast" | "the broad armoured hull and both skids" | "the two big exhaust stacks and track drives at the stern" | "the short mast and ragged square sail" | "the turret and its long barrel" | "the open crew well behind the turret, with the crane's cab" |
+| **Q3 · Trem** `aim-DREAD-*` | "the Trem: a round hub hull with four long oar-like outrigger blades reaching out like legs, two small wing sails, a bronze ram at the bow" | "the round hub hull and the four outrigger blades" | "the twin engine pods at the stern" | "the two small wing sails" | "the twin broadside guns, one on each beam" | "the crew ring around the hub's hatch" |
+| **Q4 · Toma** `aim-RELIC-*` | "the Toma: a small old-world machine shaped like a manta ray, smooth wide wings, seams along its back, a tiny cockpit blister" | "the smooth wing body and its rim, where it floats on the air" | "the glowing vents at the tail" | "the thin fin along the spine (its only sail)" | "the small round emitter under the nose" | "the tiny cockpit blister with two seats" |
+
+## Sheet U · The console's wall (tiles and props, instrument style line, colour like your mock-up)
+
+The case around the delve screens becomes a rusty riveted wall with pipes and gauges, as in the painted mock-up.
+The game stacks the screens on top, so the wall must **repeat**: it is built from tiles and a few props.
+
+| Label / key | Shape | Prompt |
+|---|---|---|
+| **Wall tile** `wall-tile` | square 1:1, **seamless on all four sides** | "Seamless tileable texture, front view, flat: old riveted steel wall plates, dark grey-brown with rust streaks and stains, plate seams and rivets at the corners, scratches, no big features, even lighting. Its left edge must continue its right edge and its top edge its bottom edge." |
+| **Cable run** `wall-pipes` | tall 1:4, **seamless top to bottom** | "Two thick pipes and a bundle of three cables running straight down, held to the wall by riveted brackets, front view, plain paper on both sides; the top edge must continue the bottom edge." (Drawn down both sides of the console.) |
+| **Gauge** `wall-gauge` | square 1:1 | "A round brass pressure gauge with a cracked glass and a needle, on a short pipe stub, front view, plain paper behind." |
+| **Valve** `wall-valve` | square 1:1 | "A small red-brown valve wheel on a pipe junction, front view, plain paper behind." |
+| **Switch box** `wall-box` | tall 1:2 | "A small riveted switch box with one toggle and one round lamp, cables coming out of the bottom, front view, plain paper behind." |
+
+## Sheets V1–V4 · The chronicle's moments, one set per ship (16 landscape panels per ship, two sheets of 8, scene style line)
+
+Today every ship shares one picture per moment (a boost, a hit, a spin-out …). With these, the chronicle shows the
+ship that actually did it. One set per ship, the same 16 moments, so the game picks `moment-boost-DREAD` for a Trem
+boost and falls back to the shared picture where one is missing.
+
+**Format:** the scene style line, landscape 16:10 panels, a hand-lettered label above each (cut away), 8 panels per
+sheet: sheet *a* = moving, sheet *b* = fighting. **Keys:** `<moment>-<SHIP>` with SHIP = SKIFF, HAULER, DREAD, RELIC.
+
+**Keep the ship the same in every panel** (start each prompt with its identity line), and **vary everything else**:
+camera (low over the sand, high from a mesa, from the enemy's deck, close on the crew, far and tiny), ground (open
+dunes, salt flats with cracked crust, canyon floors, ruined highway, wreck fields), light (dawn haze, white noon,
+long red evening, blue night with lanterns, dust storm), and the crew's reactions.
+
+### The ships (identity lines)
+
+| Ship | Identity line (paste in front of every panel) | How it moves, how it fights |
+|---|---|---|
+| **Lembo** (SKIFF) | "the Lembo: a small, light racing catamaran on two long skis, a tall rigid wing sail striped in faded cloth, a big eye painted on each bow, a crew of three in scarves and goggles" | nimble, leaps and skims; boosts throw it into the air; drifts are tight, carved arcs; a small bow gun |
+| **Hulk** (HAULER) | "the Hulk: a huge old-world tank hull on two wide skids, a gun turret amidships, a folded crane arm, a ragged patched square sail, exhaust stacks belching black smoke, a crowd of crew on its decks" | slow and heavy; boosts are a roar of smoke and a wall of sand; drifts are ponderous slides; shrugs off hits |
+| **Trem** (DREAD) | "the Trem: a round armoured hub hull with four long oar-like outrigger blades that dig into the sand like legs, two small wing sails, a bronze ram at the bow, twin broadside guns" | a predator; the blades claw and row through the sand; turns by digging one side in; rams and broadsides |
+| **Toma** (RELIC) | "the Toma: a small old-world machine shaped like a manta ray, hovering a hand's breadth over the sand, faint light along the seams of its back, a thin spine fin, a tiny cockpit blister with two scavengers" | silent and quick; no skis, it floats; a boost is a pulse of light and a ripple in the sand below it; a drift is a smooth weightless slide |
+
+### Sheet a · moving
+
+| Label / key | Prompt (after the identity line) |
+|---|---|
+| **BOOST** `moment-boost-*` | "…bursting forward at full power, sand spraying in a long fan behind it, the crew braced and grinning; low camera at sand level, the ship coming almost at us." |
+| **OVERSHOOT** `moment-overshoot-*` | "…skating far past its mark, the crew clinging to the rails and looking back at the turn they missed, a long gouge in the sand behind; high wide camera from a mesa." |
+| **DRIFT** `moment-drift-*` | "…carving a wide sliding arc, a curved wall of sand thrown up along its outer side, sails taut, the helmsman leaning hard on the wheel; seen from above and to the side, evening light." |
+| **SPIN-OUT** `moment-spinout-*` | "…spinning sideways out of control in a cloud of dust, something torn loose and flying, a crewman sliding across the deck; seen from behind a rock, noon glare." |
+| **DUNE** `moment-dune-*` | "…ploughing nose-first into the crest of a dune, sand bursting over the bow, the crew thrown forward; dawn haze, the sun a pale disc." |
+| **SCREE** `moment-scree-*` | "…grinding down a slope of loose stones in a canyon, sparks and grit under it, the crew wincing at the noise; shadowed canyon walls, a thin strip of sky." |
+| **GLIDING** `moment-shutdown-*` | "…with its engines dead and dark, gliding silently on momentum alone, the crew hunched over the open engine hatch with lanterns; blue night, stars, a long trail in the sand." |
+| **INTO THE ROCK** `event-crash-*` | "…crashed into a tall rock spire, the bow crumpled, plates and splinters scattered, crew climbing out dazed; heavy dust hanging in the air, red evening light." |
+
+### Sheet b · fighting
+
+| Label / key | Prompt (after the identity line) |
+|---|---|
+| **LOCK-ON** `moment-lockon-*` | "…seen over the shoulder of its spotter behind a brass rangefinder on its own deck, the enemy small and sharp in the crosshair far across the sand." |
+| **FIRE** `moment-fire-*` | "…firing its gun: muzzle flash, smoke rolling over the deck, the gunner thrown back by the recoil; side view, salt flats, white noon." |
+| **HIT** `moment-hit-*` | "…struck by a shell on its flank, plates and splinters flying, crew ducking behind the rail; close camera, debris toward us." |
+| **MISS** `moment-miss-*` | "…untouched while a shell bursts in the sand just beside it, a fountain of dust, a crewman shaking a fist at the enemy; far camera from the enemy's position." |
+| **CRIPPLED** `moment-crippled-*` | "…limping on with one system wrecked (a broken sail, a dead engine or a bent gun, whatever fits the ship), the crew patching it under fire; overcast, wind-blown sand." |
+| **CREW DOWN** `moment-stunned-*` | "…close on its deck after a hit: one crew member down and dazed, another dragging them to cover, smoke, a cracked lantern." |
+| **RAM** `event-ram-*` | "…smashing its bow into an enemy ship, both hulls buckling, sparks and splinters, crews thrown off their feet; low dramatic angle, dust storm." |
+| **FIRE ABOARD** `event-fire-*` | "…with flames pouring from its engines and black smoke trailing far behind, the crew fighting the fire with sand and blankets; night, the fire the only light." |
+
+Optional ninth and tenth panels per ship, if a sheet has room: **LOST** `event-lost-*` ("…a burnt-out wreck half sunk
+in the sand, its sail in tatters, the crew walking away in a line toward the horizon") and **AWAY** `event-victory-*`
+("…sailing away toward a huge low sun, the crew on the rail, the relic glowing in its hold").

@@ -647,7 +647,8 @@ function header(){
     if(isTour(G)){ const T=G.tour; track+=`<span class="turnchip" title="Stage ${T.stage}. Stage wins P1–P2; two in a row take the race from stage 3 on.${T.streak.n&&T.stage>=2?` P${T.streak.pid} is on match point.`:""}">S${T.stage}${T.great&&G.st!=="stage_over"&&G.st!=="over"?" · GREAT RUN":""} · <b style="color:${P_COLORS[0]}">${T.wins[0]}</b>–<b style="color:${P_COLORS[1]}">${T.wins[1]}</b> · T${Math.min(TOUR.STAGE_TURNS,G.turn-G.stageStart)}/${TOUR.STAGE_TURNS}</span>`; }
   }
   const seatChip=G&&MODE.mode==="online"&&MODE.seat!==null?`<span class="turnchip" style="color:${P_COLORS[MODE.seat]}">YOU ARE P${MODE.seat+1}</span>`:"";
-  return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}</div>`;
+  const mus=typeof MUSIC!=="undefined"?`<button data-ui="music" id="btn-music" class="musbtn" aria-pressed="${MUS.on}" title="Background music">${MUS.on?"MUSIC ON":"MUSIC OFF"}</button>`:"";
+  return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}${mus}</div>`;
 }
 const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew; Hulk 4, Toma 2). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
   ["var(--any)","2 · Plan the turn","Choose the order of NAV, ATK and ENG. Player 1 picks the map and mode (Duel or Gilt Fleece); Player 2 picks the weather."],
@@ -663,6 +664,12 @@ const INTRO=[["drifters-gorge","Tethys. The old sea is dust now, but the wind st
   ["ruined-city","The old world is sand and scrap. Its towers lean over the canyons, and the old songs say one city burned for ten years over a single prize."],
   ["bazaar","The bazaar burns behind you. Water, parts, rumours: everything was for sale here, and now everything is ash."],
   ["departure-canyon","Somewhere past the dunes lies Europa. Two ships have heard the same rumour of a relic that points the way. Only one will carry it home."]];
+// background music: very quiet, looped; it starts with the first tap (browsers allow sound only after one), the choice is remembered
+const MUS={a:null,on:true};
+try{ MUS.on=localStorage.getItem("tethys.music")!=="0"; }catch(e){}
+function musicStart(){ if(typeof MUSIC==="undefined"||!MUS.on) return; if(!MUS.a){ MUS.a=new Audio(MUSIC); MUS.a.loop=true; MUS.a.volume=0.12; } MUS.a.play().catch(()=>{}); }
+function musicToggle(){ MUS.on=!MUS.on; try{ localStorage.setItem("tethys.music",MUS.on?"1":"0"); }catch(e){} if(MUS.on) musicStart(); else if(MUS.a) MUS.a.pause(); }
+for(const t of ["pointerdown","keydown"]) document.addEventListener(t,e=>{ if(e.target&&e.target.closest&&e.target.closest("#btn-music")) return; if(MUS.on&&(!MUS.a||MUS.a.paused)) musicStart(); },{capture:true});
 function introOff(){ try{ return localStorage.getItem("tethys.noIntro")==="1"; }catch(e){ return false; } }
 function setIntroOff(v){ try{ localStorage.setItem("tethys.noIntro",v?"1":"0"); }catch(e){} }
 // the chronicle's plate follows the latest moment in the log: story events, rolls and their outcomes, mishaps,
@@ -834,8 +841,9 @@ function crewRatings(c){ const dl=DLV[c.key]||0, ab=ABOVE[c.key]||[0,""], knows=
     <span class="k rate">ABOVE ${stars(ab[0])} · ${esc(ab[1])}</span>`; }
 function storyHTML(){
   // the whole chronicle (newest first); older lines scroll. Only the newest line is announced to screen readers.
-  const [now,...old]=G.story, [pk,palt]=HAS_PLATES?momentPlate():[null,""];
-  return `<div class="story ${pk?"withplate":""}" id="story">${pk?plateImg(pk,palt,"plate moment"):""}<h4>THE CHRONICLE</h4><p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
+  const dp=UI.dplate&&DELVE_HAS(UI.dplate[0])?UI.dplate:null;   // a delve on screen: its picture is the chronicle's moment
+  const [now,...old]=G.story, [pk,palt]=dp?[null,""]:HAS_PLATES?momentPlate():[null,""];
+  return `<div class="story ${pk||dp?"withplate":""}" id="story">${dp?`<img class="plate moment delveimg" src="${DELVE_ART[dp[0]]}" alt="${esc(dp[1])}">`:pk?plateImg(pk,palt,"plate moment"):""}<h4>THE CHRONICLE</h4>${belowTale()?`<p class="below">${esc(belowTale())}</p>`:""}<p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
 }
 function paintStory(){ const el=document.getElementById("story"); if(el) el.outerHTML=storyHTML(); }
 function shipCard(s){
@@ -904,6 +912,46 @@ function scanSig(r){ const hz=HAZARDS[r.hz]||{};
   if((hz.dmg||0)>=2) return ["scan-danger","jagged noise: something in there is awake"];
   if(r.find==="WPN"||r.find==="HULL") return ["scan-loot","sharp peaks: dense old metal"];
   return ["scan-calm","a soft, even wave: light salvage"]; }
+const SIG_SHORT={"scan-core":"great pulse","scan-danger":"jagged noise","scan-loot":"sharp peaks","scan-calm":"soft wave"};
+// a delve button: the leader's bonus against the search DC, and the hazard DC (the same roll, plus their guard, must reach it)
+function partyLbl(s,i,r,size,pre){ const [sm,gm]=delveChecks(G,s,i,r,crewMods(s,"DIG",null,false)), g=sumM(gm), adv=delveMode(size,s)==="adv";
+  return `${pre} · ${adv?"adv":"dis"} d20${fmtM(sumM(sm))} vs DC ${r.sdc} · hazard DC ${r.hdc}${g?` (+${g})`:""}`; }
+const climbLbl=(s,i,d,light,pre)=>`${pre} · ${delveMode(d.crew.length,s)==="adv"?"adv":"dis"} d20${fmtM(sumM(climbMods(G,s,i,d,light)))} vs DC ${TOUR.ESC.DC}`;
+// the delve console's 8-bit map tile for a chamber, by its state on the track
+const mapTile=(cls,r)=>isVault(r.kind)?({ok:"map-vault-open",climb:"map-sand",bad:"map-hurt",gone:"map-gone"}[cls]||"map-vault"):({gone:"map-gone",ok:"map-found",here:"map-here",climb:"map-sand",bad:"map-hurt"}[cls]||"map-dark");
+// two frames that blink (the ping, the static, the crawling wave)
+const flick=(a,b,c,alt)=>`<span class="flick ${c}">${inst(a,c,alt)}${inst(b,c+" fb")}</span>`;
+// the sensor reads the chamber ahead: bars, a wave, a radar ping; static when something is awake; flat when the delve is over
+function sensorHTML(k){ const n={"scan-core":4,"scan-loot":3,"scan-calm":1}[k]||0, w={"scan-core":"pulse","scan-loot":"peaks","scan-danger":"noise","scan-calm":"calm"}[k];
+  return `<div class="sensor" aria-label="Sensor: ${k?SIG_SHORT[k]:"no signal"}">${k==="scan-danger"?flick("sens-fizz-a","sens-fizz-b","sens","static"):inst("sens-"+n,"sens",n+" bars")}${w?flick(`wave-${w}-a`,`wave-${w}-b`,"wave",w):inst("wave-calm-a","wave","flat")}${k==="scan-core"?flick("sens-ping-a","sens-ping-b","sens","a blip"):inst("sens-ping-a","sens","empty scope")}</div>`; }
+// the console frames stretch around their content: border-image from the cut sprites (slice = the window edges in the sprite, x1.3)
+(function consoleStyle(){ if(typeof INST_ART==="undefined"||!INST_ART["dcon-top"]) return;
+  const fr=(sel,k,sl,fill)=>`${sel}{border-style:solid!important;border-width:${sl.map(v=>Math.round(v*1.3)+"px").join(" ")}!important;border-image:url(${INST_ART[k]}) ${sl.join(" ")}${fill?" fill":""} / ${sl.map(v=>Math.round(v*1.3)+"px").join(" ")} stretch!important;image-rendering:pixelated}`;
+  const st=document.createElement("style");
+  st.textContent=fr(".box.delve.con .dcon-head","dcon-top",[60,32,18,30],true)+fr(".box.delve.con .dsteps","dcon-mid",[16,35,19,28],true)+fr(".box.delve.con .dplate","dcon-bezel",[14,15,16,14],false)+fr(".box.delve.con .xsec","dcon-bezel",[14,15,16,14],false)+fr(".box.delve.con .comms","dcon-mid",[16,35,19,28],true);
+  if(typeof CASE_ART!=="undefined") st.textContent+=`.overlay .box.delve.con,#stage .overlay .box.delve.con,#phone .overlay .box.delve.con{background:url(${CASE_ART.left}) left top/34px 100% no-repeat,url(${CASE_ART.right}) right top/48px 100% no-repeat,url(${CASE_ART.tile}) center top/160px auto repeat,#3a332a!important}
+  .box.delve.con::before{display:none!important}`;
+  document.head.appendChild(st); })();
+// the delve console's comms screen: what the leader radios up from the chamber, in their own words
+const FIND_TALK={HULL:"scrap plating that might work as a hull piece",WPN:"a gun mount we can bolt on",BST:"sail cloth and rigging, good for a boost",DFT:"a gyro that could steady our drift",ENG:"an energy cell, still warm",PARTS:"spare parts, a whole crate",PART:"a spare part",RELIC:"IT'S A RELIC. Pulling it out now"};
+function comms(d,sh,E){ const nm=k=>CREW_BY[k].name, last=d.steps[d.steps.length-1], who=last?last.lead:sh.crew[(d.crew||[0])[0]]?.key;
+  const say=(k,t)=>`<span class="who">▸ ${esc(k?nm(k):"P"+d.pid)}:</span> ${esc(t)}`;
+  const room=r=>ROOMS[r.kind].name.toLowerCase(), find=x=>{ const b=baseItem(x), r=rarity(x); return (r==="vrare"?"a masterwork: ":r==="rare"?"old-world make: ":"")+(FIND_TALK[b]||ITEM_NAMES[x]); };
+  if(d.end==="escaped") return say(who,"We're out! The vault is sand behind us.");
+  if(d.end==="buried") return say(who,`The sand got us. ${d.lost?"We lost "+ITEM_NAMES[d.lost]+". ":""}I'm hurt, coming up.`);
+  if(d.end==="fail"||d.end==="trap") return say(who,last&&last.hz?HAZARDS[last.hz].fail+" Pull us out!":"It was rigged. Pull us out!");
+  if(d.end==="out") return say(who,d.haul.length?"Back aboard. Stow the haul.":"Back aboard. Nothing worth the climb.");
+  if(d.end==="clean") return say(who,"Nothing left down here. Stripped to the keel.");
+  if(E&&last&&last.climb) return say(who,last.dash?"Running! All the way up!":last.up?`Climbing! ${E.left} to go, the sand is coming.`:"Stuck! The sand is at our knees!");
+  if(E) return say(who,"The wreck is waking up. We climb, now!");
+  if(!last) return say(who,`We're in. ${ROOMS[d.plan[d.at].kind].name}. Reading the next door.`);
+  if(last.ok) return say(who,`${ROOMS[last.kind].name}. Found ${find(last.find)}${last.stash?", and somebody's dropped haul":""}.`);
+  if(last.out==="hurt") return say(who,`${HAZARDS[last.hz].fail} I'm hit!`);
+  return say(who,`${ROOMS[last.kind].name}. Nothing yet, still looking.`); }
+// the room's description belongs in the chronicle: the viewer's own live delve adds a line on top
+function belowTale(){ if(!G||typeof INST_ART==="undefined") return ""; const s=S(G), d=UI.report||(G.st==="delve"&&s.party&&!hiddenFor(s.pid)?s.party:null);
+  if(!d||d.end) return ""; const r=d.plan[Math.min(d.at,d.plan.length-1)];
+  return d.esc?"Below: the hull groans and turns; the dune pours down the shafts.":`Below, ${theRoom(r.kind)}: ${ROOMS[r.kind].text} ${HAZARDS[r.hz].text}`; }
 const scanBox=(r,text)=>{ const [k,w]=scanSig(r); return `<div class="scanrow">${inst(k,"scan","delve scanner")}<div><b class="sig">SIGNAL · ${w.toUpperCase()}</b><br>${text}</div></div>`; };
 function fixNavSide(){
   const s=S(G); if(navOption(s,UI.speed,UI.side)) return;
@@ -973,15 +1021,15 @@ function actionsHTML(){
       p=`THE WRECK WAKES · CLIMB! ${E.left} CHAMBER${E.left>1?"S":""} TO GO, ${E.clock} TURN${E.clock===1?"":"S"} OF SAND`;
       sub=`Climb DC ${TOUR.ESC.DC}: a success climbs 2 chambers; 6 over (or a natural 20) dashes all the way out; a natural 1 costs 2 turns of sand. ${hv?`The relic is heavy (−${TOUR.ESC.HEAVY}): drop it to climb light, but the sand takes it. `:""}${two?"Two below: advantage.":"One below: disadvantage."} Yol hands +${TOUR.FIT}${s.cls==="HAULER"?", the crane +"+TOUR.CRANE.HAULER:""}. If the sand runs out: ${hv?"the relic is lost":"the best find is lost"} and the leader is hurt.`;
       rows.push(`<div class="btnrow"><span class="lab">PARTY</span>${d.crew.map(i=>{ const m=sumM(climbMods(G,s,i,d)); return `<span class="flag">${CREW_BY[s.crew[i].key].name}${CREW_BY[s.crew[i].key].f==="WIND"?" ★":""} · climb ${fmtM(m)}</span>`; }).join("")}</div>`);
-      rows.push(`<div class="btnrow">${d.crew.map(i=>{ const o=climbOdds(G,s,i); return btn("CLIMB:"+(i+1),`${CREW_BY[s.crew[i].key].name} leads the climb · ${o.up}% up · ${o.out}% out in time`,"go",L); }).join("")}</div>`);
-      if(hv) rows.push(`<div class="btnrow">${d.crew.map(i=>{ const o=climbOdds(G,s,i,true); return btn("DROP:"+(i+1),`Drop the relic, ${CREW_BY[s.crew[i].key].name} leads · ${o.out}% out in time`,"",L); }).join("")}</div>`);
+      rows.push(`<div class="btnrow">${d.crew.map(i=>{ return btn("CLIMB:"+(i+1),climbLbl(s,i,d,false,`${CREW_BY[s.crew[i].key].name} leads the climb`),"go",L); }).join("")}</div>`);
+      if(hv) rows.push(`<div class="btnrow">${d.crew.map(i=>{ return btn("DROP:"+(i+1),climbLbl(s,i,d,true,`Drop the relic, ${CREW_BY[s.crew[i].key].name} leads`),"",L); }).join("")}</div>`);
       break; }
     { const d=s.party, r=d.plan[d.at], hz=HAZARDS[r.hz], haul=d.haul.map(x=>ITEM_NAMES[x]).join(", "), two=d.crew.length>1;
       p=`THE PARTY IS IN CHAMBER ${d.at+1} OF ${d.plan.length}: ${ROOMS[r.kind].name.toUpperCase()}`;
       rows.push(scanBox(r,`Search DC ${r.sdc}. ${esc(hz.name)}: a roll below ${r.hdc} springs it and hurts the leader.`));
       sub=`${tomaTech(s)?(two?"Two below: advantage in the dark; the ship is short-handed aboard this turn.":"One below: advantage in the dark (old-world suits), and advantage aboard."):two?"Two below: the leader rolls with advantage, but the ship has disadvantage aboard.":"One below: the roll has disadvantage, but the ship has advantage aboard."} Who leads?`;
       rows.push(partyRow(s,d.crew,r));
-      rows.push(`<div class="btnrow">${d.crew.map(i=>{ const o=partyOdds(G,s,i,r); return btn("WORK:"+(i+1),`${CREW_BY[s.crew[i].key].name} leads · ${o.find}% find · ${o.hurt}% hurt`,"go",L); }).join("")}${btn("OUT",haul?`Climb out with the haul (${haul})`:"Climb out empty-handed","",L)}</div>`); break; }
+      rows.push(`<div class="btnrow">${d.crew.map(i=>{ return btn("WORK:"+(i+1),partyLbl(s,i,r,d.crew.length,`${CREW_BY[s.crew[i].key].name} leads`),"go",L); }).join("")}${btn("OUT",haul?`Climb out with the haul (${haul})`:"Climb out empty-handed","",L)}</div>`); break; }
     case "loot": { const it=G.loot.item, bi=baseItem(it), rr=isRare(it), tr=tier(it), sp=smallHull(s)?TOUR.SMALL.PIECE:0, leg=G.tour.great, more=(G.loot.rest||[]).length;
       p=it==="RELIC"?(leg?"LOOT · A RELIC: A LEGENDARY ENERGY CORE":"LOOT · A RELIC: AN OLD-WORLD ENERGY CORE"):`LOOT · A ${tr===3?"VERY RARE ":rr?"RARE ":""}${PIECE_NAMES[bi].toUpperCase()} PIECE`; if(more) p+=` · ${more} MORE TO SORT`;
       rows.push(lootCards([it],true));
@@ -1022,8 +1070,8 @@ function wreckRows(s,L){
   const ok=delvers(s), sel=(UI.party||[]).filter(i=>ok.includes(i)).slice(0,2), mods=crewMods(s,"DIG",null,false);
   out.push(`<div class="btnrow"><span class="lab">PARTY</span>${s.crew.map((c,i)=>{ const [sm,gm]=delveChecks(G,s,i,r,mods), g=sumM(gm), on=sel.includes(i);
     return `<button data-ui="partypick" data-v="${i}" id="party-${i}" class="${on?"sel":""}" aria-pressed="${on}" ${ok.includes(i)?"":"disabled"}>${sel[0]===i&&sel.length>1?"LEADS: ":""}${CREW_BY[c.key].name}${gm[0][0]?" ★":""} · search ${fmtM(sumM(sm))}${g?` · guard +${g}`:""}${c.hurt>0?" · hurt":""}</button>`; }).join("")}</div>`);
-  const left=s.crew.length-sel.length, act=left>=crewToAct(s), o=sel.length?partyOdds(G,s,sel[0],r,sel.length):null;
-  out.push(`<div class="btnrow">${sel.length?btn("DELVE:"+sel.map(i=>i+1).join(","),`Send ${sel.map(i=>CREW_BY[s.crew[i].key].name).join(" and ")} down · ${o.find}% find · ${o.hurt}% hurt`,"go",L):`<span class="dim">Pick 1 or 2 delvers (the first picked leads).</span>`}
+  const left=s.crew.length-sel.length, act=left>=crewToAct(s), o=null;
+  out.push(`<div class="btnrow">${sel.length?btn("DELVE:"+sel.map(i=>i+1).join(","),partyLbl(s,sel[0],r,sel.length,`Send ${sel.map(i=>CREW_BY[s.crew[i].key].name).join(" and ")} down`),"go",L):`<span class="dim">Pick 1 or 2 delvers (the first picked leads).</span>`}
     <span class="dim">${sel.length?`${tomaTech(s)?(sel.length>1?"Two below: advantage in the dark, and the ship is short-handed aboard this turn.":"One below: advantage in the dark (old-world suits) and advantage aboard."):sel.length>1?"Two below: advantage in the dark, disadvantage aboard.":"One below: disadvantage in the dark, advantage aboard."} ${left} stay aboard: ${act?"the ship can still plan ENG or ATK each turn":"too few to sail or fight while the party is down"}. Anchored, it is +2 to hit.`:""}</span></div>`);
   return out;
 }
@@ -1078,25 +1126,33 @@ function delveOverlay(d,live,ctrl){
   else if(!live&&last&&last.out==="hurt"){ k="delve-"+last.hz; alt=HAZARDS[last.hz].name; title=`${HAZARDS[last.hz].fail.toUpperCase()} ${nm(last.lead)} IS HURT`; }
   else if(!live&&last){ k="delve-"+last.kind; alt=ROOMS[last.kind].name; title=last.ok?`FOUND: ${ITEM_NAMES[last.find].toUpperCase()} · THE PARTY WAITS IN CHAMBER ${d.at+1}`:`NOTHING YET IN ${theRoom(last.kind).toUpperCase()} · THE PARTY WAITS`; }
   else { k="delve-"+room.kind; alt=ROOMS[room.kind].name; title=`P${d.pid} · ${DEPTH_NAMES[d.depth].toUpperCase()} WRECK · CHAMBER ${d.at+1} OF ${d.plan.length}`; }
+  const CON=typeof INST_ART!=="undefined"&&!!INST_ART["dcon-top"];   // the delve console (sheet S): framed screens, 8-bit map, sensor
   const done=i=>d.steps.find(x=>x.i===i&&x.ok), tried=i=>d.steps.filter(x=>x.i===i);
+  const clsOf=[];
   const track=d.plan.map((r,i)=>{ const st=done(i), here=!d.end&&i===d.at, known=i<d.start||st||here||isVault(r.kind);
-    const t=tried(i), lastT=t[t.length-1], cls=i<d.start?"gone":E&&here?"climb":st?"ok":here?"here":lastT?"bad":"dark";
-    const what=i<d.start?"stripped":st?ITEM_NAMES[st.find]+(st.stash?" + a dropped haul":""):here?`${ITEM_NAMES[r.find]} · ${HAZARDS[r.hz].name}`:lastT?HAZARDS[r.hz].name+"!":"?";
-    return `<div class="ch ${cls}"><b>${i+1}${known?" · "+esc(ROOMS[r.kind].name):""}</b><span>${esc(what)}</span></div>`; }).join('<span class="down">▸</span>');
+    const t=tried(i), lastT=t[t.length-1], cls=i<d.start?"gone":E&&here?"climb":st?"ok":here?"here":lastT?"bad":"dark"; clsOf.push(cls);
+    const what=i<d.start?"stripped":st?ITEM_NAMES[st.find]+(st.stash?" + a dropped haul":""):here?`signal: ${SIG_SHORT[scanSig(r)[0]]}`:lastT?HAZARDS[r.hz].name+"!":"?";
+    return `<div class="ch ${cls}">${CON?inst(mapTile(cls,r),"tile",ROOMS[r.kind].name):""}<b>${i+1}${known?" · "+esc(ROOMS[r.kind].name):""}</b><span>${esc(what)}</span></div>`; }).join('<span class="down">▸</span>');
   const steps=d.steps.map(x=>x.climb?`<div><span class="${x.ok?"ok":"bad"}">${esc(nm(x.lead))} leads the climb${x.drop?" (the relic dropped)":""} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.dash?"✓ a mad dash, all the way up!":x.up?`✓ ${x.up} up`:x.die===1?"✗ the sand surges":"✗ stuck"}${x.left?` · ${x.left} to go, ${x.clock} turn${x.clock===1?"":"s"} of sand`:" · OUT!"}</span></div>`:`<div><span class="${x.ok?"ok":x.out==="hurt"?"bad":"dim"}">${esc(nm(x.lead))} leads in ${esc(theRoom(x.kind))} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.ok?`✓ ${esc(ITEM_NAMES[x.find])}${x.stash?" + a dropped haul":""}${x.clean&&!isRare(x.find)?" +1 part":""}`:x.out==="hurt"?`✗ ${esc(HAZARDS[x.hz].name.toLowerCase())}! hurt`:"nothing yet"}</span></div>`).join("");
   const haul=d.end==="fail"||d.end==="trap"?[]:d.haul, down=d.end?"":(d.crew||[]).map(i=>nm(sh.crew[i].key)).join(" and ");
-  return `<div class="overlay delve"><div class="box delve" style="--c:${col}">
-    <div class="dplate ${pc}">${delvePlate(k,alt)}</div><h2 class="${pc==="lift"?"gild":d.end==="buried"||d.end==="fail"?"lost":""}">${esc(title)}</h2>
-    ${!d.end?`<p class="dim">${E?`The hull groans and turns; the dune pours down the shafts.${down?` ${esc(down)} climb${(d.crew||[]).length>1?"":"s"} with the haul.`:""}`:`${esc(ROOMS[room.kind].text)} ${esc(HAZARDS[room.hz].text)}${down?` Down there: ${esc(down)}.`:""}`}</p>`:""}
+  const XV=CON&&typeof XSEC_ART!=="undefined"&&XSEC_ART[d.plan.length], X=XV&&XV[[...d.plan.map(r=>r.kind).join("")].reduce((h,c)=>h*31+c.charCodeAt(0)>>>0,7)%XV.length];   // one of the pictures, fixed per wreck   // the wreck in cross-section: a pulsing square marks the party's chamber
+  const xs=X?`<img src="${X.src}" alt="The wreck in cross-section: the ship above, ${d.plan.length} chambers below">${X.rects.map((q,i)=>`<i class="xch ${clsOf[i]}" style="left:${q[0]}%;top:${q[1]}%;width:${q[2]}%;height:${q[3]}%"></i>`).join("")}`:"";
+  if(CON) UI.dplate=[k,alt];          // the console has no room for the picture: it goes to the chronicle, like the events above
+  const h2=`<h2 class="${pc==="lift"?"gild":d.end==="buried"||d.end==="fail"?"lost":""}">${esc(title)}</h2>`;
+  const sig=d.end?null:E?"scan-danger":scanSig(room)[0];
+  return `<div class="overlay delve"><div class="box delve${CON?" con":""}" style="--c:${col}" data-l="${live?"DELVE":"DELVE REPORT"} · P${d.pid} · ${esc(DEPTH_NAMES[d.depth].toUpperCase())} WRECK">
+    ${CON?`<div class="dcon-head">${h2}</div>`:`<div class="dplate ${pc}">${delvePlate(k,alt)}</div>${h2}`}
+    ${!d.end&&!CON?`<p class="dim">${E?`The hull groans and turns; the dune pours down the shafts.${down?` ${esc(down)} climb${(d.crew||[]).length>1?"":"s"} with the haul.`:""}`:`${esc(ROOMS[room.kind].text)} ${esc(HAZARDS[room.hz].text)}${down?` Down there: ${esc(down)}.`:""}`}</p>`:""}
     ${E&&!d.end?`<div class="sclock ${E.clock<=1?"low":""}" aria-label="Sand clock"><span>SAND</span>${Array.from({length:E.clock0},(_,i)=>`<i class="pip ${i<E.clock?"on":""}"></i>`).join("")}<span>${E.clock} turn${E.clock===1?"":"s"} left · ${E.left} chamber${E.left>1?"s":""} to climb${d.haul.includes("RELIC")?" · the relic is heavy":""}</span></div>`:""}
-    <div class="dtrack" aria-label="The wreck, chamber by chamber"><div class="ch top"><b>${esc(shipName(sh))}</b><span>${d.end?"on the sand":"anchored above"}</span></div><span class="down">▸</span>${track}</div>
+    ${xs?`<div class="dmap"><div class="xsec">${xs}</div><div class="dside"><div class="comms" aria-live="polite">${comms(d,sh,E)}</div>`:""}${xs?"":`<div class="dtrack" aria-label="The wreck, chamber by chamber"><div class="ch top">${CON?inst("map-ship","tile","the ship"):""}<b>${esc(shipName(sh))}</b><span>${d.end?"on the sand":"anchored above"}</span></div><span class="down">▸</span>${track}</div>`}
+    ${CON?sensorHTML(sig):""}${xs?"</div></div>":""}
     ${steps?`<div class="dsteps">${steps}</div>`:""}
-    <p class="dhaul">${haul.length?`<span class="dim">THE HAUL</span>${lootCards(haul)}`:!d.end?"Nothing found yet.":d.end==="fail"&&d.dropped?`${d.dropped} find${d.dropped>1?"s":""} left in the dark for the next crew through.`:"Empty-handed."}</p>
+    <p class="dhaul">${haul.length?`<span class="dim">THE HAUL</span>${lootCards(haul)}`:CON&&!d.end?""+"":!d.end?"Nothing found yet.":d.end==="fail"&&d.dropped?`${d.dropped} find${d.dropped>1?"s":""} left in the dark for the next crew through.`:"Empty-handed."}</p>
     ${ctrl?`<div class="dctrl">${ctrl}</div>`:""}
-    ${live?"":`<button class="${ctrl?"":"go"}" data-ui="delveclose" id="btn-delve-close">${ctrl?"Close and sort the haul below":"Back to the map"}</button>`}</div></div>`;
+    ${live?"":`<button class="${ctrl?"":"go"}" data-ui="delveclose" id="btn-delve-close">${ctrl?"Close and sort the haul below":"Back to the map"}</button>`}${CON?inst("dcon-bot","dcon-foot"):""}</div></div>`;
 }
 function renderGame(){
-  let overlay="";
+  let overlay=""; UI.dplate=null;
   const s=S(G);
   if(UI.report&&!G.lastDelve&&G.st!=="loot") UI.report=null;
   const liveParty=G.st==="delve"&&s.party&&!hiddenFor(s.pid);
@@ -1191,6 +1247,7 @@ app.addEventListener("click",async e=>{
       UI.pickCrew=pk; break; }
     case "clearcrew": UI.pickCrew=[]; break;
     case "begin": UI.handoff=false; break;
+    case "music": musicToggle(); break;
     case "speed": UI.speed=+v; fixNavSide(); break;
     case "side": UI.side=+v; break;
     case "heading": UI.heading=+v; break;

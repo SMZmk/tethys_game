@@ -177,3 +177,92 @@ body{background-color:var(--wall);
 .cm.usable button[data-m^="O:"]{color:#fff1c8;background-color:transparent;filter:drop-shadow(0 0 6px #ffcf4a88)}
 details.help{background:var(--wall2);border:2px solid #0c0804;box-shadow:inset 0 1px 0 #ffd89014}
 body:has(.app.hudmode[data-hud=phone]){padding-inline:0}
+/* the delve report: another green screen of the bridge, the plate a framed sepia feed; on a phone the porthole grows to hold it (no inner scrollbar) */
+#stage .overlay.delve,#phone .overlay.delve{background:#0c0804ee;padding:8px}
+#stage .overlay .box.delve,#phone .overlay .box.delve{position:relative;border:2px solid #2e8a50;border-radius:5px;padding:18px 10px 10px;
+  background:radial-gradient(ellipse 90% 80% at 50% 45%,#0b2616,var(--ph-bg) 85%);
+  box-shadow:inset 0 0 18px #000c,0 0 0 2px #0c0804,0 0 0 5px var(--bezel-hi),0 0 0 8px var(--bezel),0 0 0 9px #0c0804,0 0 16px #3dff7a33;
+  --ink:var(--ph);--dim:var(--ph-dim);--line:var(--ph-line);--line-hi:#2e8a50;--good:#b8ff8a;--bad:#ff8a5a;color:var(--ph);text-shadow:0 0 4px #3dff7a55}
+#stage .overlay .box.delve::before,#phone .overlay .box.delve::before{content:attr(data-l);position:absolute;left:8px;top:4px;font-family:var(--f-pix);font-size:7px;letter-spacing:1px;color:var(--ph-dim);text-shadow:none}
+#stage .overlay .box.delve::after,#phone .overlay .box.delve::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:4px;background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px)}
+#stage .box.delve .dplate,#phone .box.delve .dplate{border:3px solid var(--bezel);outline:1px solid #2e8a50;box-shadow:0 0 0 1px #0c0804,0 0 14px #3dff7a33}
+#stage .box.delve .dtrack .ch,#phone .box.delve .dtrack .ch{background:#03140a}
+#stage .box.delve .dsteps,#phone .box.delve .dsteps{background:#020a05;border:1px solid #0f3a20;padding:4px 6px}
+#stage .box.delve .dctrl,#phone .box.delve .dctrl{border-top-color:var(--ph-line)}
+#stage .overlay.delve{scrollbar-width:thin;scrollbar-color:#2e8a50 transparent}
+#phone .ps-port:has(.overlay.delve){aspect-ratio:auto!important;background:#0c0804}
+#phone .ps-port:has(.overlay.delve)>#ovl{position:relative;inset:auto}
+#phone .ps-port #ovl>.overlay.delve{position:relative;inset:auto;overflow:visible;display:block;background:#0c0804}
+#phone .ps-port:has(.overlay.delve)>img.slice,#phone .ps-port:has(.overlay.delve)>canvas#map,#phone .ps-port:has(.overlay.delve)>#hud{visibility:hidden}
+#phone .overlay .box.delve{margin:4px auto}
+#phone .box.delve .delveimg{max-height:none}
+/* the delve console (sheet S): a riveted metal case; the title in the top cap's window, the picture in a bezel, the 8-bit map,
+   the sensor row, the log in a framed screen, the speaker plate at the foot (frames drawn by ui.js's consoleStyle) */
+.overlay .box.delve.con,#stage .overlay .box.delve.con,#phone .overlay .box.delve.con{background:linear-gradient(180deg,#4a4236,#3a342a 40%,#2c261e);border:2px solid #0c0804;border-radius:8px;
+  box-shadow:inset 0 1px 0 #ffffff22,inset 0 0 22px #000a,0 0 0 2px var(--brass),0 0 0 4px #0c0804,4px 6px 0 3px #0009;padding:6px 8px 4px;gap:8px;
+  --ink:#f0dcb0;--dim:#c9b48a;--line:#6a5a40;--good:#b8ff8a;--bad:#ff8a5a;color:#f0dcb0;text-shadow:0 1px 0 #000a}
+.box.delve.con::before,.box.delve.con::after{display:none!important}
+.box.delve.con .dcon-head{position:relative;display:flex;flex-direction:column;justify-content:center;padding:5px 4px 3px;margin:0 -4px}
+.box.delve.con .dcon-head h2{font-size:clamp(9px,2.4vw,13px)!important}
+.box.delve.con .dcon-head h2{color:var(--ph);text-shadow:0 0 6px #3dff7a88;line-height:1.35}
+.box.delve.con .dcon-head h2.gild{color:#ffd24a;text-shadow:0 0 8px #ffd24a90}
+.box.delve.con .dcon-head h2.lost{color:var(--bad)}
+.box.delve.con .dplate{box-shadow:none!important;outline:0!important;padding:0;background:#0c0804}
+.box.delve.con .dplate .delveimg{max-height:34vh}
+.box.delve.con .dtrack{justify-content:center;gap:2px}
+.box.delve.con .dtrack .ch{flex:0 1 70px;min-width:58px;align-items:center;text-align:center;background:#1a1610;border-width:2px;font-size:12px;padding:3px}
+.box.delve.con .dtrack .ch b{font-size:12px}
+.box.delve.con .dtrack .down{font-size:10px}
+img.inst.tile{width:52px;height:52px;margin-bottom:2px;border:1px solid #0c0804}
+.box.delve.con .dsteps{background:none;padding:2px 4px;color:var(--ph);text-shadow:0 0 4px #3dff7a55;font-size:13px}
+.box.delve.con .dsteps .ok{color:#b8ff8a} .box.delve.con .dsteps .dim{color:var(--ph-dim)}
+.sensor{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+img.inst.sens{height:64px;width:auto} img.inst.wave{height:64px;width:auto}
+.flick{position:relative;display:inline-block;line-height:0}
+.flick img.fb{position:absolute;left:0;top:0;animation:fframe .5s steps(1) infinite}
+@keyframes fframe{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.flick img.fb{animation:none;opacity:0}}
+img.inst.dcon-foot{width:calc(100% + 8px);margin:2px -4px 0;height:auto;max-height:90px;object-fit:fill}
+.box.delve.con .dctrl{border-top:2px solid #6a5a40}
+.box.delve.con .lcard{background:#1a1610}
+/* the wreck in cross-section beside the map and the sensor (they wrap below it on a phone) */
+.box.delve.con .dmap{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.box.delve.con .xsec{position:relative;flex:0 1 300px;max-width:100%;line-height:0;background:#000}
+.xsec img{width:100%;height:auto;display:block;image-rendering:pixelated}
+.xsec .xch{position:absolute;box-sizing:border-box;pointer-events:none}
+.xsec .xch.here,.xsec .xch.climb{border:3px solid #ff9a2a;background:#ff9a2a33;box-shadow:0 0 10px #ff9a2a,inset 0 0 10px #ff9a2a88;animation:xpulse 1s ease-in-out infinite alternate}
+.xsec .xch.climb{border-color:#ffd24a}
+.xsec .xch.ok::after,.xsec .xch.bad::after{position:absolute;right:3px;top:2px;font-family:var(--f-pix);font-size:10px;line-height:1}
+.xsec .xch.ok::after{content:"✓";color:#b8ff8a;text-shadow:0 0 4px #000}
+.xsec .xch.bad::after{content:"✗";color:#ff8a5a;text-shadow:0 0 4px #000}
+.xsec .xch.ok{border:2px solid #b8ff8a88}
+.xsec .xch.gone{background:#000a}
+@keyframes xpulse{from{opacity:.55;transform:scale(.97)}to{opacity:1;transform:scale(1.03)}}
+@media (prefers-reduced-motion:reduce){.xsec .xch.here,.xsec .xch.climb{animation:none}}
+.box.delve.con .dside{flex:1 1 220px;display:flex;flex-direction:column;gap:8px;min-width:0}
+/* less brown: the console's case hugs its screens; the comms screen talks in amber */
+.overlay .box.delve.con,#stage .overlay .box.delve.con,#phone .overlay .box.delve.con{padding:4px 5px 2px;gap:6px}
+.box.delve.con .dmap{gap:6px;align-items:stretch}
+.box.delve.con .dside{justify-content:space-between;gap:6px}
+.box.delve.con .comms{font-size:14px;line-height:1.3;color:#ffb347;text-shadow:0 0 6px #ff9a2a88;padding:2px 4px;min-height:3.9em}
+.box.delve.con .comms .who{color:#ffd28a}
+.box.delve.con .dhaul:empty{display:none}
+.story p.below{color:var(--ph-dim);font-style:italic}
+/* the console's case: rusty riveted wall plates with cable runs down both sides (stand-in until the painted wall arrives) */
+.overlay .box.delve.con,#stage .overlay .box.delve.con,#phone .overlay .box.delve.con{
+  background:
+    radial-gradient(circle at 6px 6px,#c9b08a 0 1.3px,#1a120a 1.8px 2.6px,transparent 3px) 0 0/72px 54px,
+    radial-gradient(circle at 66px 48px,#c9b08a 0 1.3px,#1a120a 1.8px 2.6px,transparent 3px) 0 0/72px 54px,
+    linear-gradient(90deg,#140d07 0 2px,#5a4a3433 2px 3px,transparent 3px) 0 0/72px 54px,
+    linear-gradient(180deg,#140d07 0 2px,#5a4a3433 2px 3px,transparent 3px) 0 0/72px 54px,
+    radial-gradient(ellipse 40% 18% at 22% 30%,#7a3e1c55,transparent 70%),
+    radial-gradient(ellipse 30% 25% at 80% 62%,#8a4a2055,transparent 70%),
+    radial-gradient(ellipse 50% 14% at 40% 88%,#6a361a44,transparent 70%),
+    radial-gradient(ellipse 20% 30% at 12% 70%,#9a562a33,transparent 70%),
+    linear-gradient(180deg,#3e362c,#352d24 50%,#2b241c)}
+.overlay .box.delve.con::before,#stage .overlay .box.delve.con::before,#phone .overlay .box.delve.con::before{display:block!important;content:""!important;position:absolute;inset:0!important;left:0!important;top:0!important;pointer-events:none;z-index:0;border-radius:6px;
+  background:
+    linear-gradient(90deg,transparent 0 3px,#1a120a 3px 4px,#4a3a28 4px 6px,#8a7050 6px 7px,#3a2c1e 7px 9px,#1a120a 9px 10px,transparent 10px) left top/14px 100% no-repeat,
+    linear-gradient(90deg,transparent 0 4px,#1a120a 4px 5px,#3a2c1e 5px 7px,#8a7050 7px 8px,#4a3a28 8px 10px,#1a120a 10px 11px,transparent 11px) right top/14px 100% no-repeat}
+.box.delve.con>*{position:relative;z-index:1}
+.box.delve.con .dhaul>.dim{display:inline-block;background:#0c0804d8;border:1px solid #6a5a40;border-radius:3px;padding:2px 6px;margin-bottom:4px;font-family:var(--f-pix);font-size:8px;color:#ffb347;text-shadow:0 0 4px #ff9a2a88}
