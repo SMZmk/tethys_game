@@ -1195,6 +1195,10 @@ test("relic-core energy flows freely: a +2 core lets weapons go 0 -> 3 in one EN
   assert.strictEqual(s.core, 2); assert.strictEqual(L.ramp(s), 3);
   const t = sh(G, 1); assert.strictEqual(L.ramp(t), 1, "no core: one step a phase");
 });
+test("Toma tech: its short-handed spell aboard is a turn shorter; its lift saves a chamber of the vault climb", () => {
+  const G = tour(); const s = sh(G, 0); s.cls = "RELIC"; L.setTop(s, 2); assert.deepStrictEqual(s.top, { m: "dis", left: 1 });
+  s.cls = "DREAD"; L.setTop(s, 2); assert.strictEqual(s.top.left, 2); L.setTop(s, 1); assert.deepStrictEqual(s.top, { m: "adv", left: 2 });
+});
 test("relics are energy cores: keep, install for +1 energy (+2 legendary) or scrap; no energy pieces", () => {
   const G = tour(); const s = sh(G, 0); s.cls = "DREAD"; s.baseEnergy = L.CLASSES.DREAD.energy; G.st = "loot"; G.loot = { item: "RELIC", rest: [] };
   assert.deepStrictEqual(L.legal(G).filter(m => m.startsWith("LOOT:")).sort(), ["LOOT:ENG", "LOOT:KEEP", "LOOT:SCRAP"]);

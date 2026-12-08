@@ -1146,7 +1146,10 @@ function partyOdds(G,s,lead,r,size){
   return {find:Math.round(f/4),hurt:Math.round(h/4)};
 }
 // advantage or disadvantage on the ship's own rolls, set by the last delve roll, until the end of its next turn
-function setTop(s,n){ s.top={m:n>=2?"dis":"adv",left:2}; }
+// TOMA TECH: the Toma's old-world ship runs itself, so its short-handed spell aboard is a turn shorter, and its lift
+// carries the party one chamber up when the vault wakes
+const tomaTech=s=>s.cls==="RELIC";
+function setTop(s,n){ const m=n>=2?"dis":"adv"; s.top={m,left:m==="dis"&&tomaTech(s)?1:2}; }
 // After the party's action: back into the turn. On the turn it went in, the rest of the turn is spent (no NAV; ATK only
 // with 2 crew aboard). On later turns: with 2 crew aboard (or the party back on board), plan ENG or ATK; else the turn ends.
 function partyNext(G){
@@ -1184,7 +1187,7 @@ function workRoom(G,lead){
   G.roll={label:`DELVE: ${ln} (${mw}: ${a}·${b})`,sides:20,die,mods:sm.filter(x=>x[0]),total,vs:`DC ${r.sdc}`,ok:out==="find",pid:s.pid,nat:die===1||die===20?die:0};
   ev(G,{t:"roll",roll:{...G.roll},priv:s.pid});
   setTop(s,d.crew.length);
-  log(G,`Aboard, ${shipName(s)} rolls with ${s.top.m==="adv"?"advantage (more hands on deck)":"disadvantage (short-handed)"} until the end of its next turn.`,"",s.pid);
+  log(G,`Aboard, ${shipName(s)} rolls with ${s.top.m==="adv"?"advantage (more hands on deck)":"disadvantage (short-handed)"} until the end of ${s.top.left===1?"this turn (the Toma runs itself)":"its next turn"}.`,"",s.pid);
   const step={i:d.at,kind:r.kind,hz:r.hz,lead:s.crew[lead].key,mode,dice:[a,b],die,total,dc:r.sdc,hdc:r.hdc,guard:g,out,ok:out==="find"};
   d.steps.push(step);
   if(out==="hurt"){ const c=s.crew[lead]; c.hurt=TOUR.HURT; c.rest=Math.max(c.rest,TOUR.HURT);
@@ -1221,8 +1224,8 @@ function workRoom(G,lead){
 // A natural 1: the sand surges, a turn lost from the clock. Drop the relic to climb light (it is lost in the sand).
 // When the clock runs out the sand closes over the vault: the relic is lost, the leader hurt, the rest scrambles out.
 function vaultWakes(G,s,d){
-  const n=d.plan.length-d.start;
-  d.esc={left:n,clock:n+TOUR.ESC.SPARE,clock0:n+TOUR.ESC.SPARE,dropped:false};
+  const full=d.plan.length-d.start, n=Math.max(1,full-(tomaTech(s)?1:0));   // the Toma's lift: one chamber less to climb,
+  d.esc={left:n,clock:full+TOUR.ESC.SPARE,clock0:full+TOUR.ESC.SPARE,dropped:false};   // the sand as fast as ever
   log(G,`${d.depth===2?"The core is cracked open":"The vault is open"}! The wreck wakes: the hull groans and the dune pours in. ${n} chamber${n>1?"s":""} to climb, ${d.esc.clock} turns before the sand closes.`,"ok",s.pid);
   ev(G,{t:"order",pid:s.pid,priv:s.pid,text:"The wreck wakes!",rar:"relic"});
   G.lastDelve={...d,steps:d.steps.slice(),haul:d.haul.slice(),crew:d.crew.slice(),live:true};
@@ -1642,4 +1645,4 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={ramp,stageEnd,coreGain,engCeil,tier,hunter,climbOdds,climbMods,isRare,baseItem,rarity,heavy,theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={tomaTech,setTop,ramp,stageEnd,coreGain,engCeil,tier,hunter,climbOdds,climbMods,isRare,baseItem,rarity,heavy,theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
