@@ -288,3 +288,25 @@ text needs, then the bottom cap. Inside the middle: the map screen (the chambers
 where it stands) and, beside it, the sensor screen, which reads the next chamber: bars and a calm wave for light
 salvage, peaks and more bars for dense metal, the pulse with the ping blinking for a core, static and fizzle for
 an awake hazard. (No sound for now.)
+
+## Sheet T · The wreck in cross-section (3 screens, portrait 3:4, pixel style line)
+
+The empty space in the delve console becomes one big screen: a cut through the ground. Above, the ship anchored
+beside the wreck; below, the chambers hang from a shaft like roots, down to the vault. The game lays a **pulsing
+orange square** over the chamber the party is in, so the art itself has **no orange, no people in the chambers, no
+lettering**. Wrecks have 2, 3 or 4 chambers (shallow, buried, deep): one screen for each.
+
+Rules for all three, so the game can find the chambers:
+- **Portrait 3:4**, shown about 340 px wide on a phone. Same framing in all three.
+- **The ground line sits at one quarter of the height**, flat across the whole picture.
+- **Each chamber is a clear, separate rectangle** (a little wider than tall, about a fifth of the picture wide),
+  dark inside, with a bright outline, not overlapping anything. The vault is always the lowest one.
+- **One shaft** links them: from the hole in the wreck's hull straight down, then branching sideways like roots to
+  each chamber, a ladder in the vertical parts.
+- Leave a little empty margin all round.
+
+| Label / key | Prompt |
+|---|---|
+| **Shallow wreck** `xsec-2` | "8-bit pixel art, crisp square pixels, no anti-aliasing, only four colours: black, dark green, mid green, bright phosphor green; a cross-section through a desert, front view. Top quarter: a night sky and dunes; on the dune line a small futuristic sand ship with sails and skids, anchored beside the half-buried hull of a huge old-world wreck, a rope ladder from the ship into a cut hole in the wreck. Below the ground line, layers of sand and rock in stripes; from the hole a single shaft with a ladder goes down and branches like a root to two chambers: one rectangular chamber on the left, a third of the way down, and the vault at the bottom centre, a heavy round wheel-locked door inside its chamber. Nothing else in the chambers. No lettering." |
+| **Buried wreck** `xsec-3` | The same picture, same ship, same wreck and same ground line, but the shaft branches to **three** chambers: left a third of the way down, right half way down, the vault at the bottom centre. |
+| **Deep wreck** `xsec-4` | The same picture, but the shaft winds deeper through more rock layers to **four** chambers: left a third of the way down, right a little lower, left again lower still, and the vault at the very bottom centre. Old bones of other wrecks and roots of dead trees in the rock. |
