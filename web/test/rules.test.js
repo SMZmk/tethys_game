@@ -1149,6 +1149,23 @@ test("rare pieces: the vault's other find is rare, a clean search makes a piece 
   G.st = "loot"; G.loot = { item: "BST+", rest: [] }; s.parts = 0; L.apply(G, "LOOT:SCRAP"); assert.strictEqual(s.parts, 3);
   assert.deepStrictEqual(["PART", "WPN", "WPN+", "RELIC"].map(L.rarity), ["common", "piece", "rare", "relic"]);
 });
+test("pieces: hull +1 (rare +2); a natural 20 on a piece is a VERY RARE masterwork, +3 or 4 parts; relics are rarer", () => {
+  const G = tour(); const s = sh(G, 0); const h = s.maxHp;
+  G.st = "loot"; G.loot = { item: "HULL", rest: [] }; L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.maxHp, h + 1, "hull piece +1");
+  G.st = "loot"; G.loot = { item: "HULL+", rest: [] }; L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.maxHp, h + 3, "rare hull +2");
+  const w0 = s.upg.wpn; G.st = "loot"; G.loot = { item: "WPN++", rest: [] }; L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.upg.wpn, w0 + 3, "very rare +3");
+  G.st = "loot"; G.loot = { item: "DFT++", rest: [] }; s.parts = 0; L.apply(G, "LOOT:SCRAP"); assert.strictEqual(s.parts, 4);
+  assert.deepStrictEqual(["WPN++", "WPN+"].map(L.rarity), ["vrare", "rare"]);
+  const G2 = tour(); onWreck(G2, 0, false, w => ["BST", "DFT", "WPN", "HULL"].includes(planOf(G2, w)[0].find)); plan(G2, "ENG", "NAV", "ATK");
+  forceSeq(G2, [[20, 20], [20, 20]]); L.apply(G2, "DELVE:1,2");
+  assert.ok(sh(G2, 0).party.haul.some(x => L.tier(x) === 3), "a natural 20 on a piece: a masterwork");
+  assert.ok(L.TOUR.VAULT[0] < 55 && L.TOUR.STRAY[2] < 20, "relics are rarer");
+});
+test("the Trem hunts in the Olympic race: always engages, never sets a wreck as its goal", () => {
+  const G = tour(); const s = sh(G, 0); s.cls = "DREAD";
+  assert.ok(L.hunter(G, s)); G.active = 0; assert.strictEqual(L.aiPlan(G).engage, true);
+  s.cls = "SKIFF"; assert.ok(!L.hunter(G, s));
+});
 test("relics are energy cores: keep, install for +1 energy (+2 legendary) or scrap; no energy pieces", () => {
   const G = tour(); const s = sh(G, 0); G.st = "loot"; G.loot = { item: "RELIC", rest: [] };
   assert.deepStrictEqual(L.legal(G).filter(m => m.startsWith("LOOT:")).sort(), ["LOOT:ENG", "LOOT:KEEP", "LOOT:SCRAP"]);

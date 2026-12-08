@@ -175,7 +175,7 @@ details.help ul{margin:8px 0 0;padding-left:20px;font-size:18px;color:var(--dim)
 .dsteps{font-size:15px;line-height:1.25} .dsteps .ok{color:var(--good)} .dsteps .bad{color:var(--bad)}
 .dhaul{color:var(--ink)}
 /* loot by rarity: spare parts (bone), pieces (bronze), RARE pieces (verdigris: old-world patina), relics (gilt), legendary (white gold) */
-.r-common{--rc:#cdb894} .r-piece{--rc:#e0a850} .r-rare{--rc:#6fd8b4} .r-relic{--rc:#ffd24a} .r-legend{--rc:#fff4c8}
+.r-common{--rc:#cdb894} .r-piece{--rc:#e0a850} .r-rare{--rc:#6fd8b4} .r-vrare{--rc:#7ac8ff} .r-relic{--rc:#ffd24a} .r-legend{--rc:#fff4c8}
 .lcards{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
 .lcard{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border:2px solid var(--rc);background:#140d08;color:var(--rc);
   box-shadow:0 0 0 2px #0a0604,0 0 10px -2px var(--rc);font-size:17px;line-height:1.05;animation:lpop .45s cubic-bezier(.2,1.6,.4,1) both;animation-delay:var(--d,0s)}
@@ -193,8 +193,9 @@ img.bico{width:20px;height:20px;vertical-align:middle;margin:-4px 6px -4px 0;ima
 .lcard.r-common::after{display:none}
 .lcard.big{font-size:21px;padding:10px 16px 10px 10px} .lcard.big .ico{width:54px;height:54px} .lcard.big b{font-size:10px}
 .lcard.r-relic,.lcard.r-legend{background:radial-gradient(circle at 20px 50%,#4a3010,#140d08 70%)}
-.lcard.r-relic .ico,.lcard.r-legend .ico,.lcard.r-rare .ico-badge{animation:lglow 1.2s ease-in-out infinite alternate}
-.lcard.r-legend{animation:lpop .45s cubic-bezier(.2,1.6,.4,1) both,lpulse 1s ease-in-out .5s infinite alternate}
+.lcard.r-relic .ico,.lcard.r-legend .ico,.lcard.r-rare .ico-badge,.lcard.r-vrare .ico,.lcard.r-vrare .ico-badge{animation:lglow 1.2s ease-in-out infinite alternate}
+.lcard.r-vrare .ico-badge{filter:drop-shadow(0 0 3px #7ac8ff) hue-rotate(40deg)}
+.lcard.r-legend,.lcard.r-vrare{animation:lpop .45s cubic-bezier(.2,1.6,.4,1) both,lpulse 1s ease-in-out .5s infinite alternate}
 @keyframes lpop{0%{transform:scale(.2) rotate(-8deg);opacity:0}100%{transform:none;opacity:1}}
 @keyframes lshine{0%{transform:translateX(-120%)}45%,100%{transform:translateX(120%)}}
 @keyframes lglow{from{filter:drop-shadow(0 0 2px var(--rc))}to{filter:drop-shadow(0 0 7px var(--rc)) brightness(1.25)}}
