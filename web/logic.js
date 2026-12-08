@@ -1037,7 +1037,7 @@ const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],SRCH_DC:[9
   DEPTHS:{WASTE:[45,40,15],CANYON:[35,45,20],LABYRINTH:[10,35,55]},        // shallow, buried, deep (%) by map
   FAVOURITE:{SKIFF:"WASTE",HAULER:"LABYRINTH",DREAD:"CANYON",RELIC:"WASTE"},
   STING:{RELIC:"DRIFT",SKIFF:"DRIFT",DREAD:"WEAPONS",HAULER:"WEAPONS"}, HULK_ARMOR:2};
-const PIECES=["BST","DFT","WPN","HULL","ENG"];
+const PIECES=["BST","DFT","WPN","HULL"];   // pieces only buff a stat; energy comes from relics (old-world energy cores)
 const PIECE_NAMES={BST:"boost",DFT:"drift",WPN:"weapons",HULL:"hull",ENG:"energy",RELIC:"relic"};
 const DEPTH_NAMES=["shallow","buried","deep"];
 const isTour=G=>!!(G.cfg&&G.cfg.mode==="TOUR");
@@ -1058,9 +1058,9 @@ const tSeed=G=>G.tseed||G.seed;
 const ROOMS={
   BRIDGE:  {name:"Battleship bridge",find:["DFT","BST"],text:"Cracked screens, empty helm chairs, the dune pressing at the great windows."},
   MALL:    {name:"Ancient mall",find:["BST","DFT","HULL"],text:"Moving stairs stopped a thousand years ago; the dune pours in through the glass roof."},
-  FACTORY: {name:"Dead factory",find:["WPN","ENG","HULL"],text:"Hooks on chains, cold presses, a walkway over the dark."},
-  PYRAMID: {name:"Pyramid hold",find:["ENG","HULL"],text:"A pyramid of pale glass among the crates, lit from inside. Nobody knows what it was for."},
-  VENTS:   {name:"Air shafts",find:["BST","ENG"],text:"Two great fans, tall as a mast, still turning in the draught from the dune."},
+  FACTORY: {name:"Dead factory",find:["WPN","HULL"],text:"Hooks on chains, cold presses, a walkway over the dark."},
+  PYRAMID: {name:"Pyramid hold",find:["HULL","BST"],text:"A pyramid of pale glass among the crates, lit from inside. Nobody knows what it was for."},
+  VENTS:   {name:"Air shafts",find:["BST","DFT"],text:"Two great fans, tall as a mast, still turning in the draught from the dune."},
   GATES:   {name:"The gates",find:["WPN","HULL"],text:"Barred gates and a bolt as long as a ship. Somebody wanted to keep something in."},
   VAULT:   {name:"Vault",find:["RELIC"],text:"A wheel-locked door at the bottom of the wreck, half a ship thick. Something old waits behind it."},
   CORE:    {name:"The core",find:["RELIC"],text:"The wreck's heart, fallen on its side in a nest of cables. It still glows."}};
@@ -1273,28 +1273,30 @@ function finishParty(G){
   partyNext(G);
 }
 // stat levels: bst/dft/wpn in s.upg (roll bonuses), hull and energy direct. Small hulls gain 3 levels a piece,
-// big hulls one level. Energy is flexible, so it costs two pieces per point on every hull. Ceiling +9 (Toma +11); legendary (Great Run relics) +13 (Toma +15).
+// RELICS ARE ENERGY CORES: installed, a relic gives +1 energy (+2 legendary, in the Great Run), up to the hull's
+// energy +3 (+5 legendary). PIECES ONLY BUFF: +1 to boost, drift or weapons rolls (a rare piece +2), or +2 hull (rare +4).
+// Ceiling +9 (Toma +11); legendary +13 (Toma +15).
+const engCeil=(s,leg)=>CLASSES[s.cls].energy+(leg?5:3);
 const statCeil=(s,leg)=>(leg?TOUR.CEIL_LEG:TOUR.CEIL)+(s.cls==="RELIC"?2:0);
 const UPG_KEY={BST:"bst",DFT:"dft",WPN:"wpn"};
 function canInstall(s,K,leg){
   if(K==="HULL") return s.maxHp<CLASSES[s.cls].hull+(leg?12:8);
-  if(K==="ENG") return s.baseEnergy<(leg?8:6);
+  if(K==="ENG") return s.baseEnergy<engCeil(s,leg);
   return (s.upg[UPG_KEY[K]]||0)<statCeil(s,leg);
 }
 function install(G,s,K,pieces,leg){
   if(!canInstall(s,K,leg)) return 0;
   let gain=0;
-  if(K==="HULL"){ gain=Math.min(pieces*(smallHull(s)?3:2),CLASSES[s.cls].hull+(leg?12:8)-s.maxHp); s.maxHp+=gain; s.hp+=gain; }
-  else if(K==="ENG"){ const acc=(s.acc.ENG||0)+pieces*0.5, lv=Math.floor(acc); s.acc.ENG=acc-lv; gain=Math.min(lv,(leg?8:6)-s.baseEnergy); s.baseEnergy+=gain; }   // energy: two pieces per point, any hull
-  else { const k=UPG_KEY[K], acc=(s.acc[K]||0)+pieces*(smallHull(s)?3:1), lv=Math.floor(acc); s.acc[K]=acc-lv;
-    gain=Math.min(lv,statCeil(s,leg)-s.upg[k]); s.upg[k]+=gain; }
+  if(K==="HULL"){ gain=Math.min(pieces*2,CLASSES[s.cls].hull+(leg?12:8)-s.maxHp); s.maxHp+=gain; s.hp+=gain; }
+  else if(K==="ENG"){ gain=Math.min(pieces,engCeil(s,leg)-s.baseEnergy); s.baseEnergy+=gain; }      // a relic: the energy core
+  else { const k=UPG_KEY[K]; gain=Math.min(pieces,statCeil(s,leg)-s.upg[k]); s.upg[k]+=gain; }
   s.installed.push(K);
   return gain;
 }
-const mastered=(G,s,K)=>isTour(G)&&G.tour.great&&(K==="HULL"?s.maxHp>=CLASSES[s.cls].hull+8:K==="ENG"?s.baseEnergy>=6:(s.upg[UPG_KEY[K]]||0)>=TOUR.CEIL);
+const mastered=(G,s,K)=>isTour(G)&&G.tour.great&&(K==="HULL"?s.maxHp>=CLASSES[s.cls].hull+8:K==="ENG"?s.baseEnergy>=engCeil(s,false):(s.upg[UPG_KEY[K]]||0)>=TOUR.CEIL);
 function lootLegal(G){
   const s=S(G), it=G.loot.item, L=[], leg=G.tour.great;
-  if(it==="RELIC"){ if(relicsHeld(s)<holdCap(s)&&s.hold.length<holdCap(s)) L.push("LOOT:KEEP"); for(const K of PIECES) if(canInstall(s,K,leg)) L.push("LOOT:"+K); }
+  if(it==="RELIC"){ if(relicsHeld(s)<holdCap(s)&&s.hold.length<holdCap(s)) L.push("LOOT:KEEP"); if(canInstall(s,"ENG",leg)) L.push("LOOT:ENG"); }   // a relic is an energy core
   else if(canInstall(s,baseItem(it),false)) L.push("LOOT:INSTALL");
   L.push("LOOT:SCRAP");
   return L;
@@ -1307,9 +1309,9 @@ function lootChoice(G,arg){
   const s=S(G), it=G.loot.item, leg=G.tour.great; G.loot=null; G.st="eng";
   if(arg==="SCRAP"){ const n=addParts(s,isRare(it)?3:2); log(G,`${it==="RELIC"?"The relic":"The piece"} is broken down: +${n} spare parts.`,"ok"); return; }
   if(arg==="KEEP"){ s.hold.push("RELIC"); log(G,`${shipName(s)} stows the relic: ${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}.`,"ok"); relicWin(G,s); return; }
-  const K=arg==="INSTALL"?baseItem(it):arg, n=install(G,s,K,it==="RELIC"?(s.cls==="RELIC"?3:2):isRare(it)?2:1,it==="RELIC"&&leg);
+  const K=arg==="INSTALL"?baseItem(it):arg, n=install(G,s,K,it==="RELIC"?(leg?2:1):isRare(it)?2:1,it==="RELIC"&&leg);
   ev(G,{t:"gain",pid:s.pid,text:n?`+${n} ${K==="HULL"?"HULL":K==="ENG"?"ENERGY":PIECE_NAMES[K].toUpperCase()}`:PIECE_NAMES[K].toUpperCase()+" ▲",rar:it==="RELIC"?(leg?"legend":"relic"):rarity(it)});
-  log(G,`${shipName(s)} installs ${it==="RELIC"?(leg?"a LEGENDARY relic":"the relic"):isRare(it)?"the RARE piece (two pieces' worth)":"the piece"} in ${PIECE_NAMES[K]}: ${n?"+"+n+(K==="HULL"?" hull":K==="ENG"?" energy":" to "+PIECE_NAMES[K]+" rolls"):"progress toward the next level"}.`,"ok");
+  log(G,`${shipName(s)} installs ${it==="RELIC"?(leg?"a LEGENDARY energy core":"the relic, an old-world energy core,"):isRare(it)?"the RARE piece (two pieces' worth)":"the piece"} in ${PIECE_NAMES[K]}: ${n?"+"+n+(K==="HULL"?" hull":K==="ENG"?" energy":" to "+PIECE_NAMES[K]+" rolls"):"progress toward the next level"}.`,"ok");
 }
 function relicWin(G,s){ if(relicsHeld(s)>=TOUR.RELICS_TO_WIN){ log(G,`${shipName(s)} holds ${TOUR.RELICS_TO_WIN} relics!`,"ok"); stageEnd(G,s.pid,"relic"); return true; } return false; }
 function steal(G,s,t,max){
@@ -1350,8 +1352,8 @@ function betweenStages(G){
     if(r){ const n=addParts(s,2*r); log(G,`The Bazaar buys P${s.pid}'s ${r} relic${r>1?"s":""}: +${n} spare parts.`,"ok"); }
     if(s.hp<=0){
       const lost=[]; for(let i=0;i<2&&s.installed.length;i++){ const K=s.installed.splice(rnd(G,s.installed.length)-1,1)[0]; lost.push(K);
-        if(K==="HULL") s.maxHp=Math.max(CLASSES[s.cls].hull,s.maxHp-(smallHull(s)?3:2)); else if(K==="ENG") s.baseEnergy=Math.max(CLASSES[s.cls].energy,s.baseEnergy-1);
-        else s.upg[UPG_KEY[K]]=Math.max(0,s.upg[UPG_KEY[K]]-(smallHull(s)?3:1)); }
+        if(K==="HULL") s.maxHp=Math.max(CLASSES[s.cls].hull,s.maxHp-2); else if(K==="ENG") s.baseEnergy=Math.max(CLASSES[s.cls].energy,s.baseEnergy-1);
+        else s.upg[UPG_KEY[K]]=Math.max(0,s.upg[UPG_KEY[K]]-1); }
       s.hp=Math.ceil(s.maxHp/2);
       log(G,`P${s.pid} is towed out of the wreckage${lost.length?`, losing ${lost.map(k=>PIECE_NAMES[k]).join(" and ")}`:""}. Hull ${s.hp}.`,"bad");
     }
@@ -1528,10 +1530,8 @@ function aiDelve(G,s){
 function aiLoot(G,s){
   const L=lootLegal(G), it=G.loot.item;
   if(it!=="RELIC") return L.includes("LOOT:INSTALL")?"LOOT:INSTALL":"LOOT:SCRAP";   // rare pieces too
-  if(L.includes("LOOT:KEEP")&&(relicsHeld(s)>=1||s.cls!=="RELIC")) return "LOOT:KEEP";  // the Toma builds before it hoards
-  const pref={SKIFF:["DFT","BST","HULL","WPN"],HAULER:["WPN","HULL","ENG","BST"],DREAD:["WPN","HULL","DFT","BST"],RELIC:["WPN","DFT","HULL","ENG"]}[s.cls];
-  for(const K of pref) if(L.includes("LOOT:"+K)) return "LOOT:"+K;
-  return L[0];
+  if(L.includes("LOOT:KEEP")) return "LOOT:KEEP";                       // relics win stages; cores only when the hold is full
+  return L.includes("LOOT:ENG")?"LOOT:ENG":L[0];
 }
 function aiMove(G){
   const L=legal(G); if(!L.length) return null;

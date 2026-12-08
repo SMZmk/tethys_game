@@ -993,7 +993,7 @@ test("tournament: the Toma sails with nobody aboard, slips past hazards (+3 guar
   assert.strictEqual(L.sumM(sm), L.DLV.ACE + 2); assert.strictEqual(L.sumM(gm), 3 + (L.CREW_BY.ACE.f === L.HAZARDS[r.hz].fac ? 3 : 0));
   forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:1,2");
   assert.ok(s.party); assert.strictEqual(L.aboard(s), 0); assert.strictEqual(G.phase, "ATK", "both down, and the Toma still fights");
-  const wpn = s.upg.wpn || 0; L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, wpn + 3, "small hull: +3 a piece");
+  const wpn = s.upg.wpn || 0; L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, wpn + 1, "a piece: +1, any hull");
 });
 test("tournament: a hand whose faction knows the hazard guards +3; delve skill and the Hulk's tools for the search", () => {
   const G = tour({ c1: "HAULER", f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "MEDIC", "BULWARK"] }); const w = onWreck(G); const r = planOf(G, w)[0], s = sh(G, 0);
@@ -1022,12 +1022,12 @@ test("tournament: seasoned crews fly easier: boost DC −2, drift DC −4", () =
   assert.strictEqual(t.dc, d.dc - 2);
   force(T, 20, v => v >= 19); L.apply(T, `B:${t.speed}:${t.side}`); assert.strictEqual(T.st, "nav_drift"); assert.strictEqual(T.dc, t.dc - 2);
 });
-test("tournament: no delve after a long move; big hulls +1 a piece; energy costs two pieces", () => {
+test("tournament: no delve after a long move; pieces +1 on every hull; a relic core +1 energy", () => {
   const G = tour({ c1: "HAULER", f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "MEDIC", "BULWARK"] }); onWreck(G);
   plan(G, "ENG", "NAV", "ATK"); sh(G, 0).f.moved = 1;
   assert.ok(!L.legal(G).some(m => m.startsWith("DELVE")), "moved 1: too late to delve (only the Lembo delves on the move)");
   const s = sh(G, 0); L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, 1, "big hull: one level a piece");
-  const e = s.baseEnergy; L.install(G, s, "ENG", 1); assert.strictEqual(s.baseEnergy, e, "energy: half a point"); L.install(G, s, "ENG", 1); assert.strictEqual(s.baseEnergy, e + 1);
+  const e = s.baseEnergy; L.install(G, s, "ENG", 1); assert.strictEqual(s.baseEnergy, e + 1, "an energy core: +1");
 });
 test("tournament: 3 relics in the hold win the stage; the loser picks the map; relics go to the Bazaar", () => {
   const G = tour(); relicWreck(G); plan(G, "ENG", "NAV", "ATK");
@@ -1145,9 +1145,16 @@ test("rare pieces: the vault's other find is rare, a clean search makes a piece 
   forceSeq(G2, [[20, 20], [20, 20]]); L.apply(G2, "DELVE:1,2");
   assert.ok(sh(G2, 0).party.haul.some(L.isRare), "a clean search (5 over): old-world make");
   const s = sh(G, 0); G.st = "loot"; G.loot = { item: "WPN+", rest: [] }; const w0 = s.upg.wpn;
-  L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.upg.wpn, w0 + 6, "small hull: 2 pieces × 3");
+  L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.upg.wpn, w0 + 2, "a rare piece: +2, any hull");
   G.st = "loot"; G.loot = { item: "BST+", rest: [] }; s.parts = 0; L.apply(G, "LOOT:SCRAP"); assert.strictEqual(s.parts, 3);
   assert.deepStrictEqual(["PART", "WPN", "WPN+", "RELIC"].map(L.rarity), ["common", "piece", "rare", "relic"]);
+});
+test("relics are energy cores: keep, install for +1 energy (+2 legendary) or scrap; no energy pieces", () => {
+  const G = tour(); const s = sh(G, 0); G.st = "loot"; G.loot = { item: "RELIC", rest: [] };
+  assert.deepStrictEqual(L.legal(G).filter(m => m.startsWith("LOOT:")).sort(), ["LOOT:ENG", "LOOT:KEEP", "LOOT:SCRAP"]);
+  const e = s.baseEnergy; L.apply(G, "LOOT:ENG"); assert.strictEqual(s.baseEnergy, e + 1);
+  G.st = "loot"; G.loot = { item: "RELIC", rest: [] }; G.tour.great = true; L.apply(G, "LOOT:ENG"); assert.strictEqual(s.baseEnergy, e + 3, "legendary core +2");
+  assert.ok(!L.PIECES.includes("ENG"), "pieces only buff boost, drift, weapons or hull");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
