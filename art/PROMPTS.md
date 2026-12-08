@@ -349,3 +349,56 @@ The game stacks the screens on top, so the wall must **repeat**: it is built fro
 | **Gauge** `wall-gauge` | square 1:1 | "A round brass pressure gauge with a cracked glass and a needle, on a short pipe stub, front view, plain paper behind." |
 | **Valve** `wall-valve` | square 1:1 | "A small red-brown valve wheel on a pipe junction, front view, plain paper behind." |
 | **Switch box** `wall-box` | tall 1:2 | "A small riveted switch box with one toggle and one round lamp, cables coming out of the bottom, front view, plain paper behind." |
+
+## Sheets V1–V4 · The chronicle's moments, one set per ship (16 landscape panels per ship, two sheets of 8, scene style line)
+
+Today every ship shares one picture per moment (a boost, a hit, a spin-out …). With these, the chronicle shows the
+ship that actually did it. One set per ship, the same 16 moments, so the game picks `moment-boost-DREAD` for a Trem
+boost and falls back to the shared picture where one is missing.
+
+**Format:** the scene style line, landscape 16:10 panels, a hand-lettered label above each (cut away), 8 panels per
+sheet: sheet *a* = moving, sheet *b* = fighting. **Keys:** `<moment>-<SHIP>` with SHIP = SKIFF, HAULER, DREAD, RELIC.
+
+**Keep the ship the same in every panel** (start each prompt with its identity line), and **vary everything else**:
+camera (low over the sand, high from a mesa, from the enemy's deck, close on the crew, far and tiny), ground (open
+dunes, salt flats with cracked crust, canyon floors, ruined highway, wreck fields), light (dawn haze, white noon,
+long red evening, blue night with lanterns, dust storm), and the crew's reactions.
+
+### The ships (identity lines)
+
+| Ship | Identity line (paste in front of every panel) | How it moves, how it fights |
+|---|---|---|
+| **Lembo** (SKIFF) | "the Lembo: a small, light racing catamaran on two long skis, a tall rigid wing sail striped in faded cloth, a big eye painted on each bow, a crew of three in scarves and goggles" | nimble, leaps and skims; boosts throw it into the air; drifts are tight, carved arcs; a small bow gun |
+| **Hulk** (HAULER) | "the Hulk: a huge old-world tank hull on two wide skids, a gun turret amidships, a folded crane arm, a ragged patched square sail, exhaust stacks belching black smoke, a crowd of crew on its decks" | slow and heavy; boosts are a roar of smoke and a wall of sand; drifts are ponderous slides; shrugs off hits |
+| **Trem** (DREAD) | "the Trem: a round armoured hub hull with four long oar-like outrigger blades that dig into the sand like legs, two small wing sails, a bronze ram at the bow, twin broadside guns" | a predator; the blades claw and row through the sand; turns by digging one side in; rams and broadsides |
+| **Toma** (RELIC) | "the Toma: a small old-world machine shaped like a manta ray, hovering a hand's breadth over the sand, faint light along the seams of its back, a thin spine fin, a tiny cockpit blister with two scavengers" | silent and quick; no skis, it floats; a boost is a pulse of light and a ripple in the sand below it; a drift is a smooth weightless slide |
+
+### Sheet a · moving
+
+| Label / key | Prompt (after the identity line) |
+|---|---|
+| **BOOST** `moment-boost-*` | "…bursting forward at full power, sand spraying in a long fan behind it, the crew braced and grinning; low camera at sand level, the ship coming almost at us." |
+| **OVERSHOOT** `moment-overshoot-*` | "…skating far past its mark, the crew clinging to the rails and looking back at the turn they missed, a long gouge in the sand behind; high wide camera from a mesa." |
+| **DRIFT** `moment-drift-*` | "…carving a wide sliding arc, a curved wall of sand thrown up along its outer side, sails taut, the helmsman leaning hard on the wheel; seen from above and to the side, evening light." |
+| **SPIN-OUT** `moment-spinout-*` | "…spinning sideways out of control in a cloud of dust, something torn loose and flying, a crewman sliding across the deck; seen from behind a rock, noon glare." |
+| **DUNE** `moment-dune-*` | "…ploughing nose-first into the crest of a dune, sand bursting over the bow, the crew thrown forward; dawn haze, the sun a pale disc." |
+| **SCREE** `moment-scree-*` | "…grinding down a slope of loose stones in a canyon, sparks and grit under it, the crew wincing at the noise; shadowed canyon walls, a thin strip of sky." |
+| **GLIDING** `moment-shutdown-*` | "…with its engines dead and dark, gliding silently on momentum alone, the crew hunched over the open engine hatch with lanterns; blue night, stars, a long trail in the sand." |
+| **INTO THE ROCK** `event-crash-*` | "…crashed into a tall rock spire, the bow crumpled, plates and splinters scattered, crew climbing out dazed; heavy dust hanging in the air, red evening light." |
+
+### Sheet b · fighting
+
+| Label / key | Prompt (after the identity line) |
+|---|---|
+| **LOCK-ON** `moment-lockon-*` | "…seen over the shoulder of its spotter behind a brass rangefinder on its own deck, the enemy small and sharp in the crosshair far across the sand." |
+| **FIRE** `moment-fire-*` | "…firing its gun: muzzle flash, smoke rolling over the deck, the gunner thrown back by the recoil; side view, salt flats, white noon." |
+| **HIT** `moment-hit-*` | "…struck by a shell on its flank, plates and splinters flying, crew ducking behind the rail; close camera, debris toward us." |
+| **MISS** `moment-miss-*` | "…untouched while a shell bursts in the sand just beside it, a fountain of dust, a crewman shaking a fist at the enemy; far camera from the enemy's position." |
+| **CRIPPLED** `moment-crippled-*` | "…limping on with one system wrecked (a broken sail, a dead engine or a bent gun, whatever fits the ship), the crew patching it under fire; overcast, wind-blown sand." |
+| **CREW DOWN** `moment-stunned-*` | "…close on its deck after a hit: one crew member down and dazed, another dragging them to cover, smoke, a cracked lantern." |
+| **RAM** `event-ram-*` | "…smashing its bow into an enemy ship, both hulls buckling, sparks and splinters, crews thrown off their feet; low dramatic angle, dust storm." |
+| **FIRE ABOARD** `event-fire-*` | "…with flames pouring from its engines and black smoke trailing far behind, the crew fighting the fire with sand and blankets; night, the fire the only light." |
+
+Optional ninth and tenth panels per ship, if a sheet has room: **LOST** `event-lost-*` ("…a burnt-out wreck half sunk
+in the sand, its sail in tatters, the crew walking away in a line toward the horizon") and **AWAY** `event-victory-*`
+("…sailing away toward a huge low sun, the crew on the rail, the relic glowing in its hold").
