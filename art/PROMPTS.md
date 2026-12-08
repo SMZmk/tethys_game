@@ -250,8 +250,8 @@ draws the waves on its screen; the sketch gives the instrument and the reference
 
 The delve window becomes a handheld console: a brass frame around several small screens. The main screen shows the
 painted plate (as now); a second screen draws the wreck as an **8-bit map**, chamber by chamber; a third holds a
-**sensor** whose bars ping, beep and fizzle with what lies in the next chamber. The game writes all text and numbers
-(the DCs, the names), and plays the beeps itself.
+**sensor** whose bars ping and fizzle with what lies in the next chamber. The game writes all text and numbers
+(the DCs, the names).
 
 The window is **as wide as the phone (about 360 px) and grows downward**, so the frame comes in three slices that the
 game stacks: a top cap, a middle that repeats as often as needed, and a bottom cap. All three are the same width and
@@ -287,4 +287,4 @@ How the game will use them: the top cap, then the plate in the big opening, then
 text needs, then the bottom cap. Inside the middle: the map screen (the chambers stacked down the shaft, the party
 where it stands) and, beside it, the sensor screen, which reads the next chamber: bars and a calm wave for light
 salvage, peaks and more bars for dense metal, the pulse with the ping blinking for a core, static and fizzle for
-an awake hazard. Each change of signal plays a short beep (high for loot, low and crackling for danger).
+an awake hazard. (No sound for now.)
