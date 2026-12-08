@@ -523,7 +523,7 @@ function newShip(pid,q,r,o){
     crew:[],evasive:false,surge:0,autoBoost:false,
     tailwind:false,storm:false,brace:false,jamW:false,lostPhase:null,
     momentum:0,allHands:false,ram:false,relic:false,windFrom:null,upg:{bst:0,dft:0,wpn:0,hull:0},
-    hold:[],acc:{},installed:[],slowed:false,mastery:{}};
+    hold:[],acc:{},installed:[],core:0,slowed:false,mastery:{}};
 }
 function newGame(seed){
   seed=(seed>>>0)||1; setTerrain(seed,"WASTE");
@@ -554,6 +554,9 @@ const has=(s,key)=>s.crew.some(c=>c.key===key&&!c.stun);
 // crew passives and faction perks: off in the Olympic race (crew bring one ability each, paid with faction points)
 const pas=(s,key)=>!s.tour&&has(s,key);
 function energyCap(s){ const p=s.hp/s.maxHp; if(p<R.HP_FAIL) return 0; if(p<R.HP_CRIT) return 1; return s.baseEnergy+(pas(s,"TECH")?1:0)+(s.mastery&&s.mastery.ENG?1:0); }
+// power ramps 1 step per system per ENG phase; relic-core energy flows freely: each core point is one step more
+// (a +2 core: weapons 0 → 3 in one turn)
+const ramp=s=>1+(s.core||0);
 const energyUsed=s=>Math.max(0,s.sys.eng)+s.sys.bst+s.sys.dft+s.sys.wpn;
 const shutDown=s=>s.sys.eng<0;   // engine at −1: every system off; glide moves only, no attacks, no orders
 const hullPen=s=>(s.hp/s.maxHp<R.HP_FAIL?-1:0);
@@ -984,8 +987,8 @@ function legal(G){
       for(const [k,lab] of SYS){ const K=Object.keys(SYS_KEYS).find(x=>SYS_KEYS[x]===k);
         if(shutDown(s)){ if(k==="eng") L.push("+ENG"); continue; }                 // shut down: only restart the engine
         const b0=(s.f.sys0||s.sys)[k];
-        if(used<cap&&!(k==="eng"&&s.sys.eng>=2)&&s.sys[k]<b0+1) L.push("+"+K);
-        if((s.sys[k]>0||(k==="eng"&&s.sys.eng===0))&&s.sys[k]>b0-1) L.push("-"+K); }     // engine 0 → −1 shuts the ship down                  // engine 0 → −1 shuts the ship down
+        if(used<cap&&!(k==="eng"&&s.sys.eng>=2)&&s.sys[k]<b0+ramp(s)) L.push("+"+K);
+        if((s.sys[k]>0||(k==="eng"&&s.sys.eng===0))&&s.sys[k]>b0-ramp(s)) L.push("-"+K); }     // engine 0 → −1 shuts the ship down                  // engine 0 → −1 shuts the ship down
       if(canDig(G,s)){ const d=delvers(s).map(i=>i+1); for(const a of d){ L.push("DELVE:"+a); for(const b of d) if(b!==a) L.push(`DELVE:${a},${b}`); } }   // the first named leads
       if(s.parts>0&&s.hp<s.maxHp) L.push("REP");
       if(s.parts>0) for(const k in s.dmg) if(s.dmg[k]>0) L.push("FIX:"+k);          // repair one crippling hit
@@ -1572,7 +1575,7 @@ function install(G,s,K,pieces,leg){
   if(!canInstall(s,K,leg)) return 0;
   let gain=0;
   if(K==="HULL"){ gain=Math.min(pieces,CLASSES[s.cls].hull+(leg?12:8)-s.maxHp); s.maxHp+=gain; s.hp+=gain; }
-  else if(K==="ENG"){ gain=Math.min(pieces,engCeil(s,leg)-s.baseEnergy); s.baseEnergy+=gain; }      // a relic: the energy core
+  else if(K==="ENG"){ gain=Math.min(pieces,engCeil(s,leg)-s.baseEnergy); s.baseEnergy+=gain; s.core=(s.core||0)+gain; }      // a relic: the energy core
   else { const k=UPG_KEY[K]; gain=Math.min(pieces,statCeil(s,leg)-s.upg[k]); s.upg[k]+=gain; }
   s.installed.push(K);
   return gain;
@@ -1636,7 +1639,7 @@ function betweenStages(G){
     if(r){ const n=addParts(s,2*r); log(G,`The Bazaar buys P${s.pid}'s ${r} relic${r>1?"s":""}: +${n} spare parts.`,"ok"); }
     if(s.hp<=0){
       const lost=[]; for(let i=0;i<2&&s.installed.length;i++){ const K=s.installed.splice(rnd(G,s.installed.length)-1,1)[0]; lost.push(K);
-        if(K==="HULL") s.maxHp=Math.max(CLASSES[s.cls].hull,s.maxHp-1); else if(K==="ENG") s.baseEnergy=Math.max(CLASSES[s.cls].energy,s.baseEnergy-1);
+        if(K==="HULL") s.maxHp=Math.max(CLASSES[s.cls].hull,s.maxHp-1); else if(K==="ENG"){ s.baseEnergy=Math.max(CLASSES[s.cls].energy,s.baseEnergy-1); s.core=Math.max(0,(s.core||0)-1); }
         else s.upg[UPG_KEY[K]]=Math.max(0,s.upg[UPG_KEY[K]]-1); }
       s.hp=Math.ceil(s.maxHp/2);
       log(G,`P${s.pid} is towed out of the wreckage${lost.length?`, losing ${lost.map(k=>PIECE_NAMES[k]).join(" and ")}`:""}. Hull ${s.hp}.`,"bad");
@@ -1824,6 +1827,7 @@ function aiDelve(G,s){
 function aiLoot(G,s){
   const L=lootLegal(G), it=G.loot.item;
   if(it!=="RELIC") return L.includes("LOOT:INSTALL")?"LOOT:INSTALL":"LOOT:SCRAP";   // rare pieces too
+  if(relicsHeld(s)===0&&!s.core&&L.includes("LOOT:ENG")) return "LOOT:ENG";   // the first relic: install the core (free-flowing power)
   if(L.includes("LOOT:KEEP")) return "LOOT:KEEP";                       // relics win stages; cores only when the hold is full
   return L.includes("LOOT:ENG")?"LOOT:ENG":L[0];
 }
@@ -1891,6 +1895,8 @@ function aiMove(G){
       { const fx=(P.engage?["WEAPONS","SPEED","BOOST","DRIFT"]:["SPEED","BOOST","DRIFT","WEAPONS"]).find(k=>L.includes("FIX:"+k)); if(fx) return "FIX:"+fx; }   // fix crippled systems
       if(shutDown(s)) return allNavOptions({...s,sys:{...s.sys,eng:0}}).length?"+ENG":"END";   // restart once a course is open
       if(s.sys.eng===0&&!allNavOptions(s).length&&G.queue.slice(G.qi+1).includes("NAV")&&L.includes("-ENG")) return "-ENG";   // boxed in: shut down and glide
+      if(P.engage&&s.core&&!L.includes("+WPN")&&s.sys.wpn<(s.f.sys0||s.sys).wpn+ramp(s)&&hexDist(other(G,s).q-s.q,other(G,s).r-s.r)<=4){   // core power flows to the guns
+        for(const k of ["DFT","BST"]) if(L.includes("-"+k)) return "-"+k; }
       for(const k of P.engage?["WPN","BST","DFT"]:["ENG","BST","DFT"]) if(L.includes("+"+k)) return "+"+k;
       return "END";
   }
@@ -1912,7 +1918,7 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={stageEnd,coreGain,engCeil,tier,hunter,climbOdds,climbMods,isRare,baseItem,rarity,heavy,theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={ramp,stageEnd,coreGain,engCeil,tier,hunter,climbOdds,climbMods,isRare,baseItem,rarity,heavy,theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
 </script>
 <script>
 // Story plates: the ink sketches in art/sketches as pixel art (generated by art/tools/embed_plates.py)
@@ -2984,7 +2990,7 @@ function actionsHTML(){
       rows.push(`<div class="btnrow">${DEBUFFS.map(([k,l])=>btn("AIM:"+k,l,"atk",L)).join("")}${L.includes("AIM:STEAL")?btn("AIM:STEAL","STEAL A RELIC","atk",L):""}</div>`); break;
     case "atk_dmg": p="COMBAT · HIT!"; rows.push(`<div class="btnrow">${btn("DMG","Roll damage · d6","atk",L)}</div>`); break;
     case "eng": { const cap=energyCap(s), used=energyUsed(s);
-      p=`ENGINEERING · ENERGY ${used}/${cap}`; sub=shutDown(s)?"Systems shut down: glide only, no attacks, no orders, no bonuses. + on ENGINE restarts the ship.":"Power stays allocated between turns; each system moves by at most 1 per ENG phase. Heavy hull damage lowers the cap. − on an engine at 0 shuts every system down (glide only).";
+      p=`ENGINEERING · ENERGY ${used}/${cap}`; sub=shutDown(s)?"Systems shut down: glide only, no attacks, no orders, no bonuses. + on ENGINE restarts the ship.":`Power stays allocated between turns; each system moves by at most ${ramp(s)} per ENG phase${s.core?` (relic-core power flows freely: +${s.core})`:""}.`+" Heavy hull damage lowers the cap. − on an engine at 0 shuts every system down (glide only).";
       rows.push(`<div class="eng-grid">${SYS.map(([k,lab])=>{ const K={eng:"ENG",bst:"BST",dft:"DFT",wpn:"WPN"}[k];
         return `<span class="sys">${lab}</span>${btn("-"+K,"−","",L)}<span>${s.sys[k]<0?"OFF":"+"+s.sys[k]}${k==="eng"?' <span class="dim">(max 2)</span>':""}</span>${btn("+"+K,"+","eng",L)}`; }).join("")}</div>`);
       const fixes=L.filter(m=>m.startsWith("FIX:")).map(m=>btn(m,`Fix ${m.slice(4).toLowerCase()} (−${s.dmg[m.slice(4)]}) · 1 part`,"eng",L)).join("");
@@ -3006,7 +3012,7 @@ function actionsHTML(){
     case "loot": { const it=G.loot.item, bi=baseItem(it), rr=isRare(it), tr=tier(it), sp=smallHull(s)?TOUR.SMALL.PIECE:0, leg=G.tour.great, more=(G.loot.rest||[]).length;
       p=it==="RELIC"?(leg?"LOOT · A RELIC: A LEGENDARY ENERGY CORE":"LOOT · A RELIC: AN OLD-WORLD ENERGY CORE"):`LOOT · A ${tr===3?"VERY RARE ":rr?"RARE ":""}${PIECE_NAMES[bi].toUpperCase()} PIECE`; if(more) p+=` · ${more} MORE TO SORT`;
       rows.push(lootCards([it],true));
-      sub=it==="RELIC"?`Keep it in the hold toward the relic win (${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}; a locked-on hit can steal it), or install the core for good: +${coreGain(s,leg)} energy${leg?", past the normal ceiling":""} (up to ${engCeilUI(s,leg)}; now ${s.baseEnergy}). Or break it down for 2 spare parts.`
+      sub=it==="RELIC"?`Keep it in the hold toward the relic win (${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}; a locked-on hit can steal it), or install the core for good: +${coreGain(s,leg)} energy that flows freely (each core point lets a system move one more step per ENG phase: weapons 0 → ${1+(s.core||0)+coreGain(s,leg)} in one turn)${leg?", past the normal ceiling":""} (up to ${engCeilUI(s,leg)}; now ${s.baseEnergy}). Or break it down for 2 spare parts.`
         :tr===3?`An old-world masterwork, worth three pieces: install it for good (${bi==="HULL"?`+${3+sp} hull`:`+${3+sp} to its rolls`}), or break it down for 4 spare parts.`
         :rr?`Old-world make, worth two pieces: install it for good (${bi==="HULL"?`+${2+sp} hull`:`+${2+sp} to its rolls`}), or break it down for 3 spare parts.`
         :`Install it for good (${it==="HULL"?`+${1+sp} hull`:`+${1+sp} to its rolls`}${sp?", a small hull's bonus included":""}), or break it down for 2 spare parts.`;
@@ -3160,7 +3166,7 @@ function renderGame(){
       <li>Natural 20: +3 to your next roll this turn. Natural 1: the roll fails and a mishap follows (d6): 1–2 turned around, 3–4 engine stall (a boost also overshoots 2×), 5 disaster on deck, 6 lucky second chance.</li>
       <li><b>Rock</b> (grey slate, brown mesa) blocks: courses must not cross it, and a failed boost bounces back off the first rock it hits (crash, 3 damage). <b>Scree</b> (loose rubble) and <b>dunes</b> (light sand stripes) can be flown over, but ending a move on them deals 2 (scree) or 1 (dunes) damage.</li>
       <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win. Only a locked-on hit knocks it loose onto the sand.</li>
-      <li>The Olympic race: stages of 24 turns each. Seasoned crews: boost DC −2, drift DC −4; the big hulls (Trem, Hulk) fly heavier, +2 on both. The Toma is fast here: speed 4 and +2 AC. The Trem hunts; the others grow with their loot. Crew passives and faction perks are off: each crew member brings one ability paid with faction points (+1 a turn, +1 a chamber cleared, +1 a hit for Mirdun, a stable drift for Vesti, a successful boost for Yol; bank 3, Great Run 5; reset each stage). Stop on a wreck; next turn plan ENG first (the Lembo may fly 2 hexes first) and send a party of 1 or 2 crew down. A wreck has 2 chambers (shallow), 3 (buried) or 4 (deep), the vault at the bottom; the party works one chamber a turn and stays down until it climbs out. Each turn one delver leads and rolls a d20 for the chamber: two below roll with advantage (the higher of two dice) but the ship above has disadvantage on its own rolls; one below rolls with disadvantage and the ship has advantage (both until the end of its next turn). Search: the leader's delve skill (pilots are poor delvers), Hulk +2, Toma +2; beat the chamber's DC to find. A roll 6 or more below it springs the hazard, unless the leader's faction knows it (+3 guard: Vesti sand breaches and collapses, Mirdun live wires and the rare sentinel, Yol accidents on the chains; Toma +3). A sprung hazard hurts the leader (back aboard, out 2 turns; the sentinel also hits the ship for 2); a party with nobody left drops its haul in that chamber. The heist: opening the vault wakes the wreck and the sand pours in. The party must climb back up every chamber it came down before the sand clock runs out (chambers + 1 turns; the first climb comes at once): one d20 a turn, climb DC 11, a success climbs 2 chambers, 6 over (or a natural 20) dashes all the way out, a natural 1 costs 2 turns. The relic is heavy (−3; drop it to climb light, and the sand takes it); Yol hands +3, the Hulk's crane +3. If the sand runs out, the relic (or the best find) is lost and the leader hurt. Loot by rarity: spare parts, pieces, RARE pieces (old-world make, worth two pieces or 3 parts: the vault's find when it holds no relic, or a piece found 5 over the DC), VERY RARE masterworks (worth three, or 4 parts: a natural 20 on a piece, or 1 vault in 3 without a relic) and relics, which are rare: the vault holds one 40/60/75% of the time by depth (more with a glint). Pieces only buff: +1 to boost, drift, weapons or hull (rare +2, very rare +3). Relics are old-world energy cores: keep one toward the relic win, or install it for +1 energy (+2 in the Great Run), up to the hull's energy +3. Small hulls (Lembo, Toma) get one more from each core, with room for 2 more. While a party is down the ship is anchored: no NAV, +2 to hit it; with 2 crew aboard it may plan ENG or ATK (the Toma half-steers itself: always). Finds: relics, pieces (install for good: +1 to a roll or to hull, rare +2, very rare +3; a weapons piece adds to damage too; small hulls get +1 more from every piece; ceiling +9, Lembo +11, Toma +13, Hulk +4) or spare parts. Hold 3 relics, or sink the enemy, to win a stage; a lock can STEAL a relic (Trem 2). The Lembo's hits sting (−2 to the target's key system, 1 hex next turn) but deal −2 damage; the Hulk's plating stops 2. Stages 1 and 2 are heats; from stage 3 on, two stage wins in a row take the race (after 5 stages: most wins). At match point the next stage is the Great Run: relics become legendary (+13), and stats at the ceiling are mastered.</li>
+      <li>The Olympic race: stages of 24 turns each. Seasoned crews: boost DC −2, drift DC −4; the big hulls (Trem, Hulk) fly heavier, +2 on both. The Toma is fast here: speed 4 and +2 AC. The Trem hunts; the others grow with their loot. Crew passives and faction perks are off: each crew member brings one ability paid with faction points (+1 a turn, +1 a chamber cleared, +1 a hit for Mirdun, a stable drift for Vesti, a successful boost for Yol; bank 3, Great Run 5; reset each stage). Stop on a wreck; next turn plan ENG first (the Lembo may fly 2 hexes first) and send a party of 1 or 2 crew down. A wreck has 2 chambers (shallow), 3 (buried) or 4 (deep), the vault at the bottom; the party works one chamber a turn and stays down until it climbs out. Each turn one delver leads and rolls a d20 for the chamber: two below roll with advantage (the higher of two dice) but the ship above has disadvantage on its own rolls; one below rolls with disadvantage and the ship has advantage (both until the end of its next turn). Search: the leader's delve skill (pilots are poor delvers), Hulk +2, Toma +2; beat the chamber's DC to find. A roll 6 or more below it springs the hazard, unless the leader's faction knows it (+3 guard: Vesti sand breaches and collapses, Mirdun live wires and the rare sentinel, Yol accidents on the chains; Toma +3). A sprung hazard hurts the leader (back aboard, out 2 turns; the sentinel also hits the ship for 2); a party with nobody left drops its haul in that chamber. The heist: opening the vault wakes the wreck and the sand pours in. The party must climb back up every chamber it came down before the sand clock runs out (chambers + 1 turns; the first climb comes at once): one d20 a turn, climb DC 11, a success climbs 2 chambers, 6 over (or a natural 20) dashes all the way out, a natural 1 costs 2 turns. The relic is heavy (−3; drop it to climb light, and the sand takes it); Yol hands +3, the Hulk's crane +3. If the sand runs out, the relic (or the best find) is lost and the leader hurt. Loot by rarity: spare parts, pieces, RARE pieces (old-world make, worth two pieces or 3 parts: the vault's find when it holds no relic, or a piece found 5 over the DC), VERY RARE masterworks (worth three, or 4 parts: a natural 20 on a piece, or 1 vault in 3 without a relic) and relics, which are rare: the vault holds one 40/60/75% of the time by depth (more with a glint). Pieces only buff: +1 to boost, drift, weapons or hull (rare +2, very rare +3). Relics are old-world energy cores: keep one toward the relic win, or install it for +1 energy (+2 in the Great Run), up to the hull's energy +3. Small hulls (Lembo, Toma) get one more from each core, with room for 2 more. Core energy flows freely: each core point lets a system move one more step per ENG phase. While a party is down the ship is anchored: no NAV, +2 to hit it; with 2 crew aboard it may plan ENG or ATK (the Toma half-steers itself: always). Finds: relics, pieces (install for good: +1 to a roll or to hull, rare +2, very rare +3; a weapons piece adds to damage too; small hulls get +1 more from every piece; ceiling +9, Lembo +11, Toma +13, Hulk +4) or spare parts. Hold 3 relics, or sink the enemy, to win a stage; a lock can STEAL a relic (Trem 2). The Lembo's hits sting (−2 to the target's key system, 1 hex next turn) but deal −2 damage; the Hulk's plating stops 2. Stages 1 and 2 are heats; from stage 3 on, two stage wins in a row take the race (after 5 stages: most wins). At match point the next stage is the Great Run: relics become legendary (+13), and stats at the ceiling are mastered.</li>
       <li>Storm: the wind turns every two rounds. Into the wind DC +2; with the wind DC −1 and drag 1 hex; shots without a lock −2.</li>
       <li>Rolls: d20 + modifiers must meet the DC or AC. Boost and drift DC: 5 + hexes + turn.</li><li>Shut down (engine −1, set in ENG): every system off, no bonuses, no attacks, no orders. NAV becomes a glide: 1 or 2 hexes in any direction but straight back, no roll, then turn at most one step. Passives still work. + on the engine restarts the ship.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
       <li>Rock blocks shots: no firing through it (scree and dunes don't block). The red arc shows only hexes you can see.</li>

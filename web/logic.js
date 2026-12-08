@@ -247,7 +247,7 @@ function newShip(pid,q,r,o){
     crew:[],evasive:false,surge:0,autoBoost:false,
     tailwind:false,storm:false,brace:false,jamW:false,lostPhase:null,
     momentum:0,allHands:false,ram:false,relic:false,windFrom:null,upg:{bst:0,dft:0,wpn:0,hull:0},
-    hold:[],acc:{},installed:[],slowed:false,mastery:{}};
+    hold:[],acc:{},installed:[],core:0,slowed:false,mastery:{}};
 }
 function newGame(seed){
   seed=(seed>>>0)||1; setTerrain(seed,"WASTE");
@@ -278,6 +278,9 @@ const has=(s,key)=>s.crew.some(c=>c.key===key&&!c.stun);
 // crew passives and faction perks: off in the Olympic race (crew bring one ability each, paid with faction points)
 const pas=(s,key)=>!s.tour&&has(s,key);
 function energyCap(s){ const p=s.hp/s.maxHp; if(p<R.HP_FAIL) return 0; if(p<R.HP_CRIT) return 1; return s.baseEnergy+(pas(s,"TECH")?1:0)+(s.mastery&&s.mastery.ENG?1:0); }
+// power ramps 1 step per system per ENG phase; relic-core energy flows freely: each core point is one step more
+// (a +2 core: weapons 0 → 3 in one turn)
+const ramp=s=>1+(s.core||0);
 const energyUsed=s=>Math.max(0,s.sys.eng)+s.sys.bst+s.sys.dft+s.sys.wpn;
 const shutDown=s=>s.sys.eng<0;   // engine at −1: every system off; glide moves only, no attacks, no orders
 const hullPen=s=>(s.hp/s.maxHp<R.HP_FAIL?-1:0);
@@ -708,8 +711,8 @@ function legal(G){
       for(const [k,lab] of SYS){ const K=Object.keys(SYS_KEYS).find(x=>SYS_KEYS[x]===k);
         if(shutDown(s)){ if(k==="eng") L.push("+ENG"); continue; }                 // shut down: only restart the engine
         const b0=(s.f.sys0||s.sys)[k];
-        if(used<cap&&!(k==="eng"&&s.sys.eng>=2)&&s.sys[k]<b0+1) L.push("+"+K);
-        if((s.sys[k]>0||(k==="eng"&&s.sys.eng===0))&&s.sys[k]>b0-1) L.push("-"+K); }     // engine 0 → −1 shuts the ship down                  // engine 0 → −1 shuts the ship down
+        if(used<cap&&!(k==="eng"&&s.sys.eng>=2)&&s.sys[k]<b0+ramp(s)) L.push("+"+K);
+        if((s.sys[k]>0||(k==="eng"&&s.sys.eng===0))&&s.sys[k]>b0-ramp(s)) L.push("-"+K); }     // engine 0 → −1 shuts the ship down                  // engine 0 → −1 shuts the ship down
       if(canDig(G,s)){ const d=delvers(s).map(i=>i+1); for(const a of d){ L.push("DELVE:"+a); for(const b of d) if(b!==a) L.push(`DELVE:${a},${b}`); } }   // the first named leads
       if(s.parts>0&&s.hp<s.maxHp) L.push("REP");
       if(s.parts>0) for(const k in s.dmg) if(s.dmg[k]>0) L.push("FIX:"+k);          // repair one crippling hit
@@ -1296,7 +1299,7 @@ function install(G,s,K,pieces,leg){
   if(!canInstall(s,K,leg)) return 0;
   let gain=0;
   if(K==="HULL"){ gain=Math.min(pieces,CLASSES[s.cls].hull+(leg?12:8)-s.maxHp); s.maxHp+=gain; s.hp+=gain; }
-  else if(K==="ENG"){ gain=Math.min(pieces,engCeil(s,leg)-s.baseEnergy); s.baseEnergy+=gain; }      // a relic: the energy core
+  else if(K==="ENG"){ gain=Math.min(pieces,engCeil(s,leg)-s.baseEnergy); s.baseEnergy+=gain; s.core=(s.core||0)+gain; }      // a relic: the energy core
   else { const k=UPG_KEY[K]; gain=Math.min(pieces,statCeil(s,leg)-s.upg[k]); s.upg[k]+=gain; }
   s.installed.push(K);
   return gain;
@@ -1360,7 +1363,7 @@ function betweenStages(G){
     if(r){ const n=addParts(s,2*r); log(G,`The Bazaar buys P${s.pid}'s ${r} relic${r>1?"s":""}: +${n} spare parts.`,"ok"); }
     if(s.hp<=0){
       const lost=[]; for(let i=0;i<2&&s.installed.length;i++){ const K=s.installed.splice(rnd(G,s.installed.length)-1,1)[0]; lost.push(K);
-        if(K==="HULL") s.maxHp=Math.max(CLASSES[s.cls].hull,s.maxHp-1); else if(K==="ENG") s.baseEnergy=Math.max(CLASSES[s.cls].energy,s.baseEnergy-1);
+        if(K==="HULL") s.maxHp=Math.max(CLASSES[s.cls].hull,s.maxHp-1); else if(K==="ENG"){ s.baseEnergy=Math.max(CLASSES[s.cls].energy,s.baseEnergy-1); s.core=Math.max(0,(s.core||0)-1); }
         else s.upg[UPG_KEY[K]]=Math.max(0,s.upg[UPG_KEY[K]]-1); }
       s.hp=Math.ceil(s.maxHp/2);
       log(G,`P${s.pid} is towed out of the wreckage${lost.length?`, losing ${lost.map(k=>PIECE_NAMES[k]).join(" and ")}`:""}. Hull ${s.hp}.`,"bad");
@@ -1548,6 +1551,7 @@ function aiDelve(G,s){
 function aiLoot(G,s){
   const L=lootLegal(G), it=G.loot.item;
   if(it!=="RELIC") return L.includes("LOOT:INSTALL")?"LOOT:INSTALL":"LOOT:SCRAP";   // rare pieces too
+  if(relicsHeld(s)===0&&!s.core&&L.includes("LOOT:ENG")) return "LOOT:ENG";   // the first relic: install the core (free-flowing power)
   if(L.includes("LOOT:KEEP")) return "LOOT:KEEP";                       // relics win stages; cores only when the hold is full
   return L.includes("LOOT:ENG")?"LOOT:ENG":L[0];
 }
@@ -1615,6 +1619,8 @@ function aiMove(G){
       { const fx=(P.engage?["WEAPONS","SPEED","BOOST","DRIFT"]:["SPEED","BOOST","DRIFT","WEAPONS"]).find(k=>L.includes("FIX:"+k)); if(fx) return "FIX:"+fx; }   // fix crippled systems
       if(shutDown(s)) return allNavOptions({...s,sys:{...s.sys,eng:0}}).length?"+ENG":"END";   // restart once a course is open
       if(s.sys.eng===0&&!allNavOptions(s).length&&G.queue.slice(G.qi+1).includes("NAV")&&L.includes("-ENG")) return "-ENG";   // boxed in: shut down and glide
+      if(P.engage&&s.core&&!L.includes("+WPN")&&s.sys.wpn<(s.f.sys0||s.sys).wpn+ramp(s)&&hexDist(other(G,s).q-s.q,other(G,s).r-s.r)<=4){   // core power flows to the guns
+        for(const k of ["DFT","BST"]) if(L.includes("-"+k)) return "-"+k; }
       for(const k of P.engage?["WPN","BST","DFT"]:["ENG","BST","DFT"]) if(L.includes("+"+k)) return "+"+k;
       return "END";
   }
@@ -1636,4 +1642,4 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={stageEnd,coreGain,engCeil,tier,hunter,climbOdds,climbMods,isRare,baseItem,rarity,heavy,theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={ramp,stageEnd,coreGain,engCeil,tier,hunter,climbOdds,climbMods,isRare,baseItem,rarity,heavy,theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};

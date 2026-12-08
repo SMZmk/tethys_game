@@ -1189,6 +1189,12 @@ test("the race: no champion before stage 3 (the first stages are heats)", () => 
   const G2 = tour(); G2.tour.streak = { pid: 1, n: 1 }; G2.tour.wins = [1, 1]; G2.tour.stage = 3;
   L.stageEnd(G2, 1, "sink"); assert.strictEqual(G2.st, "over"); assert.strictEqual(G2.winner, 1);
 });
+test("relic-core energy flows freely: a +2 core lets weapons go 0 -> 3 in one ENG phase", () => {
+  const G = tour(); const s = sh(G, 0); s.cls = "SKIFF"; s.baseEnergy = L.CLASSES.SKIFF.energy;
+  G.st = "loot"; G.loot = { item: "RELIC", rest: [] }; L.apply(G, "LOOT:ENG");
+  assert.strictEqual(s.core, 2); assert.strictEqual(L.ramp(s), 3);
+  const t = sh(G, 1); assert.strictEqual(L.ramp(t), 1, "no core: one step a phase");
+});
 test("relics are energy cores: keep, install for +1 energy (+2 legendary) or scrap; no energy pieces", () => {
   const G = tour(); const s = sh(G, 0); s.cls = "DREAD"; s.baseEnergy = L.CLASSES.DREAD.energy; G.st = "loot"; G.loot = { item: "RELIC", rest: [] };
   assert.deepStrictEqual(L.legal(G).filter(m => m.startsWith("LOOT:")).sort(), ["LOOT:ENG", "LOOT:KEEP", "LOOT:SCRAP"]);
