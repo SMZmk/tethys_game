@@ -26,8 +26,10 @@ PANELS = [("delve-wreckage", "delve-wreckage", (0, 0, 1, 1)), ("delve-breach", "
           ("delve-pyramid", "delve-PYRAMID", (0, 0, 1, 1)), ("delve-vents", "delve-VENTS", (0, 0, 1, 1)),
           ("delve-gates", "delve-GATES", (0, 0, 1, 1)), ("delve-bridge", "delve-BRIDGE", (0, 0, 1, 1)),
           ("delve-bigvault", "delve-VAULT", (0, 0, 1, 1)), ("delve-sandbreach", "delve-SAND", (0, 0, 1, 1)),
-          ("delve-cords", "delve-WIRES", (0, 0, 1, 0.97)), ("delve-sentinel", "delve-SENTINEL", (0, 0, 1, 0.97)),
-          ("delve-sentinel-full", "delve-SENTINEL-full", (0.05, 0.16, 0.94, 0.86))]
+          ("delve-cords", "delve-WIRES", (0, 0, 1, 0.97)), ("delve-cyclops", "delve-SENTINEL", (0, 0, 1, 1)),
+          ("delve-giants", "delve-GIANTS", (0, 0, 1, 1)), ("delve-shades", "delve-SHADES", (0, 0, 1, 1)),
+          ("delve-sirens", "delve-SIRENS", (0, 0, 1, 1)), ("delve-ferry", "delve-FERRY", (0, 0, 1, 1)),
+          ("delve-asphodel", "delve-ASPHODEL", (0, 0, 1, 1))]
 src, dst = sys.argv[1], sys.argv[2]; os.makedirs(dst, exist_ok=True)
 tmp = os.path.join(dst, "_crop.png")
 for f, k, (l, t, r, b) in PANELS:

@@ -185,7 +185,7 @@ these pieces live, so every piece must fit in it:
   on warm paper, old-world instrument salvaged and repaired by desert crews: brass, bakelite, riveted steel, cloth
   tape and wire wraps, small glass lamps; front view, flat, no perspective, plain paper behind."
 
-## Sheet N · The underworld below the wrecks (6, landscape 16:10, scene style line)
+## Sheet N · The underworld below the wrecks (6, landscape 16:10, scene style line) · DELIVERED, in the game
 
 Homeric hints, never spelled out. These become new delve plates (hazards and rooms); keys in brackets.
 
@@ -198,7 +198,7 @@ Homeric hints, never spelled out. These become new delve plates (hazards and roo
 | **The fields of shades** `delve-ASPHODEL` | "A vast underground plaza under a cracked dome, grey with dust and pale flowering weeds, filled with faint hologram crowds frozen mid-step, a festival of the dead; far away the glow of a vault door; two small delvers cross it in silence." |
 | **The singing beacon** `delve-SIRENS` | "A shaft deep in a wreck where an old-world beacon still sings: rings of sound drawn as rippling lines fill the air; one delver walks toward it entranced, the other ties him to a pillar with rope and wraps cloth over his own ears." |
 
-## Sheet O · The engine switchboard (wide strip 2:1, instrument style line)
+## Sheet O · The engine switchboard (wide strip 2:1, instrument style line) · DELIVERED, in the game
 
 The ENG panel becomes a switchboard: four heavy switches, ENGINE, BOOST, DRIFT, WEAPONS (the game writes the names).
 
@@ -209,7 +209,7 @@ The ENG panel becomes a switchboard: four heavy switches, ENGINE, BOOST, DRIFT, 
 | **Lamp off / on** `eng-lamp-0`, `eng-lamp-1` | "A small round glass indicator lamp in a brass ring, front view: dark and empty / glowing warm amber with a bright core." |
 | **Free-flow core** `eng-core` | "A small cylindrical old-world energy core clipped into a brass cradle with a glass window, glowing with a pale blue-white light, wires running out both ends." (shown on the board when relic-core power flows freely) |
 
-## Sheet P · The helm: wheel and throttle (square and tall, instrument style line)
+## Sheet P · The helm: wheel and throttle (square and tall, instrument style line) · DELIVERED, in the game
 
 The NAV choice becomes a ship's wheel for the turn and a throttle lever for the speed.
 
@@ -220,7 +220,7 @@ The NAV choice becomes a ship's wheel for the turn and a throttle lever for the 
 | **Throttle 1–4** `helm-throttle-1` … `helm-throttle-4` | Four tall panels: "A tall throttle lever in a notched brass quadrant with four notches, front view, a worn leather grip on top; the lever sits in notch 1 (lowest) / 2 / 3 / 4 (top, red zone painted on the quadrant)." |
 | **Boost / drift** `helm-boost`, `helm-drift` | "A big round push-button with a hinged safety cover flipped open, front view" / "a short stubby side lever with a ratchet, front view" (the two ways to fly the move). |
 
-## Sheet Q · The targeting glass (square 1:1, instrument style line)
+## Sheet Q · The targeting glass (square 1:1, instrument style line) · Lembo DELIVERED; still wanted: the same 6 panels over the Hulk, Trem and Toma blueprints (the game shows the Lembo glass for every target until then)
 
 The attack arc shows the enemy as a small blueprint; tapping a part picks what to aim at (hull, speed, boost, drift,
 weapons, crew). One panel per hull, all four drawn the same way.
@@ -231,7 +231,7 @@ weapons, crew). One panel per hull, all four drawn the same way.
 | **Part highlights** `aim-hl-hull` … `aim-hl-crew` | For one hull (the Trem), six more panels of the same blueprint in which only one part is filled with a bright amber hatch: hull, engines, sails, gun, crew deck. (The game uses these as the pattern for the others.) |
 | **Ring** `aim-ring` | "Only the round brass targeting glass with crosshair and range ticks at 1, 2 and 3, empty inside." |
 
-## Sheet R · The delve scanner (wide strip 2:1, instrument style line)
+## Sheet R · The delve scanner (wide strip 2:1, instrument style line) · DELIVERED, in the game
 
 The delve panel becomes an old-world handheld scanner held in gloved hands: it shows signals, never words. The game
 draws the waves on its screen; the sketch gives the instrument and the reference pictures for each kind of signal.

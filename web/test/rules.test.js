@@ -1012,8 +1012,9 @@ test("tournament: the delve is private: only the delving player's log shows what
 test("tournament: wrecks use the storyboard rooms; hazards vary and the sentinel is rare", () => {
   const G = tour(), rooms = new Set(), hz = {}; let n = 0;
   for (let k = 0; k < 400; k++) for (const r of L.wreckPlan(G, "w" + k, k % 3, false)) { rooms.add(r.kind); hz[r.hz] = (hz[r.hz] || 0) + 1; n++; }
-  for (const k of rooms) assert.ok(["BRIDGE", "MALL", "FACTORY", "PYRAMID", "VENTS", "GATES", "VAULT", "CORE"].includes(k), k);
-  assert.deepStrictEqual(Object.keys(hz).sort(), ["ACCIDENT", "COLLAPSE", "SAND", "SENTINEL", "WIRES"]);
+  for (const k of rooms) assert.ok(["BRIDGE", "MALL", "FACTORY", "PYRAMID", "VENTS", "GATES", "FERRY", "ASPHODEL", "VAULT", "CORE"].includes(k), k);
+  assert.deepStrictEqual(Object.keys(hz).sort(), ["ACCIDENT", "COLLAPSE", "GIANTS", "SAND", "SENTINEL", "SHADES", "SIRENS", "WIRES"]);
+  for (const f of ["HEART", "MACHINE", "WIND"]) assert.ok(Object.values(L.HAZARDS).some(h => h.fac === f));
   assert.ok(hz.SENTINEL / n < 0.2, "sentinel " + (100 * hz.SENTINEL / n).toFixed(0) + "%");
 });
 test("tournament: seasoned crews fly easier: boost DC −2, drift DC −4", () => {

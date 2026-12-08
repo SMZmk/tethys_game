@@ -1087,19 +1087,24 @@ const ROOMS={
   PYRAMID: {name:"Pyramid hold",find:["HULL","BST"],text:"A pyramid of pale glass among the crates, lit from inside. Nobody knows what it was for."},
   VENTS:   {name:"Air shafts",find:["BST","DFT"],text:"Two great fans, tall as a mast, still turning in the draught from the dune."},
   GATES:   {name:"The gates",find:["WPN","HULL"],text:"Barred gates and a bolt as long as a ship. Somebody wanted to keep something in."},
+  FERRY:   {name:"The ferry",find:["DFT","BST"],text:"A drowned transit tunnel, a river of black sand, and a half-sunken car that still glides on it. Something pale stands at its front with a pole."},
+  ASPHODEL:{name:"Fields of shades",find:["WPN","HULL"],text:"A plaza under a cracked dome, grey weeds in the dust, and crowds of pale light frozen mid-step: a festival of the dead."},
   VAULT:   {name:"Vault",find:["RELIC"],text:"A wheel-locked door at the bottom of the wreck, half a ship thick. Something old waits behind it."},
   CORE:    {name:"The core",find:["RELIC"],text:"The wreck's heart, fallen on its side in a nest of cables. It still glows."}};
 const HAZARDS={
   SAND:    {name:"Sand",fac:"HEART",text:"The ceiling sags under the dune.",fit:"Vesti hands read sand like water",fail:"The ceiling gives way!"},
   WIRES:   {name:"Live wires",fac:"MACHINE",text:"Old cables still hum with power.",fit:"Mirdun hands know old wiring",fail:"Live wires!"},
-  SENTINEL:{name:"Sentinel",fac:"MACHINE",dmg:2,text:"An old-world sentinel still watches the dark.",fit:"Mirdun hands know how to keep an old machine asleep",fail:"The sentinel wakes and fires!"},
+  SENTINEL:{name:"Cyclops",fac:"MACHINE",dmg:2,text:"A sentinel with one great round eye still watches the dark.",fit:"Mirdun hands know how to keep an old machine asleep",fail:"The cyclops wakes: its one eye opens and it fires!"},
+  GIANTS:  {name:"Giants",fac:"MACHINE",dmg:2,text:"Scrap giants on the rim above, boulders in their hands.",fit:"Mirdun hands know the giants' old machines",fail:"The giants hurl their boulders!"},
+  SHADES:  {name:"Shades",fac:"HEART",text:"Pale shades of the old world, flickering, reaching out.",fit:"Vesti hands walk among the dead without looking back",fail:"The shades crowd in and someone follows them!"},
+  SIRENS:  {name:"Singing beacon",fac:"WIND",text:"An old beacon still sings down here, and the song pulls.",fit:"Yol hands stop their ears and lash the walker",fail:"The song takes someone into the dark!"},
   COLLAPSE:{name:"Collapse",fac:"HEART",text:"Cracked glass and hanging signs overhead; the roof groans under the dune.",fit:"Vesti hands hear the stone before it moves",fail:"The roof comes down!"},
   ACCIDENT:{name:"Accident",fac:"WIND",text:"Rusted chains and hooks sway over a long drop.",fit:"Yol hands are quick on their feet",fail:"A chain snaps and someone falls!"}};
 // delve skill (search): the hands-on and the canny dig best; pilots belong at the helm
 const DLV={IRONCAPT:0,FORGE:3,HARPOON:1,MECHANIC:2,TECH:2,QM:3, CAPTAIN:0,ELDER:2,GUNNER:0,BULWARK:1,ECO:2,MEDIC:1,
   WINDCAPT:0,STORMCAPT:1,ACE:-1,DRIFTER:-1,SPOTTER:2,JAMMER:1};
-const ROOM_KINDS=["BRIDGE","MALL","FACTORY","PYRAMID","VENTS","GATES"],
-  HAZ_KINDS=["SAND","SAND","COLLAPSE","WIRES","WIRES","SENTINEL","ACCIDENT","ACCIDENT","ACCIDENT"];   // weighted: the sentinel is rare
+const ROOM_KINDS=["BRIDGE","MALL","FACTORY","PYRAMID","VENTS","GATES","FERRY","ASPHODEL"],
+  HAZ_KINDS=["SAND","SAND","COLLAPSE","SHADES","SHADES","WIRES","WIRES","SENTINEL","GIANTS","GIANTS","ACCIDENT","ACCIDENT","ACCIDENT","SIRENS","SIRENS"];   // 5 each faction knows; the cyclops is rare
 const theRoom=k=>{ const n=ROOMS[k].name.toLowerCase(); return n.startsWith("the ")?n:"the "+n; };   // "the armoury", "the gates"
 const isVault=k=>k==="VAULT"||k==="CORE";   // the bottom chamber: the relic
 const ITEM_NAMES={PARTS:"2 spare parts",PART:"1 spare part",RELIC:"a relic",BST:"a boost piece",DFT:"a drift piece",WPN:"a weapons piece",HULL:"a hull piece",ENG:"an energy piece",
