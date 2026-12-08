@@ -3013,7 +3013,7 @@ function crewRatings(c){ const dl=DLV[c.key]||0, ab=ABOVE[c.key]||[0,""], knows=
 function storyHTML(){
   // the whole chronicle (newest first); older lines scroll. Only the newest line is announced to screen readers.
   const [now,...old]=G.story, [pk,palt]=HAS_PLATES?momentPlate():[null,""];
-  return `<div class="story ${pk?"withplate":""}" id="story">${pk?plateImg(pk,palt,"plate moment"):""}<h4>THE CHRONICLE</h4><p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
+  return `<div class="story ${pk?"withplate":""}" id="story">${pk?plateImg(pk,palt,"plate moment"):""}<h4>THE CHRONICLE</h4>${belowTale()?`<p class="below">${esc(belowTale())}</p>`:""}<p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
 }
 function paintStory(){ const el=document.getElementById("story"); if(el) el.outerHTML=storyHTML(); }
 function shipCard(s){
@@ -3098,8 +3098,28 @@ function sensorHTML(k){ const n={"scan-core":4,"scan-loot":3,"scan-calm":1}[k]||
 (function consoleStyle(){ if(typeof INST_ART==="undefined"||!INST_ART["dcon-top"]) return;
   const fr=(sel,k,sl,fill)=>`${sel}{border-style:solid!important;border-width:${sl.map(v=>Math.round(v*1.3)+"px").join(" ")}!important;border-image:url(${INST_ART[k]}) ${sl.join(" ")}${fill?" fill":""} / ${sl.map(v=>Math.round(v*1.3)+"px").join(" ")} stretch!important;image-rendering:pixelated}`;
   const st=document.createElement("style");
-  st.textContent=fr(".box.delve.con .dcon-head","dcon-top",[60,32,18,30],true)+fr(".box.delve.con .dsteps","dcon-mid",[16,35,19,28],true)+fr(".box.delve.con .dplate","dcon-bezel",[14,15,16,14],false)+fr(".box.delve.con .xsec","dcon-bezel",[14,15,16,14],false);
+  st.textContent=fr(".box.delve.con .dcon-head","dcon-top",[60,32,18,30],true)+fr(".box.delve.con .dsteps","dcon-mid",[16,35,19,28],true)+fr(".box.delve.con .dplate","dcon-bezel",[14,15,16,14],false)+fr(".box.delve.con .xsec","dcon-bezel",[14,15,16,14],false)+fr(".box.delve.con .comms","dcon-mid",[16,35,19,28],true);
   document.head.appendChild(st); })();
+// the delve console's comms screen: what the leader radios up from the chamber, in their own words
+const FIND_TALK={HULL:"scrap plating that might work as a hull piece",WPN:"a gun mount we can bolt on",BST:"sail cloth and rigging, good for a boost",DFT:"a gyro that could steady our drift",ENG:"an energy cell, still warm",PARTS:"spare parts, a whole crate",PART:"a spare part",RELIC:"IT'S A RELIC. Pulling it out now"};
+function comms(d,sh,E){ const nm=k=>CREW_BY[k].name, last=d.steps[d.steps.length-1], who=last?last.lead:sh.crew[(d.crew||[0])[0]]?.key;
+  const say=(k,t)=>`<span class="who">▸ ${esc(k?nm(k):"P"+d.pid)}:</span> ${esc(t)}`;
+  const room=r=>ROOMS[r.kind].name.toLowerCase(), find=x=>{ const b=baseItem(x), r=rarity(x); return (r==="vrare"?"a masterwork: ":r==="rare"?"old-world make: ":"")+(FIND_TALK[b]||ITEM_NAMES[x]); };
+  if(d.end==="escaped") return say(who,"We're out! The vault is sand behind us.");
+  if(d.end==="buried") return say(who,`The sand got us. ${d.lost?"We lost "+ITEM_NAMES[d.lost]+". ":""}I'm hurt, coming up.`);
+  if(d.end==="fail"||d.end==="trap") return say(who,last&&last.hz?HAZARDS[last.hz].fail+" Pull us out!":"It was rigged. Pull us out!");
+  if(d.end==="out") return say(who,d.haul.length?"Back aboard. Stow the haul.":"Back aboard. Nothing worth the climb.");
+  if(d.end==="clean") return say(who,"Nothing left down here. Stripped to the keel.");
+  if(E&&last&&last.climb) return say(who,last.dash?"Running! All the way up!":last.up?`Climbing! ${E.left} to go, the sand is coming.`:"Stuck! The sand is at our knees!");
+  if(E) return say(who,"The wreck is waking up. We climb, now!");
+  if(!last) return say(who,`We're in. ${ROOMS[d.plan[d.at].kind].name}. Reading the next door.`);
+  if(last.ok) return say(who,`${ROOMS[last.kind].name}. Found ${find(last.find)}${last.stash?", and somebody's dropped haul":""}.`);
+  if(last.out==="hurt") return say(who,`${HAZARDS[last.hz].fail} I'm hit!`);
+  return say(who,`${ROOMS[last.kind].name}. Nothing yet, still looking.`); }
+// the room's description belongs in the chronicle: the viewer's own live delve adds a line on top
+function belowTale(){ if(!G||typeof INST_ART==="undefined") return ""; const s=S(G), d=UI.report||(G.st==="delve"&&s.party&&!hiddenFor(s.pid)?s.party:null);
+  if(!d||d.end) return ""; const r=d.plan[Math.min(d.at,d.plan.length-1)];
+  return d.esc?"Below: the hull groans and turns; the dune pours down the shafts.":`Below, ${theRoom(r.kind)}: ${ROOMS[r.kind].text} ${HAZARDS[r.hz].text}`; }
 const scanBox=(r,text)=>{ const [k,w]=scanSig(r); return `<div class="scanrow">${inst(k,"scan","delve scanner")}<div><b class="sig">SIGNAL · ${w.toUpperCase()}</b><br>${text}</div></div>`; };
 function fixNavSide(){
   const s=S(G); if(navOption(s,UI.speed,UI.side)) return;
@@ -3289,12 +3309,12 @@ function delveOverlay(d,live,ctrl){
   const sig=d.end?null:E?"scan-danger":scanSig(room)[0];
   return `<div class="overlay delve"><div class="box delve${CON?" con":""}" style="--c:${col}" data-l="${live?"DELVE":"DELVE REPORT"} · P${d.pid} · ${esc(DEPTH_NAMES[d.depth].toUpperCase())} WRECK">
     ${CON?`<div class="dcon-head">${h2}</div><div class="dplate ${pc}">${delvePlate(k,alt)}</div>`:`<div class="dplate ${pc}">${delvePlate(k,alt)}</div>${h2}`}
-    ${!d.end?`<p class="dim">${E?`The hull groans and turns; the dune pours down the shafts.${down?` ${esc(down)} climb${(d.crew||[]).length>1?"":"s"} with the haul.`:""}`:`${esc(ROOMS[room.kind].text)} ${esc(HAZARDS[room.hz].text)}${down?` Down there: ${esc(down)}.`:""}`}</p>`:""}
+    ${!d.end&&!CON?`<p class="dim">${E?`The hull groans and turns; the dune pours down the shafts.${down?` ${esc(down)} climb${(d.crew||[]).length>1?"":"s"} with the haul.`:""}`:`${esc(ROOMS[room.kind].text)} ${esc(HAZARDS[room.hz].text)}${down?` Down there: ${esc(down)}.`:""}`}</p>`:""}
     ${E&&!d.end?`<div class="sclock ${E.clock<=1?"low":""}" aria-label="Sand clock"><span>SAND</span>${Array.from({length:E.clock0},(_,i)=>`<i class="pip ${i<E.clock?"on":""}"></i>`).join("")}<span>${E.clock} turn${E.clock===1?"":"s"} left · ${E.left} chamber${E.left>1?"s":""} to climb${d.haul.includes("RELIC")?" · the relic is heavy":""}</span></div>`:""}
-    ${xs?`<div class="dmap"><div class="xsec">${xs}</div><div class="dside">`:""}<div class="dtrack" aria-label="The wreck, chamber by chamber"><div class="ch top">${CON?inst("map-ship","tile","the ship"):""}<b>${esc(shipName(sh))}</b><span>${d.end?"on the sand":"anchored above"}</span></div><span class="down">▸</span>${track}</div>
+    ${xs?`<div class="dmap"><div class="xsec">${xs}</div><div class="dside"><div class="comms" aria-live="polite">${comms(d,sh,E)}</div>`:""}${xs?"":`<div class="dtrack" aria-label="The wreck, chamber by chamber"><div class="ch top">${CON?inst("map-ship","tile","the ship"):""}<b>${esc(shipName(sh))}</b><span>${d.end?"on the sand":"anchored above"}</span></div><span class="down">▸</span>${track}</div>`}
     ${CON?sensorHTML(sig):""}${xs?"</div></div>":""}
     ${steps?`<div class="dsteps">${steps}</div>`:""}
-    <p class="dhaul">${haul.length?`<span class="dim">THE HAUL</span>${lootCards(haul)}`:!d.end?"Nothing found yet.":d.end==="fail"&&d.dropped?`${d.dropped} find${d.dropped>1?"s":""} left in the dark for the next crew through.`:"Empty-handed."}</p>
+    <p class="dhaul">${haul.length?`<span class="dim">THE HAUL</span>${lootCards(haul)}`:CON&&!d.end?""+"":!d.end?"Nothing found yet.":d.end==="fail"&&d.dropped?`${d.dropped} find${d.dropped>1?"s":""} left in the dark for the next crew through.`:"Empty-handed."}</p>
     ${ctrl?`<div class="dctrl">${ctrl}</div>`:""}
     ${live?"":`<button class="${ctrl?"":"go"}" data-ui="delveclose" id="btn-delve-close">${ctrl?"Close and sort the haul below":"Back to the map"}</button>`}${CON?inst("dcon-bot","dcon-foot"):""}</div></div>`;
 }
@@ -3663,6 +3683,14 @@ img.inst.dcon-foot{width:calc(100% + 8px);margin:2px -4px 0;height:auto;max-heig
 @keyframes xpulse{from{opacity:.55;transform:scale(.97)}to{opacity:1;transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.xsec .xch.here,.xsec .xch.climb{animation:none}}
 .box.delve.con .dside{flex:1 1 220px;display:flex;flex-direction:column;gap:8px;min-width:0}
+/* less brown: the console's case hugs its screens; the comms screen talks in amber */
+.overlay .box.delve.con,#stage .overlay .box.delve.con,#phone .overlay .box.delve.con{padding:4px 5px 2px;gap:6px}
+.box.delve.con .dmap{gap:6px;align-items:stretch}
+.box.delve.con .dside{justify-content:space-between;gap:6px}
+.box.delve.con .comms{font-size:14px;line-height:1.3;color:#ffb347;text-shadow:0 0 6px #ff9a2a88;padding:2px 4px;min-height:3.9em}
+.box.delve.con .comms .who{color:#ffd28a}
+.box.delve.con .dhaul:empty{display:none}
+.story p.below{color:var(--ph-dim);font-style:italic}
 </style>
 <script>
 // The HUD backgrounds (the user's drawings in pixels), built by art/tools/embed_hud.py

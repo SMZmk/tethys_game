@@ -220,7 +220,7 @@ The NAV choice becomes a ship's wheel for the turn and a throttle lever for the 
 | **Throttle 1–4** `helm-throttle-1` … `helm-throttle-4` | Four tall panels: "A tall throttle lever in a notched brass quadrant with four notches, front view, a worn leather grip on top; the lever sits in notch 1 (lowest) / 2 / 3 / 4 (top, red zone painted on the quadrant)." |
 | **Boost / drift** `helm-boost`, `helm-drift` | "A big round push-button with a hinged safety cover flipped open, front view" / "a short stubby side lever with a ratchet, front view" (the two ways to fly the move). |
 
-## Sheet Q · The targeting glass (square 1:1, instrument style line) · Lembo DELIVERED; still wanted: the same 6 panels over the Hulk, Trem and Toma blueprints (the game shows the Lembo glass for every target until then)
+## Sheet Q · The targeting glass (square 1:1, instrument style line) · Lembo DELIVERED; the other three: sheets Q2–Q4 at the end (the game shows the Lembo glass for every target until then)
 
 The attack arc shows the enemy as a small blueprint; tapping a part picks what to aim at (hull, speed, boost, drift,
 weapons, crew). One panel per hull, all four drawn the same way.
@@ -310,3 +310,29 @@ Rules for all three, so the game can find the chambers:
 | **Shallow wreck** `xsec-2` | "8-bit pixel art, crisp square pixels, no anti-aliasing, only four colours: black, dark green, mid green, bright phosphor green; a cross-section through a desert, front view. Top quarter: a night sky and dunes; on the dune line a small futuristic sand ship with sails and skids, anchored beside the half-buried hull of a huge old-world wreck, a rope ladder from the ship into a cut hole in the wreck. Below the ground line, layers of sand and rock in stripes; from the hole a single shaft with a ladder goes down and branches like a root to two chambers: one rectangular chamber on the left, a third of the way down, and the vault at the bottom centre, a heavy round wheel-locked door inside its chamber. Nothing else in the chambers. No lettering." |
 | **Buried wreck** `xsec-3` | The same picture, same ship, same wreck and same ground line, but the shaft branches to **three** chambers: left a third of the way down, right half way down, the vault at the bottom centre. |
 | **Deep wreck** `xsec-4` | The same picture, but the shaft winds deeper through more rock layers to **four** chambers: left a third of the way down, right a little lower, left again lower still, and the vault at the very bottom centre. Old bones of other wrecks and roots of dead trees in the rock. |
+
+## Sheet Q2–Q4 · The targeting glass for the Hulk, the Trem and the Toma (6 square panels each, instrument style line)
+
+Draw each sheet exactly like the delivered Lembo glass (`art/sketches/instruments/aim.jpg`): a 3 × 2 grid of square
+panels, each a round brass porthole with eight screws, a thin crosshair with range ticks, a pale grey-brown glass,
+and the ship as a **top-down blueprint** in fine dark lines, bow up, centred, filling about two thirds of the glass.
+In five panels **one part glows in turquoise**, the rest stays plain; the sixth is the plain blueprint on lighter
+glass. Same order on every sheet, so the game can cut them the same way:
+
+1. **hull** (the body that takes the hits, and what holds the drift: outriggers, skids or skirt) ·
+2. **engines** (at the stern) · 3. **sail** · 4. **gun** · 5. **crew deck** · 6. **plain** (no glow).
+
+Keys: `aim-<SHIP>-hull`, `-speed`, `-sail`, `-weapons`, `-crew`, `-ring` with SHIP = HAULER, DREAD, RELIC.
+
+Common prompt (put the ship line in the brackets): "Ink and sepia wash technical sketch on warm paper: six square
+panels in a 3 by 2 grid, each a round brass targeting porthole with eight screws and a fine crosshair with range
+ticks, front view, flat. Inside each glass the same top-down blueprint of [SHIP], bow up, in fine dark technical
+lines with rivets and panel seams. Panel 1: only the [HULL] glows turquoise. Panel 2: only the [ENGINES] glow.
+Panel 3: only the [SAIL] glows. Panel 4: only the [GUN] glows. Panel 5: only the [CREW DECK] glows. Panel 6: no
+glow, lighter glass. Same size and position of the ship in all six. No lettering, plain paper between the panels."
+
+| Sheet / ship | [SHIP] | [HULL] | [ENGINES] | [SAIL] | [GUN] | [CREW DECK] |
+|---|---|---|---|---|---|---|
+| **Q2 · Hulk** `aim-HAULER-*` | "the Hulk: a broad old-world tank hull on two long skids, a turret amidships, a crane arm folded along one side, a ragged square sail on a short mast" | "the broad armoured hull and both skids" | "the two big exhaust stacks and track drives at the stern" | "the short mast and ragged square sail" | "the turret and its long barrel" | "the open crew well behind the turret, with the crane's cab" |
+| **Q3 · Trem** `aim-DREAD-*` | "the Trem: a round hub hull with four long oar-like outrigger blades reaching out like legs, two small wing sails, a bronze ram at the bow" | "the round hub hull and the four outrigger blades" | "the twin engine pods at the stern" | "the two small wing sails" | "the twin broadside guns, one on each beam" | "the crew ring around the hub's hatch" |
+| **Q4 · Toma** `aim-RELIC-*` | "the Toma: a small old-world machine shaped like a manta ray, smooth wide wings, seams along its back, a tiny cockpit blister" | "the smooth wing body and its rim, where it floats on the air" | "the glowing vents at the tail" | "the thin fin along the spine (its only sail)" | "the small round emitter under the nose" | "the tiny cockpit blister with two seats" |

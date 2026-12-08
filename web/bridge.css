@@ -240,3 +240,11 @@ img.inst.dcon-foot{width:calc(100% + 8px);margin:2px -4px 0;height:auto;max-heig
 @keyframes xpulse{from{opacity:.55;transform:scale(.97)}to{opacity:1;transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.xsec .xch.here,.xsec .xch.climb{animation:none}}
 .box.delve.con .dside{flex:1 1 220px;display:flex;flex-direction:column;gap:8px;min-width:0}
+/* less brown: the console's case hugs its screens; the comms screen talks in amber */
+.overlay .box.delve.con,#stage .overlay .box.delve.con,#phone .overlay .box.delve.con{padding:4px 5px 2px;gap:6px}
+.box.delve.con .dmap{gap:6px;align-items:stretch}
+.box.delve.con .dside{justify-content:space-between;gap:6px}
+.box.delve.con .comms{font-size:14px;line-height:1.3;color:#ffb347;text-shadow:0 0 6px #ff9a2a88;padding:2px 4px;min-height:3.9em}
+.box.delve.con .comms .who{color:#ffd28a}
+.box.delve.con .dhaul:empty{display:none}
+.story p.below{color:var(--ph-dim);font-style:italic}
