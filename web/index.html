@@ -3230,7 +3230,7 @@ function delveOverlay(d,live,ctrl){
     return `<div class="ch ${cls}"><b>${i+1}${known?" · "+esc(ROOMS[r.kind].name):""}</b><span>${esc(what)}</span></div>`; }).join('<span class="down">▸</span>');
   const steps=d.steps.map(x=>x.climb?`<div><span class="${x.ok?"ok":"bad"}">${esc(nm(x.lead))} leads the climb${x.drop?" (the relic dropped)":""} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.dash?"✓ a mad dash, all the way up!":x.up?`✓ ${x.up} up`:x.die===1?"✗ the sand surges":"✗ stuck"}${x.left?` · ${x.left} to go, ${x.clock} turn${x.clock===1?"":"s"} of sand`:" · OUT!"}</span></div>`:`<div><span class="${x.ok?"ok":x.out==="hurt"?"bad":"dim"}">${esc(nm(x.lead))} leads in ${esc(theRoom(x.kind))} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.ok?`✓ ${esc(ITEM_NAMES[x.find])}${x.stash?" + a dropped haul":""}${x.clean&&!isRare(x.find)?" +1 part":""}`:x.out==="hurt"?`✗ ${esc(HAZARDS[x.hz].name.toLowerCase())}! hurt`:"nothing yet"}</span></div>`).join("");
   const haul=d.end==="fail"||d.end==="trap"?[]:d.haul, down=d.end?"":(d.crew||[]).map(i=>nm(sh.crew[i].key)).join(" and ");
-  return `<div class="overlay delve"><div class="box delve" style="--c:${col}">
+  return `<div class="overlay delve"><div class="box delve" style="--c:${col}" data-l="${live?"DELVE":"DELVE REPORT"} · P${d.pid} · ${esc(DEPTH_NAMES[d.depth].toUpperCase())} WRECK">
     <div class="dplate ${pc}">${delvePlate(k,alt)}</div><h2 class="${pc==="lift"?"gild":d.end==="buried"||d.end==="fail"?"lost":""}">${esc(title)}</h2>
     ${!d.end?`<p class="dim">${E?`The hull groans and turns; the dune pours down the shafts.${down?` ${esc(down)} climb${(d.crew||[]).length>1?"":"s"} with the haul.`:""}`:`${esc(ROOMS[room.kind].text)} ${esc(HAZARDS[room.hz].text)}${down?` Down there: ${esc(down)}.`:""}`}</p>`:""}
     ${E&&!d.end?`<div class="sclock ${E.clock<=1?"low":""}" aria-label="Sand clock"><span>SAND</span>${Array.from({length:E.clock0},(_,i)=>`<i class="pip ${i<E.clock?"on":""}"></i>`).join("")}<span>${E.clock} turn${E.clock===1?"":"s"} left · ${E.left} chamber${E.left>1?"s":""} to climb${d.haul.includes("RELIC")?" · the relic is heavy":""}</span></div>`:""}
@@ -3542,6 +3542,25 @@ body{background-color:var(--wall);
 .cm.usable button[data-m^="O:"]{color:#fff1c8;background-color:transparent;filter:drop-shadow(0 0 6px #ffcf4a88)}
 details.help{background:var(--wall2);border:2px solid #0c0804;box-shadow:inset 0 1px 0 #ffd89014}
 body:has(.app.hudmode[data-hud=phone]){padding-inline:0}
+/* the delve report: another green screen of the bridge, the plate a framed sepia feed; on a phone the porthole grows to hold it (no inner scrollbar) */
+#stage .overlay.delve,#phone .overlay.delve{background:#0c0804ee;padding:8px}
+#stage .overlay .box.delve,#phone .overlay .box.delve{position:relative;border:2px solid #2e8a50;border-radius:5px;padding:18px 10px 10px;
+  background:radial-gradient(ellipse 90% 80% at 50% 45%,#0b2616,var(--ph-bg) 85%);
+  box-shadow:inset 0 0 18px #000c,0 0 0 2px #0c0804,0 0 0 5px var(--bezel-hi),0 0 0 8px var(--bezel),0 0 0 9px #0c0804,0 0 16px #3dff7a33;
+  --ink:var(--ph);--dim:var(--ph-dim);--line:var(--ph-line);--line-hi:#2e8a50;--good:#b8ff8a;--bad:#ff8a5a;color:var(--ph);text-shadow:0 0 4px #3dff7a55}
+#stage .overlay .box.delve::before,#phone .overlay .box.delve::before{content:attr(data-l);position:absolute;left:8px;top:4px;font-family:var(--f-pix);font-size:7px;letter-spacing:1px;color:var(--ph-dim);text-shadow:none}
+#stage .overlay .box.delve::after,#phone .overlay .box.delve::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:4px;background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px)}
+#stage .box.delve .dplate,#phone .box.delve .dplate{border:3px solid var(--bezel);outline:1px solid #2e8a50;box-shadow:0 0 0 1px #0c0804,0 0 14px #3dff7a33}
+#stage .box.delve .dtrack .ch,#phone .box.delve .dtrack .ch{background:#03140a}
+#stage .box.delve .dsteps,#phone .box.delve .dsteps{background:#020a05;border:1px solid #0f3a20;padding:4px 6px}
+#stage .box.delve .dctrl,#phone .box.delve .dctrl{border-top-color:var(--ph-line)}
+#stage .overlay.delve{scrollbar-width:thin;scrollbar-color:#2e8a50 transparent}
+#phone .ps-port:has(.overlay.delve){aspect-ratio:auto!important;background:#0c0804}
+#phone .ps-port:has(.overlay.delve)>#ovl{position:relative;inset:auto}
+#phone .ps-port #ovl>.overlay.delve{position:relative;inset:auto;overflow:visible;display:block;background:#0c0804}
+#phone .ps-port:has(.overlay.delve)>img.slice,#phone .ps-port:has(.overlay.delve)>canvas#map,#phone .ps-port:has(.overlay.delve)>#hud{visibility:hidden}
+#phone .overlay .box.delve{margin:4px auto}
+#phone .box.delve .delveimg{max-height:none}
 </style>
 <script>
 // The HUD backgrounds (the user's drawings in pixels), built by art/tools/embed_hud.py
