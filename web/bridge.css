@@ -265,3 +265,4 @@ img.inst.dcon-foot{width:calc(100% + 8px);margin:2px -4px 0;height:auto;max-heig
     linear-gradient(90deg,transparent 0 3px,#1a120a 3px 4px,#4a3a28 4px 6px,#8a7050 6px 7px,#3a2c1e 7px 9px,#1a120a 9px 10px,transparent 10px) left top/14px 100% no-repeat,
     linear-gradient(90deg,transparent 0 4px,#1a120a 4px 5px,#3a2c1e 5px 7px,#8a7050 7px 8px,#4a3a28 8px 10px,#1a120a 10px 11px,transparent 11px) right top/14px 100% no-repeat}
 .box.delve.con>*{position:relative;z-index:1}
+.box.delve.con .dhaul>.dim{display:inline-block;background:#0c0804d8;border:1px solid #6a5a40;border-radius:3px;padding:2px 6px;margin-bottom:4px;font-family:var(--f-pix);font-size:8px;color:#ffb347;text-shadow:0 0 4px #ff9a2a88}

@@ -922,6 +922,8 @@ function sensorHTML(k){ const n={"scan-core":4,"scan-loot":3,"scan-calm":1}[k]||
   const fr=(sel,k,sl,fill)=>`${sel}{border-style:solid!important;border-width:${sl.map(v=>Math.round(v*1.3)+"px").join(" ")}!important;border-image:url(${INST_ART[k]}) ${sl.join(" ")}${fill?" fill":""} / ${sl.map(v=>Math.round(v*1.3)+"px").join(" ")} stretch!important;image-rendering:pixelated}`;
   const st=document.createElement("style");
   st.textContent=fr(".box.delve.con .dcon-head","dcon-top",[60,32,18,30],true)+fr(".box.delve.con .dsteps","dcon-mid",[16,35,19,28],true)+fr(".box.delve.con .dplate","dcon-bezel",[14,15,16,14],false)+fr(".box.delve.con .xsec","dcon-bezel",[14,15,16,14],false)+fr(".box.delve.con .comms","dcon-mid",[16,35,19,28],true);
+  if(typeof CASE_ART!=="undefined") st.textContent+=`.overlay .box.delve.con,#stage .overlay .box.delve.con,#phone .overlay .box.delve.con{background:url(${CASE_ART.left}) left top/34px 100% no-repeat,url(${CASE_ART.right}) right top/48px 100% no-repeat,url(${CASE_ART.tile}) center top/160px auto repeat,#3a332a!important}
+  .box.delve.con::before{display:none!important}`;
   document.head.appendChild(st); })();
 // the delve console's comms screen: what the leader radios up from the chamber, in their own words
 const FIND_TALK={HULL:"scrap plating that might work as a hull piece",WPN:"a gun mount we can bolt on",BST:"sail cloth and rigging, good for a boost",DFT:"a gyro that could steady our drift",ENG:"an energy cell, still warm",PARTS:"spare parts, a whole crate",PART:"a spare part",RELIC:"IT'S A RELIC. Pulling it out now"};
