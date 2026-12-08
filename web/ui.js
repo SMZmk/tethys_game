@@ -698,6 +698,14 @@ function draftStage(){
 }
 const DRAFT_PLATES={setup:["bazaar","The bazaar: water, parts and rumours"],weather:["storm-camp-wreck","The weather turns"],
   ship:["stranded-repair","A stranded ship, stripped and mended on the sand"],crew:["deck-fight","A fight on deck"]};
+// the moment drawn for the ship that did it (or took it): the actor for moves, crashes, rams and lock-ons; the target for hits,
+// misses, crippled systems, downed crew and fire aboard. A miss shows the shooter firing every other time.
+const ON_TARGET=new Set(["moment-hit","moment-miss","moment-stunned","moment-crippled","event-fire"]);
+function shipPlate(k,l,has){
+  if(l.a==null||!G.ships[l.a]) return null; const me=G.ships[l.a], tg=G.ships[1-l.a];
+  if(k==="moment-miss"&&G.log.indexOf(l)%2&&me.cls&&has("moment-fire-"+me.cls)) return "moment-fire-"+me.cls;
+  const s=ON_TARGET.has(k)&&!/^Mishap/.test(l.t)?tg:me;
+  return s&&s.cls&&has(k+"-"+s.cls)?k+"-"+s.cls:null; }
 function momentPlate(){
   const has=k=>HAS_PLATES&&PLATES[k];
   if(G.st==="draft") return DRAFT_PLATES[draftStage()];
@@ -711,10 +719,10 @@ function momentPlate(){
       const total=G.ships.reduce((a,s)=>a+s.crew.filter(x=>x.key===c.key).reduce((b,x)=>b+(x.n||0),0),0), pre="Order: "+c.name+" —";
       const rank=G.log.slice(0,G.log.indexOf(l)+1).filter(x=>x.t.startsWith(pre)).length;   // lines of this order from here on
       if(rank===total&&has("order-"+c.key)) return ["order-"+c.key,`${c.name}: ${c.order}`]; continue; }
-    if(k==="nat"){ const n=NAT[m[1]]; return m[2]==="20"?[n[0],n[1]]:[n[2],n[3]]; }
+    if(k==="nat"){ const n=NAT[m[1]], kk=m[2]==="20"?n[0]:n[2]; return [shipPlate(kk,l,has)||kk,m[2]==="20"?n[1]:n[3]]; }
     if(k==="turn"){ const s=S(G), ex=s.relic&&G.exits?G.exits[s.pid-1]:null;   // only the gate, when the carrier is near it
       if(ex&&hexDist(ex.q-s.q,ex.r-s.r)<=5) return ["moment-gate","The gate ahead"]; continue; }
-    if(has(k)) return [k,alt]; }
+    if(has(k)){ const v=shipPlate(k,l,has); return [v||k,alt]; } }
   if(G.cfg&&G.cfg.storm) return ["storm-camp-wreck","The storm"];
   if(G.cfg&&G.cfg.map==="LABYRINTH") return ["ruins-gorge","The Labrint"];
   const s=S(G), o=other(G,s), d=hexDist(o.q-s.q,o.r-s.r);                // before anything happens: what the lookout sees

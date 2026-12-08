@@ -350,7 +350,7 @@ The game stacks the screens on top, so the wall must **repeat**: it is built fro
 | **Valve** `wall-valve` | square 1:1 | "A small red-brown valve wheel on a pipe junction, front view, plain paper behind." |
 | **Switch box** `wall-box` | tall 1:2 | "A small riveted switch box with one toggle and one round lamp, cables coming out of the bottom, front view, plain paper behind." |
 
-## Sheets V1–V4 · The chronicle's moments, one set per ship (16 landscape panels per ship, two sheets of 8, scene style line)
+## Sheets V1–V4 · The chronicle's moments, one set per ship (16 landscape panels per ship, two sheets of 8, scene style line) · **delivered** (all four ships, both sheets)
 
 Today every ship shares one picture per moment (a boost, a hit, a spin-out …). With these, the chronicle shows the
 ship that actually did it. One set per ship, the same 16 moments, so the game picks `moment-boost-DREAD` for a Trem

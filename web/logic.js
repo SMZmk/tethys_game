@@ -266,7 +266,7 @@ const shipName=s=>"P"+s.pid;
 function actor(G){ if(G.st==="over") return -1; return G.st==="draft"?G.draft.order[G.draft.idx]:G.active; }
 // Storm: the wind blows FROM windFrom and turns one step clockwise every two rounds.
 function windNow(G){ if(!G.cfg||!G.cfg.storm) return null; const round=Math.ceil(G.turn/2); return mod(G.windStart+Math.floor((round-1)/2),6); }
-function log(G,t,c="",p){ G.log.unshift(p?{t,c,p}:{t,c}); if(G.log.length>80) G.log.pop(); }   // p: only that player sees it (the delve)
+function log(G,t,c="",p){ const e=p?{t,c,p}:{t,c}; if(G.active!=null) e.a=G.active; G.log.unshift(e); if(G.log.length>80) G.log.pop(); }   // p: only that player sees it (the delve)
 function ev(G,e){ G.ev.push(e); }
 
 const cls=s=>CLASSES[s.cls]||{bst:0,dft:0,atk:0,dmg:0,rep:0};
