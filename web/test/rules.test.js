@@ -1195,8 +1195,8 @@ test("relic-core energy flows freely: a +2 core lets weapons go 0 -> 3 in one EN
   assert.strictEqual(s.core, 2); assert.strictEqual(L.ramp(s), 3);
   const t = sh(G, 1); assert.strictEqual(L.ramp(t), 1, "no core: one step a phase");
 });
-test("Toma tech: never short-handed aboard; its lift saves a chamber of the vault climb", () => {
-  const G = tour(); const s = sh(G, 0); s.cls = "RELIC"; L.setTop(s, 2); assert.strictEqual(s.top, null, "the Toma is never short-handed");
+test("Toma tech: short-handed a turn less; its lift saves a chamber of the vault climb", () => {
+  const G = tour(); const s = sh(G, 0); s.cls = "RELIC"; L.setTop(s, 2); assert.deepStrictEqual(s.top, { m: "dis", left: 1 }, "the Toma: short-handed one turn");
   s.cls = "DREAD"; L.setTop(s, 2); assert.strictEqual(s.top.left, 2);
   const G2 = tour(); const t = sh(G2, 0); t.cls = "RELIC"; onWreck(G2, 0, false, () => true); plan(G2, "ENG", "NAV", "ATK");
   L.apply(G2, "DELVE:1"); const st = t.party.steps[0]; assert.strictEqual(st.mode, "adv", "a lone Toma delver rolls with advantage"); L.setTop(s, 1); assert.deepStrictEqual(s.top, { m: "adv", left: 2 });

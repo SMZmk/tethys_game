@@ -1170,7 +1170,7 @@ function partyOdds(G,s,lead,r,size){
 // TOMA TECH: the Toma's old-world ship runs itself, so its short-handed spell aboard is a turn shorter, and its lift
 // carries the party one chamber up when the vault wakes
 const tomaTech=s=>s.cls==="RELIC";
-function setTop(s,n){ const m=n>=2?"dis":"adv"; s.top=m==="dis"&&tomaTech(s)?null:{m,left:2}; }   // the Toma runs itself: never short-handed
+function setTop(s,n){ const m=n>=2?"dis":"adv"; s.top={m,left:m==="dis"&&tomaTech(s)?1:2}; }   // the Toma half-runs itself: short-handed one turn less
 // After the party's action: back into the turn. On the turn it went in, the rest of the turn is spent (no NAV; ATK only
 // with 2 crew aboard). On later turns: with 2 crew aboard (or the party back on board), plan ENG or ATK; else the turn ends.
 function partyNext(G){
@@ -1208,7 +1208,7 @@ function workRoom(G,lead){
   G.roll={label:`DELVE: ${ln} (${mw}: ${a}·${b})`,sides:20,die,mods:sm.filter(x=>x[0]),total,vs:`DC ${r.sdc}`,ok:out==="find",pid:s.pid,nat:die===1||die===20?die:0};
   ev(G,{t:"roll",roll:{...G.roll},priv:s.pid});
   setTop(s,d.crew.length);
-  log(G,!s.top?`Aboard, the Toma runs itself: normal rolls.`:`Aboard, ${shipName(s)} rolls with ${s.top.m==="adv"?"advantage (more hands on deck)":"disadvantage (short-handed)"} until the end of its next turn.`,"",s.pid);
+  log(G,`Aboard, ${shipName(s)} rolls with ${s.top.m==="adv"?"advantage (more hands on deck)":"disadvantage (short-handed)"} until the end of ${s.top.left===1?"this turn (the Toma half-runs itself)":"its next turn"}.`,"",s.pid);
   const step={i:d.at,kind:r.kind,hz:r.hz,lead:s.crew[lead].key,mode,dice:[a,b],die,total,dc:r.sdc,hdc:r.hdc,guard:g,out,ok:out==="find"};
   d.steps.push(step);
   if(out==="hurt"){ const c=s.crew[lead]; c.hurt=TOUR.HURT; c.rest=Math.max(c.rest,TOUR.HURT);
