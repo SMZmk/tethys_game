@@ -1199,6 +1199,12 @@ test("Toma tech: its short-handed spell aboard is a turn shorter; its lift saves
   const G = tour(); const s = sh(G, 0); s.cls = "RELIC"; L.setTop(s, 2); assert.deepStrictEqual(s.top, { m: "dis", left: 1 });
   s.cls = "DREAD"; L.setTop(s, 2); assert.strictEqual(s.top.left, 2); L.setTop(s, 1); assert.deepStrictEqual(s.top, { m: "adv", left: 2 });
 });
+test("the race: any ship can ram (1 + hexes up to 3 + bow), grabbing a relic; THESSA +3 and 2 relics", () => {
+  const G = tour(); const s = sh(G, 0), o = sh(G, 1); s.cls = "DREAD"; s.f.moved = 3;
+  assert.strictEqual(L.ramDmg(s, 3), 1 + 3 + 1); s.ram = true; assert.strictEqual(L.ramDmg(s, 3), 8); s.ram = false;
+  s.cls = "SKIFF"; assert.strictEqual(L.ramDmg(s, 5), 4, "speed counts up to 3");
+  assert.ok(L.ABOVE.GUNNER[0] === 3 && L.ABOVE.FORGE[0] === 0, "crew ratings above ground");
+});
 test("relics are energy cores: keep, install for +1 energy (+2 legendary) or scrap; no energy pieces", () => {
   const G = tour(); const s = sh(G, 0); s.cls = "DREAD"; s.baseEnergy = L.CLASSES.DREAD.energy; G.st = "loot"; G.loot = { item: "RELIC", rest: [] };
   assert.deepStrictEqual(L.legal(G).filter(m => m.startsWith("LOOT:")).sort(), ["LOOT:ENG", "LOOT:KEEP", "LOOT:SCRAP"]);
