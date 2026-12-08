@@ -1,6 +1,7 @@
 # Prompts for the next sketches
 
-Everything that has no plate yet: the rest of a game's events, every crew order, and the 18 crew portraits.
+Sheets A–M are done and in the game. **Open: sheets N–R at the end** (the underworld below the wrecks, and the new
+instruments: the engine switchboard, the helm, the targeting glass, the delve scanner).
 Each finished sketch becomes a pixel plate the same way as the others (`art/tools/pixelate.py`).
 
 **Style line** (put in front of every prompt, as for the event storyboard):
@@ -97,3 +98,150 @@ Head and shoulders, three-quarter view, against plain paper; faces partly hidden
 | LIJA | Yol jammer: wrapped to the eyes, a mouth-amplifier glowing faint green |
 
 Portraits would be converted to small pixel portraits (for the crew cards) and larger ones (for the crew choice).
+
+---
+
+# Sheets I–M (December 2026) · delivered and wired
+
+All five sheets arrived and are in the game: the heist (I) and hazards (J) as delve plates (`art/sketches/delve/`),
+the Olympic race (K) as chronicle plates `race-*` (`art/sketches/race/`), the loot icons (L) as 40 px colour icons
+(`art/tools/icons.py` → `web/iconart.js`; the energy cell marks the "Install the core" button), and the Toma (M) as
+the top-down and side sprites. The prompts are kept below for reference and re-rolls.
+
+Same style line and sheet layout as above. The **key** is the file name the game looks for. Panels can come as one sheet per group or as single images named by key.
+
+## Sheet I · The heist: lifting the relic and escaping the vault (6, landscape)
+| Label / key | Prompt | Shown when | Stand-in today |
+|---|---|---|---|
+| THE LIFT · `delve-LIFT` | two hooded delvers heaving a gilded hide out of a half-open wheel-locked vault door; warm gold light spills over their goggles; dust lifts off the floor and the whole chamber is starting to tilt | the vault opens: "A RELIC! The wreck wakes" | the vault door |
+| THE SAND CLOCK · `delve-ESCAPE` | a steep, tilted shaft inside the wreck; sand pouring in torrents through cracks above; one delver hauling the relic up on a rope, the other bracing on a ladder; a lamp swinging | each turn of the climb | the sand breach |
+| OUT IN TIME · `delve-OUT` | the crew bursting out of a hatch on the wreck's hull in a geyser of sand, relic in arms, rolling onto the dune; their own ship anchored beside, hands reaching down | out in time | the salvage on the sand |
+| BURIED · `delve-BURIED` | the vault door half drowned in sand; a gold glint sinking out of reach; one delver dragging the other back by the collar | the sand clock runs out: the relic is lost | the sand breach |
+| LET IT GO · `delve-DROP` | a delver letting the rope slip, the gilded hide sliding back down into the dark, sand streaming after it | the relic dropped to climb light | (none) |
+| THE HAUL ON DECK · `delve-HAUL` | the haul laid out on the deck under the low sun: a gilded hide, old-world gears green with patina, bolts and plates; the whole crew crowded round grinning, someone holding a piece up to the light | sorting the loot | the salvage on the sand |
+
+## Sheet J · Hazards that still borrow a crop (3, landscape)
+| Label / key | Prompt | Stand-in today |
+|---|---|---|
+| COLLAPSE · `delve-COLLAPSE` | a roof of cracked glass and steel girders caving in under the dune; delvers diving aside; signs and moving stairs half buried | the top of the mall panel |
+| ACCIDENT · `delve-ACCIDENT` | a rusted chain snapping on a catwalk over a long drop; one delver falling, the other grabbing a wrist; hooks swinging | the top of the factory panel |
+| BOOBY TRAP · `delve-TRAP` | the hatch of a wreck blowing up in a burst of sand and scrap; a thin wire tied to the hatch wheel; delvers thrown back onto the hull | the breach panel |
+
+## Sheet K · The Olympic race (6, landscape)
+| Label / key | Prompt | Shown when |
+|---|---|---|
+| THE START · `race-start` | two sand ships side by side at a start line of old-world pylons; crowds on the mesa rims under awnings and banners; a starter on a pillar blowing a long horn | a new stage begins |
+| THE GREAT RUN · `race-great` | the deciding stage at dusk: ships racing through a narrow canyon lit by torches along the rim, the crowd's fires above | match point: the Great Run |
+| THE PITS · `race-pits` | between stages: bazaar pit crews patching a hull and swapping parts; a merchant weighing a gilded relic on bronze scales | between stages (the Bazaar buys the relics) |
+| TOWED OUT · `race-towed` | a wrecked sand ship towed out of the race by a line of beasts or a big hauler, its crew walking alongside, smoke still rising | a ship sunk in a stage |
+| THE THEFT · `race-steal` | a harpoon line ripping a crate with a gilded hide off the enemy deck; the enemy crew grabbing after it | a relic stolen by a locked-on hit |
+| THE CHAMPION · `race-champion` | the winning crew on deck at sunset, wreaths of dry desert thorn on their heads, holding up a bronze tripod (the old prize of the games), the crowd on the mesa cheering | the Olympic race is won |
+
+## Sheet L · Loot icons (9, small square panels, plain paper behind)
+The loot cards use small pixel icons coloured by rarity (bone = salvage, bronze = piece, verdigris = rare, gilt = relic).
+Today they are simple placeholder icons (a nut, a gear, a hide). Draw each as one object, centred, strong silhouette:
+| Label / key | Prompt |
+|---|---|
+| RELIC · `icon-relic` | a gilded hide (fleece) folded over a pole, gold thread catching the light |
+| LEGENDARY · `icon-legend` | the same hide, glowing from within, small rays around it |
+| RARE PIECE · `icon-rare` | an old-world gear, finely made, crusted with green patina |
+| BOOST · `icon-BST` | a flared engine nozzle with a fuel line |
+| DRIFT · `icon-DFT` | a ski runner with a fin |
+| WEAPONS · `icon-WPN` | a gun breech with a shell |
+| HULL · `icon-HULL` | a riveted armour plate |
+| ENERGY · `icon-ENG` | a jar-shaped old-world power cell |
+| SPARE PARTS · `icon-parts` | a handful of bolts, a nut and a bent spring |
+
+## Sheet M · The Toma (open design)
+The Toma is the only ship without a sketch. Two panels: **top-down** (for the map sprite) and **side view** (for the
+crew cards): a small old-world machine shaped like a manta ray, hovering a hand's breadth over the sand, faint glow
+from seams along its back, a tiny cockpit blister, two scavengers riding it. Optional third panel: the Toma slipping
+past a sentinel in a wreck (its "slips past" ability).
+
+
+---
+
+# Sheets N–R (December 2026) · open
+
+## Rules that keep the phone layout intact (read first)
+
+The game is played in portrait on phones about **360 px wide**. The action panel under the board is the only place
+these pieces live, so every piece must fit in it:
+
+- **No lettering inside the art.** Labels, numbers and odds come from the game, in its own font. A hand-lettered
+  label *above* each panel on the sheet is fine (it is cut off), as on the earlier sheets.
+- **Plain, flat paper behind every piece** (or pure white), no scene, no shadow on the paper: the game cuts the
+  paper away and lays the piece on its dark panel.
+- **One piece per panel, centred, with a margin of about 10 % all round**, nothing touching the frame.
+- **Fixed shapes:** the instruments are drawn for these boxes on the phone. Keep to the aspect ratio:
+  - wide strip **2:1** (shown at 320 × 160),
+  - square **1:1** (shown at 140 × 140),
+  - tall **1:2** (shown at 70 × 140).
+- **Readable when small:** strong silhouettes, thick outlines, few fine lines. Each piece must still read at a
+  quarter of its size (the game pixelates it to the sepia ramp, like the plates).
+- **States as separate panels:** when a part moves (a switch, a lever, a wheel), draw each position as its own
+  panel, same framing, same size, only the moving part changes. The game swaps them; it does not redraw them.
+- **Instrument style line** (instead of the scene style line for sheets O–R): "Ink and sepia wash technical sketch
+  on warm paper, old-world instrument salvaged and repaired by desert crews: brass, bakelite, riveted steel, cloth
+  tape and wire wraps, small glass lamps; front view, flat, no perspective, plain paper behind."
+
+## Sheet N · The underworld below the wrecks (6, landscape 16:10, scene style line) · DELIVERED, in the game
+
+Homeric hints, never spelled out. These become new delve plates (hazards and rooms); keys in brackets.
+
+| Label / key | Prompt |
+|---|---|
+| **The Cyclops** `delve-CYCLOPS` | "Inside a buried old-world factory hall, a towering sentinel machine with one huge round glowing lens for an eye wakes up among hanging chains; two hooded delvers freeze in its single beam, one pressed flat behind a crate. The eye is the brightest thing in the picture." |
+| **The giants' shore** `delve-GIANTS` | "From the rim of a narrow canyon harbour of rusted hulls, enormous scavenger giants in rags and scrap armour hurl boulders down at a small sand ship trapped in the gorge; crew run for the hatch; dust and falling rock; the giants are huge dark silhouettes against the low sun." |
+| **The shades** `delve-SHADES` | "A dark flooded hall of the old world, where flickering pale holograms of people from the past stand in rows, half transparent, faces turned toward two hooded delvers carrying a lamp; some reach out; scan lines and gaps in their bodies; eerie, quiet, a pit of light in the middle of the floor." |
+| **The ferryman** `delve-FERRY` | "A drowned old-world transit tunnel turned river of black sand; a half-sunken monorail car glides along it, and at its front a tall hooded hologram ferryman holds a long pole; two delvers wait on the platform, one holding out a glowing coin-like disc." |
+| **The fields of shades** `delve-ASPHODEL` | "A vast underground plaza under a cracked dome, grey with dust and pale flowering weeds, filled with faint hologram crowds frozen mid-step, a festival of the dead; far away the glow of a vault door; two small delvers cross it in silence." |
+| **The singing beacon** `delve-SIRENS` | "A shaft deep in a wreck where an old-world beacon still sings: rings of sound drawn as rippling lines fill the air; one delver walks toward it entranced, the other ties him to a pillar with rope and wraps cloth over his own ears." |
+
+## Sheet O · The engine switchboard (wide strip 2:1, instrument style line) · DELIVERED, in the game
+
+The ENG panel becomes a switchboard: four heavy switches, ENGINE, BOOST, DRIFT, WEAPONS (the game writes the names).
+
+| Label / key | Prompt |
+|---|---|
+| **Board** `eng-board` | "A long riveted brass and bakelite switch panel, front view, four empty switch sockets in a row with a column of four small round glass lamps above each socket, a pressure gauge at the left end, wire bundles taped along the bottom edge." |
+| **Switch 0 … 3** `eng-sw-0` … `eng-sw-3` | Four panels: "One heavy knife-switch lever on a round bakelite base, front view: (0) thrown fully down, (1) a quarter up, (2) three quarters up, (3) fully up, hard against its stop." Same size and framing in all four. |
+| **Lamp off / on** `eng-lamp-0`, `eng-lamp-1` | "A small round glass indicator lamp in a brass ring, front view: dark and empty / glowing warm amber with a bright core." |
+| **Free-flow core** `eng-core` | "A small cylindrical old-world energy core clipped into a brass cradle with a glass window, glowing with a pale blue-white light, wires running out both ends." (shown on the board when relic-core power flows freely) |
+
+## Sheet P · The helm: wheel and throttle (square and tall, instrument style line) · DELIVERED, in the game
+
+The NAV choice becomes a ship's wheel for the turn and a throttle lever for the speed.
+
+| Label / key | Prompt |
+|---|---|
+| **Wheel 0** `helm-wheel-0` | "A ship's steering wheel built from scrap, front view: an iron rim wrapped with cloth tape, eight spokes ending in turned wooden handles, a brass hub with a painted eye; one handle is marked with a red rag; the red-rag handle points straight up." |
+| **Wheel L1–L4, R1–R4** `helm-wheel-l1` … `helm-wheel-r4` | Eight panels: the same wheel turned so the red-rag handle points 30°, 60°, 90°, 120° to the left, and the same to the right. Same size, same framing, only the wheel turns. |
+| **Throttle 1–4** `helm-throttle-1` … `helm-throttle-4` | Four tall panels: "A tall throttle lever in a notched brass quadrant with four notches, front view, a worn leather grip on top; the lever sits in notch 1 (lowest) / 2 / 3 / 4 (top, red zone painted on the quadrant)." |
+| **Boost / drift** `helm-boost`, `helm-drift` | "A big round push-button with a hinged safety cover flipped open, front view" / "a short stubby side lever with a ratchet, front view" (the two ways to fly the move). |
+
+## Sheet Q · The targeting glass (square 1:1, instrument style line) · Lembo DELIVERED; still wanted: the same 6 panels over the Hulk, Trem and Toma blueprints (the game shows the Lembo glass for every target until then)
+
+The attack arc shows the enemy as a small blueprint; tapping a part picks what to aim at (hull, speed, boost, drift,
+weapons, crew). One panel per hull, all four drawn the same way.
+
+| Label / key | Prompt |
+|---|---|
+| **Lembo / Hulk / Trem / Toma** `aim-SKIFF`, `aim-HAULER`, `aim-DREAD`, `aim-RELIC` | "A blueprint seen through a round brass targeting glass with a fine crosshair: the [ship] drawn from above in clean pale lines on a dark blue-grey ground, its parts clearly separated by gaps: the hull body, the engines at the stern, the sails or fins, the gun, the crew deck. No lettering." Ships as in the reference line above. |
+| **Part highlights** `aim-hl-hull` … `aim-hl-crew` | For one hull (the Trem), six more panels of the same blueprint in which only one part is filled with a bright amber hatch: hull, engines, sails, gun, crew deck. (The game uses these as the pattern for the others.) |
+| **Ring** `aim-ring` | "Only the round brass targeting glass with crosshair and range ticks at 1, 2 and 3, empty inside." |
+
+## Sheet R · The delve scanner (wide strip 2:1, instrument style line) · DELIVERED, in the game
+
+The delve panel becomes an old-world handheld scanner held in gloved hands: it shows signals, never words. The game
+draws the waves on its screen; the sketch gives the instrument and the reference pictures for each kind of signal.
+
+| Label / key | Prompt |
+|---|---|
+| **Scanner** `scan-frame` | "Seen from the holder's eyes: two gloved hands holding a battered old-world scanner, a wide oval screen in the middle (left empty, plain paper), a round needle gauge on the left, a row of three small lamps on the right, an antenna taped with cloth on top, scratches and a cracked corner." |
+| **Calm** `scan-calm` | "The scanner's oval screen alone: a slow, low, even sine wave, a few faint dots." (nothing much down there) |
+| **Rooms ahead** `scan-rooms` | "The scanner's screen: rings spreading out from the bottom like sonar, three echo arcs at different depths." (more chambers below) |
+| **Loot** `scan-loot` | "The scanner's screen: a calm wave broken by tall, sharp, bright spikes in a cluster." (something worth having) |
+| **Energy signature** `scan-core` | "The scanner's screen: one huge bright pulse in the centre with radiating lines, the rest of the wave pulled toward it." (a relic or core) |
+| **Danger** `scan-danger` | "The scanner's screen: a jagged, broken, noisy wave with static blocks and a thick dark band across it." (a hazard ahead) |
+| **Needle low / high** `scan-needle-0`, `scan-needle-1` | "The round needle gauge alone, front view: needle resting far left / needle swung hard right into a hatched zone." |

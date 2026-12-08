@@ -919,10 +919,13 @@ function onWreck(G, i = 0, shallowOnly, pred) { const [q, r] = wreckHex(G, shall
 const planOf = (G, w) => L.wreckPlan(G, w.k, w.depth, w.hint);
 // a wreck whose vault holds a relic, already cleared down to the vault
 function relicWreck(G, i = 0) { const w = onWreck(G, i, false, w => planOf(G, w)[w.rooms - 1].find === "RELIC"); G.wrecks[w.k] = { c: w.rooms - 1, stash: [] }; return w; }
-function delveRelic(G) { forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:1"); }
+// open the vault, then climb out in time (the heist): pass turns until the party acts again, then a natural 20
+function delveRelic(G) { forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:1"); climbOut(G); }
+function climbOut(G) { const pid = G.active; for (let n = 0; n < 60 && !(G.st === "delve" && G.active === pid); n++) passTurn(G);
+  forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "CLIMB:1"); }
 // play out the active player's turn doing nothing
 function passTurn(G) { const a = G.active; for (let n = 0; G.active === a && n < 30; n++) { const ls = L.legal(G);
-  if (ls.includes("END")) L.apply(G, "END"); else if (G.st === "cmd") plan(G, "ENG", "NAV", "ATK"); else if (ls.includes("OUT")) L.apply(G, "OUT"); else if (G.st === "loot") L.apply(G, ls.find(m => m === "LOOT:SCRAP") || ls[0]); else L.apply(G, ls[0]); } }
+  if (ls.includes("END")) L.apply(G, "END"); else if (G.st === "cmd") { for (const x of ["ENG", "NAV", "ATK"]) if (G.st === "cmd" && L.isLegal(G, "Q:" + x)) L.apply(G, "Q:" + x); } else if (ls.includes("OUT")) L.apply(G, "OUT"); else if (G.st === "loot") L.apply(G, ls.find(m => m === "LOOT:SCRAP") || ls[0]); else L.apply(G, ls[0]); } }
 
 test("tournament: every crew member is unique — P2 cannot take P1's crew", () => {
   const G = fresh(5, "WASTE:TOUR:CALM");
@@ -990,7 +993,7 @@ test("tournament: the Toma sails with nobody aboard, slips past hazards (+3 guar
   assert.strictEqual(L.sumM(sm), L.DLV.ACE + 2); assert.strictEqual(L.sumM(gm), 3 + (L.CREW_BY.ACE.f === L.HAZARDS[r.hz].fac ? 3 : 0));
   forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:1,2");
   assert.ok(s.party); assert.strictEqual(L.aboard(s), 0); assert.strictEqual(G.phase, "ATK", "both down, and the Toma still fights");
-  const wpn = s.upg.wpn || 0; L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, wpn + 3, "small hull: +3 a piece");
+  const wpn = s.upg.wpn || 0; L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, wpn + 1, "a piece: +1, any hull");
 });
 test("tournament: a hand whose faction knows the hazard guards +3; delve skill and the Hulk's tools for the search", () => {
   const G = tour({ c1: "HAULER", f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "MEDIC", "BULWARK"] }); const w = onWreck(G); const r = planOf(G, w)[0], s = sh(G, 0);
@@ -1009,8 +1012,9 @@ test("tournament: the delve is private: only the delving player's log shows what
 test("tournament: wrecks use the storyboard rooms; hazards vary and the sentinel is rare", () => {
   const G = tour(), rooms = new Set(), hz = {}; let n = 0;
   for (let k = 0; k < 400; k++) for (const r of L.wreckPlan(G, "w" + k, k % 3, false)) { rooms.add(r.kind); hz[r.hz] = (hz[r.hz] || 0) + 1; n++; }
-  for (const k of rooms) assert.ok(["BRIDGE", "MALL", "FACTORY", "PYRAMID", "VENTS", "GATES", "VAULT", "CORE"].includes(k), k);
-  assert.deepStrictEqual(Object.keys(hz).sort(), ["ACCIDENT", "COLLAPSE", "SAND", "SENTINEL", "WIRES"]);
+  for (const k of rooms) assert.ok(["BRIDGE", "MALL", "FACTORY", "PYRAMID", "VENTS", "GATES", "FERRY", "ASPHODEL", "VAULT", "CORE"].includes(k), k);
+  assert.deepStrictEqual(Object.keys(hz).sort(), ["ACCIDENT", "COLLAPSE", "GIANTS", "SAND", "SENTINEL", "SHADES", "SIRENS", "WIRES"]);
+  for (const f of ["HEART", "MACHINE", "WIND"]) assert.ok(Object.values(L.HAZARDS).some(h => h.fac === f));
   assert.ok(hz.SENTINEL / n < 0.2, "sentinel " + (100 * hz.SENTINEL / n).toFixed(0) + "%");
 });
 test("tournament: seasoned crews fly easier: boost DC −2, drift DC −4", () => {
@@ -1019,12 +1023,12 @@ test("tournament: seasoned crews fly easier: boost DC −2, drift DC −4", () =
   assert.strictEqual(t.dc, d.dc - 2);
   force(T, 20, v => v >= 19); L.apply(T, `B:${t.speed}:${t.side}`); assert.strictEqual(T.st, "nav_drift"); assert.strictEqual(T.dc, t.dc - 2);
 });
-test("tournament: no delve after a long move; big hulls +1 a piece; energy costs two pieces", () => {
+test("tournament: no delve after a long move; pieces +1 on every hull; a relic core +1 energy", () => {
   const G = tour({ c1: "HAULER", f1: "HEART", crew1: ["CAPTAIN", "GUNNER", "MEDIC", "BULWARK"] }); onWreck(G);
   plan(G, "ENG", "NAV", "ATK"); sh(G, 0).f.moved = 1;
   assert.ok(!L.legal(G).some(m => m.startsWith("DELVE")), "moved 1: too late to delve (only the Lembo delves on the move)");
   const s = sh(G, 0); L.install(G, s, "WPN", 1); assert.strictEqual(s.upg.wpn, 1, "big hull: one level a piece");
-  const e = s.baseEnergy; L.install(G, s, "ENG", 1); assert.strictEqual(s.baseEnergy, e, "energy: half a point"); L.install(G, s, "ENG", 1); assert.strictEqual(s.baseEnergy, e + 1);
+  const e = s.baseEnergy; L.install(G, s, "ENG", 1); assert.strictEqual(s.baseEnergy, e + 1, "an energy core: +1");
 });
 test("tournament: 3 relics in the hold win the stage; the loser picks the map; relics go to the Bazaar", () => {
   const G = tour(); relicWreck(G); plan(G, "ENG", "NAV", "ATK");
@@ -1033,7 +1037,7 @@ test("tournament: 3 relics in the hold win the stage; the loser picks the map; r
   L.apply(G, "LOOT:KEEP");
   assert.strictEqual(G.st, "stage_over"); assert.deepStrictEqual(G.tour.wins, [1, 0]);
   assert.strictEqual(L.actor(G), 1, "the loser (P2) picks the next map");
-  assert.ok(G.tour.great, "P1 is on match point: next stage is the Great Run");
+  assert.ok(!G.tour.great, "stage 2 is a heat: no Great Run yet");
   assert.ok(!L.isLegal(G, "MAP:LABYRINTH"), "the weather comes with the map");
   sh(G, 1).hp = 3; L.apply(G, "MAP:LABYRINTH:STORM");
   assert.strictEqual(G.cfg.storm, true, "the loser called a storm"); assert.strictEqual(sh(G, 1).hp, sh(G, 1).maxHp, "the loser starts at full hull");
@@ -1043,7 +1047,7 @@ test("tournament: 3 relics in the hold win the stage; the loser picks the map; r
 });
 test("tournament: two stage wins in a row take it; a win after a loss is only match point", () => {
   const G = tour();
-  const relicWin = pid => { const s = sh(G, pid - 1); G.active = pid - 1; G.st = "cmd"; G.queue = []; relicWreck(G, pid - 1); s.f.moved = 0; s.hold = ["RELIC", "RELIC"]; plan(G, "ENG", "NAV", "ATK"); delveRelic(G); L.apply(G, "LOOT:KEEP"); };
+  const relicWin = pid => { const s = sh(G, pid - 1); G.active = pid - 1; G.st = "cmd"; G.queue = []; relicWreck(G, pid - 1); s.f.moved = 0; s.f.anchored = false; s.party = null; s.hold = ["RELIC", "RELIC"]; plan(G, "ENG", "NAV", "ATK"); delveRelic(G); L.apply(G, "LOOT:KEEP"); };
   relicWin(1); assert.strictEqual(G.st, "stage_over"); L.apply(G, "MAP:WASTE:CALM");
   relicWin(2); assert.strictEqual(G.st, "stage_over"); assert.deepStrictEqual(G.tour.streak, { pid: 2, n: 1 }); assert.ok(G.tour.great); L.apply(G, "MAP:WASTE:CALM");
   relicWin(2); assert.strictEqual(G.st, "over"); assert.strictEqual(G.winner, 2); assert.strictEqual(G.tour.history.length, 3);
@@ -1101,6 +1105,115 @@ test("tournament: Evasive stops lock-on, Hold the Line stops theft, a booby trap
   L.apply(G2, "END"); L.apply(G2, "END"); L.apply(G2, "END");                       // P1's turn ends
   const hp = sh(G2, 1).hp; plan(G2, "ENG", "NAV", "ATK"); L.apply(G2, "DELVE:1");
   assert.strictEqual(sh(G2, 1).hp, hp - 3); assert.strictEqual(G2.active, 0, "the delve still took the turn");
+});
+
+// THE HEIST: opening the vault wakes the wreck; the party must climb out before the sand clock runs out
+const toMyDelve = (G, pid = 0) => { for (let n = 0; n < 60 && !(G.st === "delve" && G.active === pid); n++) passTurn(G); };
+test("heist: the vault wakes the wreck — climb, not search; a stuck climb and a natural 1 bury the relic", () => {
+  const G = tour(); relicWreck(G); plan(G, "ENG", "NAV", "ATK");
+  forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:2,1");                       // PARRI leads, two below: advantage
+  const s = sh(G, 0), d = s.party;
+  assert.deepStrictEqual([d.esc.left, d.esc.clock], [1, 2], "1 chamber to climb, 2 turns of sand");
+  assert.strictEqual(G.st, "delve", "the first climb comes at once");
+  const ls = L.legal(G); assert.ok(ls.includes("CLIMB:2") && ls.includes("DROP:1"), "climb or drop the relic");
+  assert.ok(!ls.includes("OUT") && !ls.some(m => m.startsWith("WORK")), "no stroll out, no more searching");
+  assert.strictEqual(L.sumM(L.climbMods(G, s, 0, d)), 0, "IKKAR: Yol quick feet +3, the relic heavy −3");
+  assert.strictEqual(L.sumM(L.climbMods(G, s, 1, d)), -3, "PARRI carries the heavy relic");
+  forceSeq(G, [[20, 3], [20, 4]]); L.apply(G, "CLIMB:2");
+  assert.deepStrictEqual([d.esc.left, d.esc.clock], [1, 1], "stuck: a turn of sand gone");
+  toMyDelve(G); assert.strictEqual(s.party, d);
+  forceSeq(G, [[20, 1], [20, 1]]); L.apply(G, "CLIMB:2");
+  const r = G.lastDelve; assert.strictEqual(r.end, "buried"); assert.strictEqual(r.lost, "RELIC", "the sand takes the relic");
+  assert.ok(s.crew[1].hurt > 0, "the leader is dragged out hurt"); assert.strictEqual(s.party, null); assert.strictEqual(L.relicsHeld(s), 0);
+});
+test("heist: out in time with the relic; a mad dash; dropping the relic to climb light", () => {
+  const G = tour(); relicWreck(G); plan(G, "ENG", "NAV", "ATK");
+  forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "DELVE:1,2");
+  forceSeq(G, [[20, 20], [20, 20]]); L.apply(G, "CLIMB:1");
+  assert.strictEqual(G.lastDelve.end, "escaped"); assert.ok(G.lastDelve.steps.at(-1).dash, "a natural 20: all the way out");
+  assert.strictEqual(G.st, "loot"); assert.strictEqual(G.loot.item, "RELIC");
+  const G2 = tour(); relicWreck(G2); plan(G2, "ENG", "NAV", "ATK");
+  forceSeq(G2, [[20, 20], [20, 20]]); L.apply(G2, "DELVE:1,2");
+  const d = sh(G2, 0).party, o = L.climbOdds(G2, sh(G2, 0), 0), lo = L.climbOdds(G2, sh(G2, 0), 0, true);
+  assert.ok(lo.out > o.out, "light is faster");
+  forceSeq(G2, [[20, 11], [20, 11]]); L.apply(G2, "DROP:1");
+  assert.strictEqual(G2.lastDelve.end, "escaped"); assert.ok(!G2.lastDelve.haul.includes("RELIC") && d.esc.dropped, "the relic is left to the sand");
+});
+test("rare pieces: the vault's other find is rare, a clean search makes a piece rare; rare = two pieces, 3 parts as scrap", () => {
+  const G = tour(); const w = onWreck(G, 0, false, w => planOf(G, w)[w.rooms - 1].find !== "RELIC");
+  assert.ok(L.isRare(planOf(G, w)[w.rooms - 1].find), "a vault without a relic holds a rare piece");
+  const G2 = tour(); onWreck(G2, 0, false, w => ["BST", "DFT", "WPN", "HULL", "ENG"].includes(planOf(G2, w)[0].find)); plan(G2, "ENG", "NAV", "ATK");
+  forceSeq(G2, [[20, 20], [20, 20]]); L.apply(G2, "DELVE:1,2");
+  assert.ok(sh(G2, 0).party.haul.some(L.isRare), "a clean search (5 over): old-world make");
+  const s = sh(G, 0); s.cls = "DREAD"; G.st = "loot"; G.loot = { item: "WPN+", rest: [] }; const w0 = s.upg.wpn;
+  L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.upg.wpn, w0 + 2, "a rare piece: +2, any hull");
+  G.st = "loot"; G.loot = { item: "BST+", rest: [] }; s.parts = 0; L.apply(G, "LOOT:SCRAP"); assert.strictEqual(s.parts, 3);
+  assert.deepStrictEqual(["PART", "WPN", "WPN+", "RELIC"].map(L.rarity), ["common", "piece", "rare", "relic"]);
+});
+test("pieces: hull +1 (rare +2); a natural 20 on a piece is a VERY RARE masterwork, +3 or 4 parts; relics are rarer", () => {
+  const G = tour(); const s = sh(G, 0); s.cls = "DREAD"; const h = s.maxHp;
+  G.st = "loot"; G.loot = { item: "HULL", rest: [] }; L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.maxHp, h + 1, "hull piece +1");
+  G.st = "loot"; G.loot = { item: "HULL+", rest: [] }; L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.maxHp, h + 3, "rare hull +2");
+  const w0 = s.upg.wpn; G.st = "loot"; G.loot = { item: "WPN++", rest: [] }; L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.upg.wpn, w0 + 3, "very rare +3");
+  G.st = "loot"; G.loot = { item: "DFT++", rest: [] }; s.parts = 0; L.apply(G, "LOOT:SCRAP"); assert.strictEqual(s.parts, 4);
+  assert.deepStrictEqual(["WPN++", "WPN+"].map(L.rarity), ["vrare", "rare"]);
+  const G2 = tour(); onWreck(G2, 0, false, w => ["BST", "DFT", "WPN", "HULL"].includes(planOf(G2, w)[0].find)); plan(G2, "ENG", "NAV", "ATK");
+  forceSeq(G2, [[20, 20], [20, 20]]); L.apply(G2, "DELVE:1,2");
+  assert.ok(sh(G2, 0).party.haul.some(x => L.tier(x) === 3), "a natural 20 on a piece: a masterwork");
+  assert.ok(L.TOUR.VAULT[0] < 55 && L.TOUR.STRAY[2] < 20, "relics are rarer");
+});
+test("the Trem hunts in the Olympic race: always engages, never sets a wreck as its goal", () => {
+  const G = tour(); const s = sh(G, 0); s.cls = "DREAD";
+  assert.ok(L.hunter(G, s)); G.active = 0; assert.strictEqual(L.aiPlan(G).engage, true);
+  s.cls = "SKIFF"; assert.ok(!L.hunter(G, s));
+});
+test("the race: big hulls fly heavier (+2 DC), the Toma is fast (speed 4)", () => {
+  const G = tour(); const s = sh(G, 0); const dc = c => { s.cls = c; const o = L.navOption(s, 2, 0); return o && o.dc; };
+  assert.strictEqual(dc("DREAD") - dc("SKIFF"), 2); assert.strictEqual(dc("HAULER") - dc("SKIFF"), 2);
+  s.cls = "RELIC"; assert.strictEqual(L.maxSpeed(s), 4);
+});
+test("small hulls get more from a relic core: +2 energy (+3 legendary), room for 2 more", () => {
+  const G = tour(); const s = sh(G, 0);
+  s.cls = "SKIFF"; assert.strictEqual(L.coreGain(s, false), 2); assert.strictEqual(L.coreGain(s, true), 3);
+  s.cls = "HAULER"; assert.strictEqual(L.coreGain(s, false), 1);
+  assert.strictEqual(L.engCeil({ cls: "RELIC" }, false) - L.engCeil({ cls: "DREAD" }, false), 2 + L.CLASSES.RELIC.energy - L.CLASSES.DREAD.energy);
+});
+test("loot by size: small hulls +1 from every piece and higher ceilings, the Hulk a low ceiling; weapons pieces add damage", () => {
+  const G = tour(); const s = sh(G, 0); s.cls = "SKIFF"; const w0 = s.upg.wpn;
+  G.st = "loot"; G.loot = { item: "WPN", rest: [] }; L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.upg.wpn, w0 + 2, "small hull: a piece +2");
+  assert.ok(L.statCeil({ cls: "SKIFF" }, false) > L.statCeil({ cls: "DREAD" }, false) && L.statCeil({ cls: "HAULER" }, false) < L.statCeil({ cls: "DREAD" }, false));
+  assert.strictEqual(L.TOUR.WPN_DMG, 1);
+});
+test("the race: no champion before stage 3 (the first stages are heats)", () => {
+  const G = tour(); G.tour.streak = { pid: 1, n: 1 }; G.tour.wins = [1, 0]; G.tour.stage = 2;
+  L.stageEnd(G, 1, "sink"); assert.strictEqual(G.st, "stage_over", "two in a row at stage 2: still racing");
+  const G2 = tour(); G2.tour.streak = { pid: 1, n: 1 }; G2.tour.wins = [1, 1]; G2.tour.stage = 3;
+  L.stageEnd(G2, 1, "sink"); assert.strictEqual(G2.st, "over"); assert.strictEqual(G2.winner, 1);
+});
+test("relic-core energy flows freely: a +2 core lets weapons go 0 -> 3 in one ENG phase", () => {
+  const G = tour(); const s = sh(G, 0); s.cls = "SKIFF"; s.baseEnergy = L.CLASSES.SKIFF.energy;
+  G.st = "loot"; G.loot = { item: "RELIC", rest: [] }; L.apply(G, "LOOT:ENG");
+  assert.strictEqual(s.core, 2); assert.strictEqual(L.ramp(s), 3);
+  const t = sh(G, 1); assert.strictEqual(L.ramp(t), 1, "no core: one step a phase");
+});
+test("Toma tech: short-handed a turn less; its lift saves a chamber of the vault climb", () => {
+  const G = tour(); const s = sh(G, 0); s.cls = "RELIC"; L.setTop(s, 2); assert.deepStrictEqual(s.top, { m: "dis", left: 1 }, "the Toma: short-handed one turn");
+  s.cls = "DREAD"; L.setTop(s, 2); assert.strictEqual(s.top.left, 2);
+  const G2 = tour(); const t = sh(G2, 0); t.cls = "RELIC"; onWreck(G2, 0, false, () => true); plan(G2, "ENG", "NAV", "ATK");
+  L.apply(G2, "DELVE:1"); const st = t.party.steps[0]; assert.strictEqual(st.mode, "adv", "a lone Toma delver rolls with advantage"); L.setTop(s, 1); assert.deepStrictEqual(s.top, { m: "adv", left: 2 });
+});
+test("the race: any ship can ram (1 + hexes up to 3 + bow), grabbing a relic; THESSA +3 and 2 relics", () => {
+  const G = tour(); const s = sh(G, 0), o = sh(G, 1); s.cls = "DREAD"; s.f.moved = 3;
+  assert.strictEqual(L.ramDmg(s, 3), 1 + 3 + 1); s.ram = true; assert.strictEqual(L.ramDmg(s, 3), 8); s.ram = false;
+  s.cls = "SKIFF"; assert.strictEqual(L.ramDmg(s, 5), 4, "speed counts up to 3");
+  assert.ok(L.ABOVE.GUNNER[0] === 3 && L.ABOVE.FORGE[0] === 0, "crew ratings above ground");
+});
+test("relics are energy cores: keep, install for +1 energy (+2 legendary) or scrap; no energy pieces", () => {
+  const G = tour(); const s = sh(G, 0); s.cls = "DREAD"; s.baseEnergy = L.CLASSES.DREAD.energy; G.st = "loot"; G.loot = { item: "RELIC", rest: [] };
+  assert.deepStrictEqual(L.legal(G).filter(m => m.startsWith("LOOT:")).sort(), ["LOOT:ENG", "LOOT:KEEP", "LOOT:SCRAP"]);
+  const e = s.baseEnergy; L.apply(G, "LOOT:ENG"); assert.strictEqual(s.baseEnergy, e + 1);
+  G.st = "loot"; G.loot = { item: "RELIC", rest: [] }; G.tour.great = true; L.apply(G, "LOOT:ENG"); assert.strictEqual(s.baseEnergy, e + 3, "legendary core +2");
+  assert.ok(!L.PIECES.includes("ENG"), "pieces only buff boost, drift, weapons or hull");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

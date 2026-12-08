@@ -13,16 +13,23 @@ from pixelate import pixelate
 # "delve-<ROOM>" / "delve-<HAZARD>" as the overlay looks them up; the rest are scenes (the way in, the way out).
 PANELS = [("delve-wreckage", "delve-wreckage", (0, 0, 1, 1)), ("delve-breach", "delve-breach", (0, 0.08, 1, 0.92)),
           ("delve-entry", "delve-entry", (0, 0, 1, 1)), ("delve-salvage", "delve-salvage", (0, 0.06, 1, 1)),
-          ("delve-mall", "delve-MALL", (0, 0.5, 1, 0.97)), ("delve-factory", "delve-FACTORY", (0, 0.55, 1, 1)),
+          ("delve-mall", "delve-MALL", (0.03, 0.05, 0.97, 0.95)), ("delve-factory", "delve-FACTORY", (0, 0.55, 1, 1)),
           ("delve-core", "delve-CORE", (0, 0, 1, 1)),
-          # hazards cut from the upper halves of the same panels: the mall's cracked roof, the factory's hooks and chains
-          ("delve-mall", "delve-COLLAPSE", (0, 0, 1, 0.48)), ("delve-factory", "delve-ACCIDENT", (0, 0, 1, 0.45)),
+          # the hazard sheet (art/sketches/delve-hazards.jpg)
+          ("delve-collapse", "delve-COLLAPSE", (0, 0, 1, 1)), ("delve-accident", "delve-ACCIDENT", (0, 0, 1, 1)),
+          ("delve-trap", "delve-TRAP", (0, 0, 1, 1)),
+          # the heist (art/sketches/delve-storyboard-3.jpg)
+          ("delve-lift", "delve-LIFT", (0, 0, 1, 1)), ("delve-escape", "delve-ESCAPE", (0, 0, 1, 1)),
+          ("delve-out", "delve-OUT", (0, 0, 1, 1)), ("delve-buried", "delve-BURIED", (0, 0, 1, 1)),
+          ("delve-drop", "delve-DROP", (0, 0, 1, 1)), ("delve-haul", "delve-HAUL", (0, 0, 1, 1)),
           # the second storyboard (art/sketches/delve-storyboard-2.jpg)
           ("delve-pyramid", "delve-PYRAMID", (0, 0, 1, 1)), ("delve-vents", "delve-VENTS", (0, 0, 1, 1)),
           ("delve-gates", "delve-GATES", (0, 0, 1, 1)), ("delve-bridge", "delve-BRIDGE", (0, 0, 1, 1)),
           ("delve-bigvault", "delve-VAULT", (0, 0, 1, 1)), ("delve-sandbreach", "delve-SAND", (0, 0, 1, 1)),
-          ("delve-cords", "delve-WIRES", (0, 0, 1, 0.97)), ("delve-sentinel", "delve-SENTINEL", (0, 0, 1, 0.97)),
-          ("delve-sentinel-full", "delve-SENTINEL-full", (0.05, 0.16, 0.94, 0.86))]
+          ("delve-cords", "delve-WIRES", (0, 0, 1, 0.97)), ("delve-cyclops", "delve-SENTINEL", (0, 0, 1, 1)),
+          ("delve-giants", "delve-GIANTS", (0, 0, 1, 1)), ("delve-shades", "delve-SHADES", (0, 0, 1, 1)),
+          ("delve-sirens", "delve-SIRENS", (0, 0, 1, 1)), ("delve-ferry", "delve-FERRY", (0, 0, 1, 1)),
+          ("delve-asphodel", "delve-ASPHODEL", (0, 0, 1, 1))]
 src, dst = sys.argv[1], sys.argv[2]; os.makedirs(dst, exist_ok=True)
 tmp = os.path.join(dst, "_crop.png")
 for f, k, (l, t, r, b) in PANELS:
