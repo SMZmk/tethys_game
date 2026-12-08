@@ -174,6 +174,47 @@ details.help ul{margin:8px 0 0;padding-left:20px;font-size:18px;color:var(--dim)
 .dtrack .ch.dark{border-style:dotted}
 .dsteps{font-size:15px;line-height:1.25} .dsteps .ok{color:var(--good)} .dsteps .bad{color:var(--bad)}
 .dhaul{color:var(--ink)}
+/* loot by rarity: spare parts (bone), pieces (bronze), RARE pieces (verdigris: old-world patina), relics (gilt), legendary (white gold) */
+.r-common{--rc:#cdb894} .r-piece{--rc:#e0a850} .r-rare{--rc:#6fd8b4} .r-relic{--rc:#ffd24a} .r-legend{--rc:#fff4c8}
+.lcards{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.lcard{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border:2px solid var(--rc);background:#140d08;color:var(--rc);
+  box-shadow:0 0 0 2px #0a0604,0 0 10px -2px var(--rc);font-size:17px;line-height:1.05;animation:lpop .45s cubic-bezier(.2,1.6,.4,1) both;animation-delay:var(--d,0s)}
+.lcard b{display:block;font-family:var(--f-pix);font-size:8px;letter-spacing:1px;font-weight:normal}
+.lcard span{color:var(--ink)}
+.lcard .ico{width:27px;height:27px;flex:none;image-rendering:pixelated;filter:drop-shadow(0 0 3px var(--rc))}
+.lcard::after{content:"";position:absolute;inset:-2px;background:linear-gradient(105deg,transparent 35%,#fff8 50%,transparent 65%);transform:translateX(-120%);
+  animation:lshine 2.4s ease-in-out infinite;animation-delay:calc(var(--d,0s) + .5s);pointer-events:none}
+.lcard.r-common::after{display:none}
+.lcard.big{font-size:21px;padding:10px 16px 10px 10px} .lcard.big .ico{width:54px;height:54px} .lcard.big b{font-size:10px}
+.lcard.r-relic,.lcard.r-legend{background:radial-gradient(circle at 20px 50%,#4a3010,#140d08 70%)}
+.lcard.r-relic .ico,.lcard.r-legend .ico{animation:lglow 1.2s ease-in-out infinite alternate}
+.lcard.r-legend{animation:lpop .45s cubic-bezier(.2,1.6,.4,1) both,lpulse 1s ease-in-out .5s infinite alternate}
+@keyframes lpop{0%{transform:scale(.2) rotate(-8deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes lshine{0%{transform:translateX(-120%)}45%,100%{transform:translateX(120%)}}
+@keyframes lglow{from{filter:drop-shadow(0 0 2px var(--rc))}to{filter:drop-shadow(0 0 7px var(--rc)) brightness(1.25)}}
+@keyframes lpulse{from{box-shadow:0 0 0 2px #0a0604,0 0 8px var(--rc)}to{box-shadow:0 0 0 2px #0a0604,0 0 22px 2px var(--rc)}}
+/* the lift: gilt rays behind the plate when the vault opens */
+.dplate{position:relative;align-self:center;max-width:100%;overflow:hidden}
+.dplate .delveimg{display:block;position:relative}
+.dplate.lift::before{content:"";position:absolute;inset:-60%;background:repeating-conic-gradient(#ffd24a40 0 8deg,transparent 8deg 22deg);animation:lrays 9s linear infinite;z-index:1;mix-blend-mode:screen;pointer-events:none}
+.dplate.lift{box-shadow:0 0 24px -4px #ffd24a}
+@keyframes lrays{to{transform:rotate(360deg)}}
+/* the escape: sand pours over the picture; the sand clock */
+.dplate.sand::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(97deg,transparent 0 6px,#e0b87055 6px 7px,transparent 7px 15px),linear-gradient(transparent 55%,#b5875080);
+  background-size:30px 60px,100% 100%;animation:lsand .5s linear infinite}
+.dplate.sand{animation:lquake .18s steps(2) infinite}
+@keyframes lsand{to{background-position:6px 60px,0 0}}
+@keyframes lquake{0%{transform:translate(0,0)}50%{transform:translate(1px,-1px)}100%{transform:translate(-1px,1px)}}
+.overlay .box.delve h2.gild{color:#ffd24a;text-shadow:0 0 10px #ffd24a90,0 2px 0 #4a3010;animation:lglow 1.1s ease-in-out infinite alternate;--rc:#ffd24a}
+.overlay .box.delve h2.lost{color:var(--bad)}
+.sclock{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:17px;color:var(--sand)}
+.sclock .pip{width:12px;height:16px;border:2px solid var(--bronze);background:#0a0604}
+.sclock .pip.on{background:linear-gradient(#e0b870,#b58750);border-color:var(--sand)}
+.sclock .pip.on:last-of-type{animation:lglow .6s ease-in-out infinite alternate;--rc:#e0b870}
+.sclock.low .pip.on{background:linear-gradient(#ff8a50,#b5402a);border-color:var(--bad)}
+.dtrack .ch.climb{border-color:var(--sand);box-shadow:0 0 8px var(--sand)}
+@media (prefers-reduced-motion:reduce){.lcard,.lcard::after,.lcard .ico,.dplate.lift::before,.dplate.sand,.dplate.sand::after,.sclock .pip{animation:none!important}}
 .overlay .box p{margin:0}
 .msg{font-size:18px;color:var(--dim)}
 .msg.err{color:var(--bad)}
@@ -503,7 +544,7 @@ const crewSlots=s=>cls(s).crew||3;
 const songOfWind=s=>pas(s,"WINDCAPT")&&s.hp*2<s.maxHp;
 const maxShots=s=>cls(s).shots||1;
 const has=(s,key)=>s.crew.some(c=>c.key===key&&!c.stun);
-// crew passives and faction perks: off in the Grand Tournament (crew bring one ability each, paid with faction points)
+// crew passives and faction perks: off in the Olympic race (crew bring one ability each, paid with faction points)
 const pas=(s,key)=>!s.tour&&has(s,key);
 function energyCap(s){ const p=s.hp/s.maxHp; if(p<R.HP_FAIL) return 0; if(p<R.HP_CRIT) return 1; return s.baseEnergy+(pas(s,"TECH")?1:0)+(s.mastery&&s.mastery.ENG?1:0); }
 const energyUsed=s=>Math.max(0,s.sys.eng)+s.sys.bst+s.sys.dft+s.sys.wpn;
@@ -908,7 +949,8 @@ function legal(G){
   if(G.st==="loot") return lootLegal(G);
   const s=S(G);
   if(G.st==="delve"){
-    s.party.crew.forEach(i=>L.push("WORK:"+(i+1))); L.push("OUT");
+    if(s.party.esc) s.party.crew.forEach(i=>{ L.push("CLIMB:"+(i+1)); if(heavy(s.party)) L.push("DROP:"+(i+1)); });   // the heist: climb out in time
+    else { s.party.crew.forEach(i=>L.push("WORK:"+(i+1))); L.push("OUT"); }
     s.crew.forEach((c,i)=>{ if(DELVE_ORDERS.includes(c.key)&&!orderBlock(G,s,c)) L.push("O:"+(i+1)); }); return L; }
   if(G.phase!=="CMD") s.crew.forEach((c,i)=>{ if(!orderBlock(G,s,c)){ if(c.key==="FORGE") for(const K of forgeChoices(s)) L.push(`O:${i+1}:${K}`); else L.push("O:"+(i+1)); } });
   switch(G.st){
@@ -967,7 +1009,7 @@ function apply(G,a){
   if(a.startsWith("O:")) { const p=a.split(":"); useOrder(G,+p[1]-1,p[2]); return G; }
   const [head,arg,arg2]=a.split(":");
   if(G.st==="loot"){ doLoot(G,arg); return G; }
-  if(G.st==="delve"){ if(head==="WORK") workRoom(G,+arg-1); else finishParty(G); return G; }
+  if(G.st==="delve"){ if(head==="WORK") workRoom(G,+arg-1); else if(head==="CLIMB"||head==="DROP") climb(G,+arg-1,head==="DROP"); else finishParty(G); return G; }
   if(G.st==="stage_over"){ G.cfg.storm=arg2==="STORM"; if(G.cfg.storm) G.windStart=hashStr("wind"+G.seed+":"+G.tour.stage)%6;
     log(G,`P${G.active+1} picks the next map: ${MAPS[arg].name}, ${G.cfg.storm?"in a storm":"calm"}.`,"p"+(G.active+1)); betweenStages(G); newStage(G,arg); return G; }
   switch(G.st){
@@ -975,7 +1017,7 @@ function apply(G,a){
       if(head==="SET"){ G.cfg={map:arg,mode:arg2,storm:null}; setTerrain(G.seed,arg); tell(G,"map"+arg,{});
         if(arg2==="RELIC") G.relic={q:0,r:0,carrier:null};
         if(arg2==="TOUR"){ G.ships.forEach(s=>s.tour=true); G.tour={stage:1,wins:[0,0],streak:{pid:0,n:0},history:[],great:false,last:null}; G.tseed=hashStr(G.seed+":stage:1")>>>0||1; setTerrain(G.tseed,arg); G.stageStart=0; }
-        log(G,`P1 picks the map: ${MAPS[arg].name}. Mode: ${arg2==="RELIC"?"Gilt Fleece":arg2==="TOUR"?"Grand Tournament":"Duel"}.`); break; }
+        log(G,`P1 picks the map: ${MAPS[arg].name}. Mode: ${arg2==="RELIC"?"Gilt Fleece":arg2==="TOUR"?"the Olympic race":"Duel"}.`); break; }
       if(head==="WX"){ G.cfg.storm=arg==="STORM"; tell(G,G.cfg.storm?"storm":"calm",{}); if(G.cfg.storm) G.windStart=hashStr("wind"+G.seed)%6;
         log(G,G.cfg.storm?"P2 calls up a storm.":"P2 picks calm weather."); break; }
       draftMove(G,head,arg,arg2); break;
@@ -1226,7 +1268,7 @@ function useOrder(G,i,arg){
   ev(G,{t:"order",pid:s.pid,text:d.order});
 }
 
-// ---------------- THE GRAND TOURNAMENT ----------------
+// ---------------- THE OLYMPIC RACE (mode TOUR) ----------------
 // Faction points: +1 every turn, +1 per successful dig, +1 per faction success (Mirdun a hit, Vesti a stable
 // drift, Yol a successful boost). They bank up to 3 (Great Run 5) and reset each stage. Each crew member
 // brings one ability: generalists change every roll and cost 3, specialists do one thing and cost 1-2.
@@ -1260,7 +1302,7 @@ function gainPts(G,s,n,why){ if(!s.tour||n<=0) return; const cap=G.tour&&G.tour.
 // Wrecks are delved in the ENG phase, chamber by chamber: relics, pieces (permanent upgrades) or spare parts.
 // Damage, parts and upgrades carry over; between stages the Bazaar buys the relics for parts.
 const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],SRCH_DC:[9,11,13],HAZ_GAP:6,NAV_EASE:{BOOST:2,DRIFT:4},FIT:3,HURT:2,VAULT:[55,80,95],STRAY:[8,14,20],PIECE:[22,28,32],CEIL:9,CEIL_LEG:13,
-  HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},DIG_BONUS:{HAULER:2,RELIC:2},SLIP:{RELIC:3},CREW_TO_ACT:{RELIC:0},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
+  HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},ESC:{DC:11,HEAVY:3,FAST:6,SPARE:1},CRANE:{HAULER:3},DIG_BONUS:{HAULER:2,RELIC:2},SLIP:{RELIC:3},CREW_TO_ACT:{RELIC:0},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
   DEPTHS:{WASTE:[45,40,15],CANYON:[35,45,20],LABYRINTH:[10,35,55]},        // shallow, buried, deep (%) by map
   FAVOURITE:{SKIFF:"WASTE",HAULER:"LABYRINTH",DREAD:"CANYON",RELIC:"WASTE"},
   STING:{RELIC:"DRIFT",SKIFF:"DRIFT",DREAD:"WEAPONS",HAULER:"WEAPONS"}, HULK_ARMOR:2};
@@ -1304,7 +1346,12 @@ const ROOM_KINDS=["BRIDGE","MALL","FACTORY","PYRAMID","VENTS","GATES"],
   HAZ_KINDS=["SAND","SAND","COLLAPSE","WIRES","WIRES","SENTINEL","ACCIDENT","ACCIDENT","ACCIDENT"];   // weighted: the sentinel is rare
 const theRoom=k=>{ const n=ROOMS[k].name.toLowerCase(); return n.startsWith("the ")?n:"the "+n; };   // "the armoury", "the gates"
 const isVault=k=>k==="VAULT"||k==="CORE";   // the bottom chamber: the relic
-const ITEM_NAMES={PARTS:"2 spare parts",PART:"1 spare part",RELIC:"a relic",BST:"a boost piece",DFT:"a drift piece",WPN:"a weapons piece",HULL:"a hull piece",ENG:"an energy piece"};
+const ITEM_NAMES={PARTS:"2 spare parts",PART:"1 spare part",RELIC:"a relic",BST:"a boost piece",DFT:"a drift piece",WPN:"a weapons piece",HULL:"a hull piece",ENG:"an energy piece",
+  "BST+":"a RARE boost piece","DFT+":"a RARE drift piece","WPN+":"a RARE weapons piece","HULL+":"a RARE hull piece","ENG+":"a RARE energy piece"};
+// Rarity: spare parts (common), pieces, RARE pieces (old-world make, worth two pieces: from a vault, or a clean
+// search of a piece), relics. A rare piece is the piece key with a "+".
+const isRare=x=>typeof x==="string"&&x.endsWith("+"), baseItem=x=>isRare(x)?x.slice(0,-1):x;
+const rarity=x=>x==="RELIC"?"relic":isRare(x)?"rare":PIECES.includes(x)?"piece":"common";
 // the vault's relic odds: deeper is richer; a glint (hint) raises them
 const relicChance=(s,w)=>Math.min(95,Math.round(TOUR.VAULT[w.depth]*(w.hint?1.3:0.7)));
 function wreckPlan(G,k,depth,hint){
@@ -1312,7 +1359,7 @@ function wreckPlan(G,k,depth,hint){
   for(let i=0;i<n;i++){ const h=hashStr(tSeed(G)+":room:"+k+":"+i), u=hashStr(tSeed(G)+":find:"+k+":"+i)%100, last=i===n-1;
     const kind=last?(depth===2?"CORE":"VAULT"):ROOM_KINDS[h%ROOM_KINDS.length], f=ROOMS[kind].find.filter(x=>x!=="RELIC");
     const pick=f.length?f[(h>>>16)%f.length]:PIECES[(h>>>16)%PIECES.length];
-    const find=last?(u<relicChance(null,{depth,hint})?"RELIC":PIECES[(h>>>16)%PIECES.length])
+    const find=last?(u<relicChance(null,{depth,hint})?"RELIC":PIECES[(h>>>16)%PIECES.length]+"+")   // the vault: a relic, or a rare piece
       :u<TOUR.STRAY[depth]?"RELIC":u<TOUR.STRAY[depth]+TOUR.PIECE[depth]?pick:"PARTS";
     const sdc=TOUR.SRCH_DC[depth]+i+(last?1:0); out.push({kind,hz:HAZ_KINDS[(h>>>8)%HAZ_KINDS.length],find,sdc,hdc:sdc-TOUR.HAZ_GAP}); }
   return out;
@@ -1410,18 +1457,76 @@ function workRoom(G,lead){
   if(out==="find"){
     step.find=r.find; d.haul.push(r.find);
     if(w.stash.length){ step.stash=w.stash.slice(); d.haul.push(...w.stash); log(G,`They find what someone dropped here: ${w.stash.map(x=>ITEM_NAMES[x]).join(", ")}.`,"ok",s.pid); }
-    if(total>=r.sdc+5){ d.haul.push("PART"); step.clean=true; }
+    if(total>=r.sdc+5&&!isVault(r.kind)){ step.clean=true;                  // a clean search: a piece of old-world make, or a part more
+      if(PIECES.includes(r.find)){ d.haul[d.haul.indexOf(r.find)]=r.find+"+"; step.find=r.find+"+"; } else d.haul.push("PART"); }
     setWreck(G,w,d.at+1,[]);
-    log(G,`${ln} comes back with ${ITEM_NAMES[r.find]}${step.clean?" (a clean search: +1 spare part)":""}.`,"ok",s.pid);
+    log(G,`${ln} comes back with ${ITEM_NAMES[step.find]}${step.clean?(isRare(step.find)?" (a clean search: old-world make)":" (a clean search: +1 spare part)"):""}.`,"ok",s.pid);
     gainPts(G,s,1,"a chamber cleared");
-    ev(G,{t:"order",pid:s.pid,priv:s.pid,text:r.find==="RELIC"?"RELIC!":ITEM_NAMES[r.find]});
+    ev(G,{t:"order",pid:s.pid,priv:s.pid,text:step.find==="RELIC"?"RELIC!":ITEM_NAMES[step.find],rar:rarity(step.find)});
+    if(d.at>=d.plan.length-1){ vaultWakes(G,s,d); return; }
     d.at++;
-    if(d.at>=d.plan.length){ d.end="clean"; log(G,`${d.depth===2?"The core is cracked open":"The vault is open"}: the wreck is stripped to the keel. The party climbs out.`,"ok",s.pid); finishParty(G); return; }
     revealRoom(G,s);
   }
   if(!d.crew.length){ d.end="fail"; d.dropped=d.haul.length; setWreck(G,w,w.c,wreckAt(G,d.q,d.r).stash.concat(d.haul)); d.haul=[];
     log(G,`Nobody is left down there${d.dropped?`: the haul (${d.dropped} find${d.dropped>1?"s":""}) is left in the dark`:""}.`,"bad",s.pid);
     finishParty(G); return; }
+  G.lastDelve={...d,steps:d.steps.slice(),haul:d.haul.slice(),crew:d.crew.slice(),live:true};
+  partyNext(G);
+}
+// THE HEIST. Opening the vault wakes the wreck: the hull shifts and the dune pours in. The party must climb back up
+// through every chamber it came down (2 a turn; all the way out on a roll 6 over the DC or a natural 20) before the
+// sand clock runs out (chambers + 1 turns; the first climb comes at once, the turn the vault opens). One d20 a turn, led by one delver, with advantage (two below) or disadvantage (one).
+// Climb DC 11; −3 while the relic is carried (heavy: a two-person job); the Hulk's crane +3; Yol hands are quick on
+// their feet (+3).
+// A natural 1: the sand surges, a turn lost from the clock. Drop the relic to climb light (it is lost in the sand).
+// When the clock runs out the sand closes over the vault: the relic is lost, the leader hurt, the rest scrambles out.
+function vaultWakes(G,s,d){
+  const n=d.plan.length-d.start;
+  d.esc={left:n,clock:n+TOUR.ESC.SPARE,clock0:n+TOUR.ESC.SPARE,dropped:false};
+  log(G,`${d.depth===2?"The core is cracked open":"The vault is open"}! The wreck wakes: the hull groans and the dune pours in. ${n} chamber${n>1?"s":""} to climb, ${d.esc.clock} turns before the sand closes.`,"ok",s.pid);
+  ev(G,{t:"order",pid:s.pid,priv:s.pid,text:"The wreck wakes!",rar:"relic"});
+  G.lastDelve={...d,steps:d.steps.slice(),haul:d.haul.slice(),crew:d.crew.slice(),live:true};
+  G.st="delve";                                                            // no breath: the first climb is this turn
+}
+const heavy=d=>d.haul.includes("RELIC");
+// [climb mods] for crew i leading the climb
+function climbMods(G,s,i,d,light){
+  const key=s.crew[i].key;
+  return [[CREW_BY[key].f==="WIND"?TOUR.FIT:0,CREW_BY[key].name+" is quick on their feet"],[TOUR.CRANE[s.cls]||0,"the crane hauls"],
+    [!light&&heavy(d)?-TOUR.ESC.HEAVY:0,"the relic is heavy"]];
+}
+// chance to climb {1 chamber or more, 2 chambers} with crew `lead`, and the chance to make it out in time
+function climbOdds(G,s,lead,light){
+  const d=s.party, m=sumM(climbMods(G,s,lead,d,light)), mode=delveMode(d.crew.length), dc=TOUR.ESC.DC;
+  let p1=0,p2=0,p0n=0;
+  for(let a=1;a<=20;a++) for(let b=1;b<=20;b++){ const k=mode==="adv"?Math.max(a,b):Math.min(a,b), t=k+m;
+    if(k===1) p0n++; else if(k===20||t>=dc+TOUR.ESC.FAST) p2++; else if(t>=dc) p1++; }   // p2: all the way out, p1: two up
+  p1/=400; p2/=400; p0n/=400; const p0=1-p1-p2-p0n;
+  const memo={}, P=(left,clock)=>{ if(left<=0) return 1; if(clock<=0) return 0; const k=left+","+clock; if(k in memo) return memo[k];
+    return memo[k]=p2+p1*P(left-2,clock-1)+p0*P(left,clock-1)+p0n*P(left,clock-2); };
+  return {up:Math.round((p1+p2)*100),fast:Math.round(p2*100),out:Math.round(P(d.esc.left,d.esc.clock)*100)};
+}
+function climb(G,lead,drop){
+  const s=S(G), d=s.party, e=d.esc, mode=delveMode(d.crew.length), ln=CREW_BY[s.crew[lead].key].name;
+  if(drop&&heavy(d)){ d.haul.splice(d.haul.indexOf("RELIC"),1); e.dropped=true;
+    log(G,`${ln} lets the relic go. It slides back into the dark and the sand closes over it.`,"bad",s.pid); }
+  const mods=climbMods(G,s,lead,d), m=sumM(mods), dc=TOUR.ESC.DC;
+  const a=rnd(G,20), b=rnd(G,20), die=mode==="adv"?Math.max(a,b):Math.min(a,b), total=die+m;
+  const up=die===1?0:die===20||total>=dc+TOUR.ESC.FAST?e.left:total>=dc?Math.min(2,e.left):0, mw=mode==="adv"?"advantage":"disadvantage";
+  e.left=Math.max(0,e.left-up); e.clock-=die===1?2:1;
+  d.at=Math.max(d.start,d.at-up);
+  log(G,`CLIMB: ${ln} leads with ${mw} (${a} and ${b}): ${die}${mods.filter(x=>x[0]).map(x=>` ${x[0]>0?"+":""}${x[0]} ${x[1]}`).join("")} = ${total} vs DC ${dc}: ${up>0&&(die===20||total>=dc+TOUR.ESC.FAST)?"a mad dash, all the way up!":up===2?"two chambers up!":up?"one chamber up.":die===1?"the sand surges!":"stuck."} ${e.left?`${e.left} to go, ${Math.max(0,e.clock)} turn${e.clock===1?"":"s"} of sand left.`:"OUT IN TIME!"}`,up?"ok":"bad",s.pid);
+  G.roll={label:`CLIMB: ${ln} (${mw}: ${a}·${b})`,sides:20,die,mods:mods.filter(x=>x[0]),total,vs:`DC ${dc}`,ok:up>0,pid:s.pid,nat:die===1||die===20?die:0};
+  ev(G,{t:"roll",roll:{...G.roll},priv:s.pid});
+  setTop(s,d.crew.length);
+  d.steps.push({i:d.at,climb:true,up,dash:up>0&&(die===20||total>=dc+TOUR.ESC.FAST),lead:s.crew[lead].key,mode,dice:[a,b],die,total,dc,ok:up>0,left:e.left,clock:Math.max(0,e.clock),drop:!!drop});
+  if(e.left<=0){ d.end="escaped"; ev(G,{t:"order",pid:s.pid,priv:s.pid,text:"Out in time!",rar:heavy(d)?"relic":"rare"});
+    log(G,`${shipName(s)}'s crew bursts out of the wreck as the vault fills with sand behind them!`,"ok",s.pid); finishParty(G); return; }
+  if(e.clock<=0){ d.end="buried"; const c=s.crew[lead]; c.hurt=TOUR.HURT; c.rest=Math.max(c.rest,TOUR.HURT);
+    const lost=heavy(d)?"RELIC":d.haul.slice().sort((x,y)=>(ITEM_VALUE[y]||0)-(ITEM_VALUE[x]||0))[0];
+    if(lost){ d.haul.splice(d.haul.indexOf(lost),1); d.lost=lost; }
+    log(G,`The sand closes over the vault!${lost?` ${ITEM_NAMES[lost][0].toUpperCase()+ITEM_NAMES[lost].slice(1)} is lost in it;`:""} ${ln} is dragged out hurt (out for ${TOUR.HURT} turns).`,"bad",s.pid);
+    ev(G,{t:"order",pid:s.pid,priv:s.pid,text:"Buried!"}); finishParty(G); return; }
   G.lastDelve={...d,steps:d.steps.slice(),haul:d.haul.slice(),crew:d.crew.slice(),live:true};
   partyNext(G);
 }
@@ -1431,6 +1536,7 @@ function finishParty(G){
   const parts=d.haul.reduce((a,x)=>a+(x==="PARTS"?2:x==="PART"?1:0),0), items=d.haul.filter(x=>x!=="PARTS"&&x!=="PART");
   if(parts){ const n=addParts(s,parts); log(G,n?`+${n} spare part${n>1?"s":""} into the hold.`:"The hold for parts is full.","ok",s.pid); }
   if(d.end==="out") log(G,`${shipName(s)}'s crew climbs out with the haul.`,"ok",s.pid);
+  if(items.length) ev(G,{t:"haul",pid:s.pid,priv:s.pid,items:items.slice()});
   if(items.length){ G.loot={item:items[0],rest:items.slice(1)}; G.st="loot";
     if(items.includes("RELIC")) tell(G,"relic",{p:cname(s)},s.fac); return; }
   partyNext(G);
@@ -1458,7 +1564,7 @@ const mastered=(G,s,K)=>isTour(G)&&G.tour.great&&(K==="HULL"?s.maxHp>=CLASSES[s.
 function lootLegal(G){
   const s=S(G), it=G.loot.item, L=[], leg=G.tour.great;
   if(it==="RELIC"){ if(relicsHeld(s)<holdCap(s)&&s.hold.length<holdCap(s)) L.push("LOOT:KEEP"); for(const K of PIECES) if(canInstall(s,K,leg)) L.push("LOOT:"+K); }
-  else if(canInstall(s,it,false)) L.push("LOOT:INSTALL");
+  else if(canInstall(s,baseItem(it),false)) L.push("LOOT:INSTALL");
   L.push("LOOT:SCRAP");
   return L;
 }
@@ -1468,10 +1574,11 @@ function doLoot(G,arg){ const rest=G.loot.rest||[]; lootChoice(G,arg);
   partyNext(G); }
 function lootChoice(G,arg){
   const s=S(G), it=G.loot.item, leg=G.tour.great; G.loot=null; G.st="eng";
-  if(arg==="SCRAP"){ const n=addParts(s,2); log(G,`${it==="RELIC"?"The relic":"The piece"} is broken down: +${n} spare parts.`,"ok"); return; }
+  if(arg==="SCRAP"){ const n=addParts(s,isRare(it)?3:2); log(G,`${it==="RELIC"?"The relic":"The piece"} is broken down: +${n} spare parts.`,"ok"); return; }
   if(arg==="KEEP"){ s.hold.push("RELIC"); log(G,`${shipName(s)} stows the relic: ${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}.`,"ok"); relicWin(G,s); return; }
-  const K=arg==="INSTALL"?it:arg, n=install(G,s,K,it==="RELIC"?(s.cls==="RELIC"?3:2):1,it==="RELIC"&&leg);
-  log(G,`${shipName(s)} installs ${it==="RELIC"?(leg?"a LEGENDARY relic":"the relic"):"the piece"} in ${PIECE_NAMES[K]}: ${n?"+"+n+(K==="HULL"?" hull":K==="ENG"?" energy":" to "+PIECE_NAMES[K]+" rolls"):"progress toward the next level"}.`,"ok");
+  const K=arg==="INSTALL"?baseItem(it):arg, n=install(G,s,K,it==="RELIC"?(s.cls==="RELIC"?3:2):isRare(it)?2:1,it==="RELIC"&&leg);
+  ev(G,{t:"gain",pid:s.pid,text:n?`+${n} ${K==="HULL"?"HULL":K==="ENG"?"ENERGY":PIECE_NAMES[K].toUpperCase()}`:PIECE_NAMES[K].toUpperCase()+" ▲",rar:it==="RELIC"?(leg?"legend":"relic"):rarity(it)});
+  log(G,`${shipName(s)} installs ${it==="RELIC"?(leg?"a LEGENDARY relic":"the relic"):isRare(it)?"the RARE piece (two pieces' worth)":"the piece"} in ${PIECE_NAMES[K]}: ${n?"+"+n+(K==="HULL"?" hull":K==="ENG"?" energy":" to "+PIECE_NAMES[K]+" rolls"):"progress toward the next level"}.`,"ok");
 }
 function relicWin(G,s){ if(relicsHeld(s)>=TOUR.RELICS_TO_WIN){ log(G,`${shipName(s)} holds ${TOUR.RELICS_TO_WIN} relics!`,"ok"); stageEnd(G,s.pid,"relic"); return true; } return false; }
 function steal(G,s,t,max){
@@ -1499,7 +1606,7 @@ function stageEnd(G,pid,how){
   if(T.streak.n>=2) champ=T.streak.pid;
   else if(st>=TOUR.MAX_STAGES) champ=T.wins[0]>T.wins[1]?1:T.wins[1]>T.wins[0]?2:0;
   if(champ!==null){ G.winner=champ; G.st="over"; G.phase="OVER"; G.tourOver=true;
-    log(G,champ?`PLAYER ${champ} WINS THE GRAND TOURNAMENT!`:"The tournament ends level: no champion.",champ?"ok":""); return; }
+    log(G,champ?`PLAYER ${champ} WINS THE OLYMPIC RACE!`:"The Olympic race ends level: no champion.",champ?"ok":""); return; }
   T.great=T.streak.n===1;                                                 // match point: the next stage is the Great Run
   G.st="stage_over"; G.phase="STAGE";
   G.active=pid?2-pid:(T.wins[0]<=T.wins[1]?0:1);                            // the loser picks the next map
@@ -1662,7 +1769,7 @@ function aiCrew(G,s){
 }
 // Delving: pick the best pair (or one, keeping two hands aboard when the enemy is near); assign the dice to the
 // outcome worth most; climb out when the odds drop or the ship is in danger.
-const ITEM_VALUE={RELIC:6,BST:3,DFT:3,WPN:3,HULL:3,ENG:2,PARTS:1.5,PART:0.7};
+const ITEM_VALUE={RELIC:6,BST:3,DFT:3,WPN:3,HULL:3,ENG:2,PARTS:1.5,PART:0.7,"BST+":5.5,"DFT+":5.5,"WPN+":5.5,"HULL+":5.5,"ENG+":4};
 function aiParty(G,s,L){
   const o=other(G,s), near=hexDist(o.q-s.q,o.r-s.r), w=wreckAt(G,s.q,s.r), r=nextRoom(G,w);
   const score=i=>{ const k=s.crew[i].key; return (DLV[k]||0)+(CREW_BY[k].f===HAZARDS[r.hz].fac?2:0); };
@@ -1673,6 +1780,11 @@ function aiParty(G,s,L){
   const m="DELVE:"+pick.join(","); return L.includes(m)?m:L.find(x=>x.startsWith("DELVE:"));
 }
 function aiDelve(G,s){
+  if(s.party.esc){ const d=s.party; let best=d.crew[0], bo=null;                // the heist: the best climber; drop the relic only to save the rest
+    for(const i of d.crew){ const o=climbOdds(G,s,i); if(!bo||o.out>bo.out){ bo=o; best=i; } }
+    if(heavy(d)){ const lo=climbOdds(G,s,best,true), rest=d.haul.filter(x=>x!=="RELIC").reduce((a,x)=>a+(ITEM_VALUE[x]||0),0);
+      if(bo.out/100*(ITEM_VALUE.RELIC+rest)<lo.out/100*rest-0.5) return "DROP:"+(best+1); }
+    return "CLIMB:"+(best+1); }
   const d=s.party, r=d.plan[d.at], o=other(G,s), near=hexDist(o.q-s.q,o.r-s.r);
   const haul=d.haul.reduce((a,x)=>a+ITEM_VALUE[x],0);
   let best=d.crew[0], bv=-1e9, bo=null;
@@ -1684,7 +1796,7 @@ function aiDelve(G,s){
 }
 function aiLoot(G,s){
   const L=lootLegal(G), it=G.loot.item;
-  if(it!=="RELIC") return L.includes("LOOT:INSTALL")?"LOOT:INSTALL":"LOOT:SCRAP";
+  if(it!=="RELIC") return L.includes("LOOT:INSTALL")?"LOOT:INSTALL":"LOOT:SCRAP";   // rare pieces too
   if(L.includes("LOOT:KEEP")&&(relicsHeld(s)>=1||s.cls!=="RELIC")) return "LOOT:KEEP";  // the Toma builds before it hoards
   const pref={SKIFF:["DFT","BST","HULL","WPN"],HAULER:["WPN","HULL","ENG","BST"],DREAD:["WPN","HULL","DFT","BST"],RELIC:["WPN","DFT","HULL","ENG"]}[s.cls];
   for(const K of pref) if(L.includes("LOOT:"+K)) return "LOOT:"+K;
@@ -1773,7 +1885,7 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={climbOdds,climbMods,isRare,baseItem,rarity,heavy,theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
 </script>
 <script>
 // Story plates: the ink sketches in art/sketches as pixel art (generated by art/tools/embed_plates.py)
@@ -2007,7 +2119,9 @@ async function present(evs){
       case "shot": UI.focus=e.from; fx.shot(e.from,e.to); await sleep(340); break;
       case "hit": fx.hit(e.pid,e.n); await sleep(260); break;
       case "miss": fx.text(e.pid,"MISS","#d8d0f0"); break;
-      case "order": fx.text(e.pid,e.text.toUpperCase(),"#ffe066"); await sleep(200); break;
+      case "order": fx.text(e.pid,e.text.toUpperCase(),e.rar?RAR_COL[e.rar]:"#ffe066"); if(e.rar==="relic"||e.rar==="rare") fx.sparkle(e.pid,RAR_COL[e.rar]); await sleep(e.rar?420:200); break;
+      case "haul": e.items.forEach((x,i)=>setTimeout(()=>fx.sparkle(e.pid,RAR_COL[rarity(x)],14),i*180)); await sleep(200); break;
+      case "gain": fx.text(e.pid,e.text,RAR_COL[e.rar]||"#ffe066"); fx.sparkle(e.pid,RAR_COL[e.rar]||"#ffe066",e.rar==="legend"||e.rar==="relic"?40:22); await sleep(420); break;
       case "story": paintStory(e.text); await sleep(120); break;
       case "turn": if(MODE.mode==="local") UI.handoff=true; UI.focus=null; break;
     }
@@ -2367,6 +2481,8 @@ const fx={
     for(let i=0;i<26;i++){ const a=Math.random()*6.28,v=.4+Math.random()*1.6; parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:30+Math.random()*30,c:["#fff3b0","#ffb030","#ff5a2a","#5a5060"][i%4]}); }
     floats.push({x,y:y-8,t:`-${n}`,c:"#ff5a5a",l:60}); shake=reduceMotion()?0:8; },
   text(pid,t,c){ const p=shipPos(G.ships[pid-1]), [x,y]=hexPx(p.q,p.r); floats.push({x,y:y-10,t,c,l:70}); },
+  sparkle(pid,c,n=24){ if(reduceMotion()) return; const p=shipPos(G.ships[pid-1]), [x,y]=hexPx(p.q,p.r);   // loot: a fountain of glints
+    for(let i=0;i<n;i++){ const a=-1.57+(Math.random()-.5)*2.4,v=.5+Math.random()*1.4; parts.push({x,y:y-4,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:40+Math.random()*40,c:i%3?c:"#fff8e0"}); } },
 };
 function drawX(x,y,c){ ctx.fillStyle=c; for(let k=-4;k<=4;k++){ ctx.fillRect(x+k,y+k,1,1); ctx.fillRect(x+k,y-k,1,1);} }
 // Gilt Fleece: the relic (a glowing old-world shard) and, once it is taken, one gate per team.
@@ -2515,7 +2631,7 @@ function header(){
       return `<span class="slot ${on?"on":""}" style="border-color:${col};${on?`background:${col}`:""}">${p}</span>`; }).join("")+`</div>`;
     const who=MODE.mode==="online"?(myTurn()?"YOUR TURN":`WAITING · P${s.pid}`):MODE.mode==="ai"?(myTurn()?"YOUR TURN":"COMPUTER'S TURN"):`PLAYER ${s.pid}`;
     track+=`<span class="turnchip" style="color:${P_COLORS[s.pid-1]}">${G.st==="over"?"GAME OVER":who}</span>`;
-    if(isTour(G)){ const T=G.tour; track+=`<span class="turnchip" title="Stage ${T.stage}. Stage wins P1–P2; two in a row take the tournament.${T.streak.n?` P${T.streak.pid} is on match point.`:""}">S${T.stage}${T.great&&G.st!=="stage_over"&&G.st!=="over"?" · GREAT RUN":""} · <b style="color:${P_COLORS[0]}">${T.wins[0]}</b>–<b style="color:${P_COLORS[1]}">${T.wins[1]}</b> · T${Math.min(TOUR.STAGE_TURNS,G.turn-G.stageStart)}/${TOUR.STAGE_TURNS}</span>`; }
+    if(isTour(G)){ const T=G.tour; track+=`<span class="turnchip" title="Stage ${T.stage}. Stage wins P1–P2; two in a row take the race.${T.streak.n?` P${T.streak.pid} is on match point.`:""}">S${T.stage}${T.great&&G.st!=="stage_over"&&G.st!=="over"?" · GREAT RUN":""} · <b style="color:${P_COLORS[0]}">${T.wins[0]}</b>–<b style="color:${P_COLORS[1]}">${T.wins[1]}</b> · T${Math.min(TOUR.STAGE_TURNS,G.turn-G.stageStart)}/${TOUR.STAGE_TURNS}</span>`; }
   }
   const seatChip=G&&MODE.mode==="online"&&MODE.seat!==null?`<span class="turnchip" style="color:${P_COLORS[MODE.seat]}">YOU ARE P${MODE.seat+1}</span>`:"";
   return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}</div>`;
@@ -2640,14 +2756,14 @@ function paintMaps(){
     setTerrain(keep[0],keep[1]);
   });
 }
-const MODE_NAMES={DUEL:"Duel",RELIC:"Gilt Fleece",TOUR:"Grand Tournament"};
+const MODE_NAMES={DUEL:"Duel",RELIC:"Gilt Fleece",TOUR:"Olympic Race"};
 function setupBody(pi){
   const m=UI.pickMap||"WASTE", md=UI.pickMode||"DUEL";
   return `<div class="prompt" style="color:${P_COLORS[pi]}">PLAYER 1: CHOOSE THE BATTLEFIELD<span class="sub">Pick a map and a game mode. Then choose your ship. Player 2 will pick the weather.</span></div>
     <div class="classes facs">${Object.entries(MAPS).map(([k,mp])=>`<button class="cls ${m===k?"picked":""}" data-ui="selmap" data-v="${k}" id="sel-map-${k}" aria-pressed="${m===k}">
       <canvas class="mapimg" width="110" height="110" data-map="${k}" aria-hidden="true"></canvas><span class="nm">${mp.name.toUpperCase()}</span><span>${esc(mp.text)}</span></button>`).join("")}</div>
     <div class="classes">${[["DUEL","Duel","Last ship flying wins."],["RELIC","Gilt Fleece","Capture the flag: grab the relic in the middle and bring it to your own exit. The carrier gets −1 engine, and only a locked-on hit knocks the relic loose. Or sink the other ship."],
-      ["TOUR","Grand Tournament","The bazaars' festival: stage after stage with the same ship and crew. Delve into old-world wrecks, chamber by chamber, for pieces (permanent upgrades) and relics. Win a stage by sinking the enemy or holding 3 relics; two stage wins in a row take the tournament. At match point comes the Great Run."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
+      ["TOUR","Olympic Race","The great race of the bazaars, run every four years as at old Olympia: stage after stage with the same ship and crew. Delve into old-world wrecks, chamber by chamber, for pieces (permanent upgrades) and relics. Win a stage by sinking the enemy or holding 3 relics; two stage wins in a row take the race. At match point comes the Great Run."]].map(([k,n,t])=>`<button class="cls ${md===k?"picked":""}" data-ui="selmode" data-v="${k}" id="sel-mode-${k}" aria-pressed="${md===k}"><span class="nm">${n.toUpperCase()}</span><span>${t}</span></button>`).join("")}</div>
     <div class="btnrow"><button class="go" data-m="SET:${m}:${md}" id="m-confirm-setup">Confirm: ${MAPS[m].name}, ${MODE_NAMES[md]} ▸</button></div>`;
 }
 function weatherBody(pi){
@@ -2816,17 +2932,26 @@ function actionsHTML(){
       if(fixes) rows.push(`<div class="btnrow"><span class="lab">CRIPPLED</span>${fixes}</div>`);
       if(isTour(G)&&!s.party) rows.push(...wreckRows(s,L));
       rows.push(`<div class="btnrow">${btn("REP",`Repair hull · ${s.parts}/${R.MAX_PARTS} parts`,"eng",L)}${end()}</div>`); break; }
-    case "delve": { const d=s.party, r=d.plan[d.at], hz=HAZARDS[r.hz], haul=d.haul.map(x=>ITEM_NAMES[x]).join(", "), two=d.crew.length>1;
+    case "delve": if(s.party.esc){ const d=s.party, E=d.esc, two=d.crew.length>1, hv=d.haul.includes("RELIC");
+      p=`THE WRECK WAKES · CLIMB! ${E.left} CHAMBER${E.left>1?"S":""} TO GO, ${E.clock} TURN${E.clock===1?"":"S"} OF SAND`;
+      sub=`Climb DC ${TOUR.ESC.DC}: a success climbs 2 chambers; 6 over (or a natural 20) dashes all the way out; a natural 1 costs 2 turns of sand. ${hv?`The relic is heavy (−${TOUR.ESC.HEAVY}): drop it to climb light, but the sand takes it. `:""}${two?"Two below: advantage.":"One below: disadvantage."} Yol hands +${TOUR.FIT}${s.cls==="HAULER"?", the crane +"+TOUR.CRANE.HAULER:""}. If the sand runs out: ${hv?"the relic is lost":"the best find is lost"} and the leader is hurt.`;
+      rows.push(`<div class="btnrow"><span class="lab">PARTY</span>${d.crew.map(i=>{ const m=sumM(climbMods(G,s,i,d)); return `<span class="flag">${CREW_BY[s.crew[i].key].name}${CREW_BY[s.crew[i].key].f==="WIND"?" ★":""} · climb ${fmtM(m)}</span>`; }).join("")}</div>`);
+      rows.push(`<div class="btnrow">${d.crew.map(i=>{ const o=climbOdds(G,s,i); return btn("CLIMB:"+(i+1),`${CREW_BY[s.crew[i].key].name} leads the climb · ${o.up}% up · ${o.out}% out in time`,"go",L); }).join("")}</div>`);
+      if(hv) rows.push(`<div class="btnrow">${d.crew.map(i=>{ const o=climbOdds(G,s,i,true); return btn("DROP:"+(i+1),`Drop the relic, ${CREW_BY[s.crew[i].key].name} leads · ${o.out}% out in time`,"",L); }).join("")}</div>`);
+      break; }
+    { const d=s.party, r=d.plan[d.at], hz=HAZARDS[r.hz], haul=d.haul.map(x=>ITEM_NAMES[x]).join(", "), two=d.crew.length>1;
       p=`THE PARTY IS IN CHAMBER ${d.at+1} OF ${d.plan.length}: ${ROOMS[r.kind].name.toUpperCase()}`;
       sub=`To find: ${ITEM_NAMES[r.find]} (DC ${r.sdc}). ${hz.name}: a roll below ${r.hdc} springs it and hurts the leader. ${two?"Two below: the leader rolls with advantage, but the ship has disadvantage aboard.":"One below: the roll has disadvantage, but the ship has advantage aboard."} Who leads?`;
       rows.push(partyRow(s,d.crew,r));
       rows.push(`<div class="btnrow">${d.crew.map(i=>{ const o=partyOdds(G,s,i,r); return btn("WORK:"+(i+1),`${CREW_BY[s.crew[i].key].name} leads · ${o.find}% find · ${o.hurt}% hurt`,"go",L); }).join("")}${btn("OUT",haul?`Climb out with the haul (${haul})`:"Climb out empty-handed","",L)}</div>`); break; }
-    case "loot": { const it=G.loot.item, leg=G.tour.great, more=(G.loot.rest||[]).length;
-      p=it==="RELIC"?(leg?"LOOT · A RELIC (GREAT RUN: LEGENDARY)":"LOOT · A RELIC FROM THE OLD WORLD"):`LOOT · A ${PIECE_NAMES[it].toUpperCase()} PIECE`; if(more) p+=` · ${more} MORE TO SORT`;
+    case "loot": { const it=G.loot.item, bi=baseItem(it), rr=isRare(it), leg=G.tour.great, more=(G.loot.rest||[]).length;
+      p=it==="RELIC"?(leg?"LOOT · A RELIC (GREAT RUN: LEGENDARY)":"LOOT · A RELIC FROM THE OLD WORLD"):`LOOT · A ${rr?"RARE ":""}${PIECE_NAMES[bi].toUpperCase()} PIECE`; if(more) p+=` · ${more} MORE TO SORT`;
+      rows.push(lootCards([it],true));
       sub=it==="RELIC"?`Keep it in the hold toward the relic win (${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}; a locked-on hit can steal it), or install it as ${s.cls==="RELIC"?3:2} pieces in one stat${leg?", past the normal ceiling":""}. Or break it down for 2 spare parts.`
+        :rr?`Old-world make, worth two pieces: install it for good (${bi==="HULL"?`+${smallHull(s)?6:4} hull`:bi==="ENG"?"+1 energy":smallHull(s)?"+6 to its rolls: small hull":"+2 to its rolls"}), or break it down for 3 spare parts.`
         :`Install it for good (${it==="HULL"?`+${smallHull(s)?3:2} hull`:it==="ENG"?"half an energy point: two pieces per +1":smallHull(s)?"+3 to its rolls: small hull":"+1 to its rolls"}), or break it down for 2 spare parts.`;
       rows.push(`<div class="btnrow">${L.filter(m=>m.startsWith("LOOT:")).map(m=>{ const a=m.slice(5);
-        return btn(m,a==="KEEP"?`Keep the relic (${relicsHeld(s)+1}/${TOUR.RELICS_TO_WIN})`:a==="SCRAP"?"Scrap it · +2 parts":a==="INSTALL"?`Install: ${PIECE_NAMES[it]}`:`Install in ${PIECE_NAMES[a]}`,a==="SCRAP"?"":"go",L); }).join("")}</div>`); break; }
+        return btn(m,a==="KEEP"?`Keep the relic (${relicsHeld(s)+1}/${TOUR.RELICS_TO_WIN})`:a==="SCRAP"?`Scrap it · +${rr?3:2} parts`:a==="INSTALL"?`Install: ${PIECE_NAMES[bi]}`:`Install in ${PIECE_NAMES[a]}`,a==="SCRAP"?"":"go",L); }).join("")}</div>`); break; }
     case "stage_over": { const T=G.tour, last=T.last;
       p=`STAGE ${T.stage}: ${last.winner?`P${last.winner} WINS (${last.how==="relic"?"3 RELICS":"SINKING"})`:"A DRAW"}`;
       sub=`P${s.pid} picks the weather and the next map (★ suits your hull) and starts with a full hull.${T.great?` Next: THE GREAT RUN.`:""}`;
@@ -2868,13 +2993,37 @@ function recordHTML(){
 }
 // ---------------------------------------------------------------- the delve: inside an old-world wreck
 const DELVE_HAS=k=>typeof DELVE_ART!=="undefined"&&DELVE_ART[k];
+// loot by rarity: a pixel icon and a card in the rarity's colour (parts bone, pieces bronze, rare verdigris, relics gilt)
+const RAR_COL={common:"#cdb894",piece:"#e0a850",rare:"#6fd8b4",relic:"#ffd24a",legend:"#fff4c8"};
+const RAR_LAB={common:"SALVAGE",piece:"PIECE",rare:"RARE · OLD-WORLD MAKE",relic:"RELIC",legend:"LEGENDARY RELIC"};
+const ICONS={
+  relic:["#.......#",".##...##.","..#####..",".#######.",".##.#.##.",".#######.","..#####..",".##...##.","#.......#"],   // the gilded hide
+  piece:["...###...",".#.###.#.","..#####..","###...###","###...###","###...###","..#####..",".#.###.#.","...###..."],   // a gear
+  common:[".........","..#####..",".#######.","###...###","##.....##","###...###",".#######.","..#####..","........."]};  // a nut
+function icoSVG(r){ const m=ICONS[r==="rare"?"piece":r==="legend"?"relic":r]; let o="";
+  m.forEach((row,y)=>[...row].forEach((c,x)=>{ if(c==="#") o+=`<rect x="${x}" y="${y}" width="1" height="1"/>`; }));
+  return `<svg class="ico" viewBox="0 0 9 9" shape-rendering="crispEdges" fill="var(--rc)" aria-hidden="true">${o}</svg>`; }
+const itemTitle=it=>it==="RELIC"?"A relic of the old world":it==="PARTS"?"2 spare parts":it==="PART"?"1 spare part":
+  PIECE_NAMES[baseItem(it)][0].toUpperCase()+PIECE_NAMES[baseItem(it)].slice(1)+" piece"+(isRare(it)?" (worth two)":"");
+function lootCard(it,i=0,big=false){ const r=it==="RELIC"&&G.tour&&G.tour.great?"legend":rarity(it);
+  return `<div class="lcard r-${r}${big?" big":""}" style="--d:${(i*0.22).toFixed(2)}s">${icoSVG(r)}<div><b>${RAR_LAB[r]}</b><span>${esc(itemTitle(it))}</span></div></div>`; }
+const lootCards=(items,big)=>`<div class="lcards">${items.map((x,i)=>lootCard(x,i,big)).join("")}</div>`;
 const delvePlate=(k,alt)=>DELVE_HAS(k)?`<img class="plate delveimg" src="${DELVE_ART[k]}" alt="${esc(alt)}">`:"";
 function delveOverlay(d,live,ctrl){
   const sh=G.ships[d.pid-1], last=d.steps[d.steps.length-1], col=P_COLORS[d.pid-1], nm=k=>CREW_BY[k].name;
   const room=d.plan[Math.min(d.at,d.plan.length-1)];
-  let k, alt, title;
-  if(d.end==="fail"){ k="delve-"+last.hz+(DELVE_HAS("delve-"+last.hz+"-full")?"-full":""); alt=HAZARDS[last.hz].name; title=`${HAZARDS[last.hz].fail.toUpperCase()} NOBODY IS LEFT DOWN THERE${d.dropped?": THE HAUL IS DROPPED IN THE DARK":""}`; }
-  else if(d.end==="trap"){ k="delve-breach"; alt="A booby trap"; title="BOOBY TRAP AT THE HATCH"; }
+  let k, alt, title, pc="";
+  const E=d.esc, V=d.plan[d.plan.length-1].kind==="CORE"?"CORE":"VAULT";
+  if(d.end==="escaped"){ k=DELVE_HAS("delve-OUT")?"delve-OUT":"delve-salvage"; alt="Out in time"; pc="lift";
+    title=`OUT IN TIME! THE ${V} FILLS WITH SAND BEHIND THEM`; }
+  else if(d.end==="buried"){ k=DELVE_HAS("delve-BURIED")?"delve-BURIED":"delve-SAND"; alt="Buried in the sand";
+    title=`THE SAND CLOSES OVER THE ${V}${d.lost?` · ${ITEM_NAMES[d.lost].toUpperCase()} IS LOST`:""} · ${nm(last.lead)} IS HURT`; }
+  else if(E&&!d.end&&!(last&&last.climb)){ k=DELVE_HAS("delve-LIFT")?"delve-LIFT":"delve-"+d.plan[d.plan.length-1].kind; alt="The lift"; pc="lift";
+    title=`THE ${V} IS OPEN: ${d.haul.includes("RELIC")?"A RELIC!":ITEM_NAMES[d.haul[d.haul.length-1]].toUpperCase()+"!"} · THE WRECK WAKES. CLIMB!`; }
+  else if(E&&!d.end){ k=DELVE_HAS("delve-ESCAPE")?"delve-ESCAPE":"delve-SAND"; alt="The sand pours in"; pc="sand";
+    title=`CLIMB! ${E.left} CHAMBER${E.left>1?"S":""} TO GO · ${E.clock} TURN${E.clock===1?"":"S"} OF SAND`; }
+  else if(d.end==="fail"){ k="delve-"+last.hz+(DELVE_HAS("delve-"+last.hz+"-full")?"-full":""); alt=HAZARDS[last.hz].name; title=`${HAZARDS[last.hz].fail.toUpperCase()} NOBODY IS LEFT DOWN THERE${d.dropped?": THE HAUL IS DROPPED IN THE DARK":""}`; }
+  else if(d.end==="trap"){ k=DELVE_HAS("delve-TRAP")?"delve-TRAP":"delve-breach"; alt="A booby trap"; title="BOOBY TRAP AT THE HATCH"; }
   else if(d.end==="clean"){ k="delve-"+last.kind; alt="The bottom chamber, open"; title=`${last.kind==="CORE"?"THE CORE IS CRACKED OPEN":"THE VAULT IS OPEN"} · STRIPPED TO THE KEEL`; }
   else if(d.end==="out"){ k=last?"delve-salvage":"delve-entry"; alt="Back in the light"; title=d.haul.length?"BACK ON BOARD WITH THE HAUL":"BACK ON BOARD, EMPTY-HANDED"; }
   else if(live&&!d.steps.length){ k=d.start?"delve-entry":"delve-breach"; alt=d.start?"Back in through the old hole":"Cutting into the hull";       // first, the way in
@@ -2884,17 +3033,18 @@ function delveOverlay(d,live,ctrl){
   else { k="delve-"+room.kind; alt=ROOMS[room.kind].name; title=`P${d.pid} · ${DEPTH_NAMES[d.depth].toUpperCase()} WRECK · CHAMBER ${d.at+1} OF ${d.plan.length}`; }
   const done=i=>d.steps.find(x=>x.i===i&&x.ok), tried=i=>d.steps.filter(x=>x.i===i);
   const track=d.plan.map((r,i)=>{ const st=done(i), here=!d.end&&i===d.at, known=i<d.start||st||here||isVault(r.kind);
-    const t=tried(i), lastT=t[t.length-1], cls=i<d.start?"gone":st?"ok":here?"here":lastT?"bad":"dark";
+    const t=tried(i), lastT=t[t.length-1], cls=i<d.start?"gone":E&&here?"climb":st?"ok":here?"here":lastT?"bad":"dark";
     const what=i<d.start?"stripped":st?ITEM_NAMES[st.find]+(st.stash?" + a dropped haul":""):here?`${ITEM_NAMES[r.find]} · ${HAZARDS[r.hz].name}`:lastT?HAZARDS[r.hz].name+"!":"?";
     return `<div class="ch ${cls}"><b>${i+1}${known?" · "+esc(ROOMS[r.kind].name):""}</b><span>${esc(what)}</span></div>`; }).join('<span class="down">▸</span>');
-  const steps=d.steps.map(x=>`<div><span class="${x.ok?"ok":x.out==="hurt"?"bad":"dim"}">${esc(nm(x.lead))} leads in ${esc(theRoom(x.kind))} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.ok?`✓ ${esc(ITEM_NAMES[x.find])}${x.stash?" + a dropped haul":""}${x.clean?" +1 part":""}`:x.out==="hurt"?`✗ ${esc(HAZARDS[x.hz].name.toLowerCase())}! hurt`:"nothing yet"}</span></div>`).join("");
+  const steps=d.steps.map(x=>x.climb?`<div><span class="${x.ok?"ok":"bad"}">${esc(nm(x.lead))} leads the climb${x.drop?" (the relic dropped)":""} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.dash?"✓ a mad dash, all the way up!":x.up?`✓ ${x.up} up`:x.die===1?"✗ the sand surges":"✗ stuck"}${x.left?` · ${x.left} to go, ${x.clock} turn${x.clock===1?"":"s"} of sand`:" · OUT!"}</span></div>`:`<div><span class="${x.ok?"ok":x.out==="hurt"?"bad":"dim"}">${esc(nm(x.lead))} leads in ${esc(theRoom(x.kind))} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.ok?`✓ ${esc(ITEM_NAMES[x.find])}${x.stash?" + a dropped haul":""}${x.clean&&!isRare(x.find)?" +1 part":""}`:x.out==="hurt"?`✗ ${esc(HAZARDS[x.hz].name.toLowerCase())}! hurt`:"nothing yet"}</span></div>`).join("");
   const haul=d.end==="fail"||d.end==="trap"?[]:d.haul, down=d.end?"":(d.crew||[]).map(i=>nm(sh.crew[i].key)).join(" and ");
   return `<div class="overlay delve"><div class="box delve" style="--c:${col}">
-    ${delvePlate(k,alt)}<h2>${esc(title)}</h2>
-    ${!d.end?`<p class="dim">${esc(ROOMS[room.kind].text)} ${esc(HAZARDS[room.hz].text)}${down?` Down there: ${esc(down)}.`:""}</p>`:""}
+    <div class="dplate ${pc}">${delvePlate(k,alt)}</div><h2 class="${pc==="lift"?"gild":d.end==="buried"||d.end==="fail"?"lost":""}">${esc(title)}</h2>
+    ${!d.end?`<p class="dim">${E?`The hull groans and turns; the dune pours down the shafts.${down?` ${esc(down)} climb${(d.crew||[]).length>1?"":"s"} with the haul.`:""}`:`${esc(ROOMS[room.kind].text)} ${esc(HAZARDS[room.hz].text)}${down?` Down there: ${esc(down)}.`:""}`}</p>`:""}
+    ${E&&!d.end?`<div class="sclock ${E.clock<=1?"low":""}" aria-label="Sand clock"><span>SAND</span>${Array.from({length:E.clock0},(_,i)=>`<i class="pip ${i<E.clock?"on":""}"></i>`).join("")}<span>${E.clock} turn${E.clock===1?"":"s"} left · ${E.left} chamber${E.left>1?"s":""} to climb${d.haul.includes("RELIC")?" · the relic is heavy":""}</span></div>`:""}
     <div class="dtrack" aria-label="The wreck, chamber by chamber"><div class="ch top"><b>${esc(shipName(sh))}</b><span>${d.end?"on the sand":"anchored above"}</span></div><span class="down">▸</span>${track}</div>
     ${steps?`<div class="dsteps">${steps}</div>`:""}
-    <p class="dhaul">${haul.length?`Haul: ${haul.map(x=>esc(ITEM_NAMES[x])).join(", ")}`:!d.end?"Nothing found yet.":d.end==="fail"&&d.dropped?`${d.dropped} find${d.dropped>1?"s":""} left in the dark for the next crew through.`:"Empty-handed."}</p>
+    <p class="dhaul">${haul.length?`<span class="dim">THE HAUL</span>${lootCards(haul)}`:!d.end?"Nothing found yet.":d.end==="fail"&&d.dropped?`${d.dropped} find${d.dropped>1?"s":""} left in the dark for the next crew through.`:"Empty-handed."}</p>
     ${ctrl?`<div class="dctrl">${ctrl}</div>`:""}
     ${live?"":`<button class="${ctrl?"":"go"}" data-ui="delveclose" id="btn-delve-close">${ctrl?"Close and sort the haul below":"Back to the map"}</button>`}</div></div>`;
 }
@@ -2910,7 +3060,7 @@ function renderGame(){
     overlay=UI.report?delveOverlay(UI.report,false,G.st==="loot"&&mine?actionsHTML():""):delveOverlay(s.party,true,mine?actionsHTML():"");   // the choices sit beside the picture
   } else if(G.st==="over"){
     const w=G.ships.find(x=>x.pid===G.winner), c=w?P_COLORS[w.pid-1]:"var(--bad)";
-    overlay=`<div class="overlay"><div class="box ${MODE.mode==="online"&&UI.share?"wide":""}" style="--c:${c}"><h2>${G.tourOver?(w?`PLAYER ${w.pid} WINS THE GRAND TOURNAMENT`:"NO CHAMPION THIS YEAR"):w?`PLAYER ${w.pid} WINS`:"BOTH SHIPS LOST"}</h2>
+    overlay=`<div class="overlay"><div class="box ${MODE.mode==="online"&&UI.share?"wide":""}" style="--c:${c}"><h2>${G.tourOver?(w?`PLAYER ${w.pid} WINS THE OLYMPIC RACE`:"NO CHAMPION THIS YEAR"):w?`PLAYER ${w.pid} WINS`:"BOTH SHIPS LOST"}</h2>
       ${G.tourOver?`<p class="dim">${G.tour.history.map(h=>`Stage ${h.stage}${h.great?" (Great Run)":""}, ${MAPS[h.map].name}: ${h.winner?"P"+h.winner+(h.how==="relic"?" by relics":" sank the enemy"):"draw"}`).join("<br>")}</p>`:""}
       ${w?`<p class="dim">${CLASSES[w.cls].name} · crew ${w.crew.map(c=>CREW_BY[c.key].name).join(", ")}</p>`:""}
       ${MODE.mode==="online"&&UI.share?`<p class="dim">Send the final move so your friend sees the end:</p><textarea id="share-code" class="code" readonly>${esc(UI.shareText)}</textarea><button class="go" data-ui="copy" id="btn-copy">Copy move</button><span class="msg" id="copy-msg"></span>`:""}
@@ -2943,7 +3093,7 @@ function renderGame(){
       <li>Natural 20: +3 to your next roll this turn. Natural 1: the roll fails and a mishap follows (d6): 1–2 turned around, 3–4 engine stall (a boost also overshoots 2×), 5 disaster on deck, 6 lucky second chance.</li>
       <li><b>Rock</b> (grey slate, brown mesa) blocks: courses must not cross it, and a failed boost bounces back off the first rock it hits (crash, 3 damage). <b>Scree</b> (loose rubble) and <b>dunes</b> (light sand stripes) can be flown over, but ending a move on them deals 2 (scree) or 1 (dunes) damage.</li>
       <li>Gilt Fleece: end a move on the relic to take it (carrier −1 engine); bring it to your own exit to win. Only a locked-on hit knocks it loose onto the sand.</li>
-      <li>Grand Tournament: stages of 24 turns each. Seasoned crews: boost DC −2, drift DC −4. Crew passives and faction perks are off: each crew member brings one ability paid with faction points (+1 a turn, +1 a chamber cleared, +1 a hit for Mirdun, a stable drift for Vesti, a successful boost for Yol; bank 3, Great Run 5; reset each stage). Stop on a wreck; next turn plan ENG first (the Lembo may fly 2 hexes first) and send a party of 1 or 2 crew down. A wreck has 2 chambers (shallow), 3 (buried) or 4 (deep), the vault at the bottom; the party works one chamber a turn and stays down until it climbs out. Each turn one delver leads and rolls a d20 for the chamber: two below roll with advantage (the higher of two dice) but the ship above has disadvantage on its own rolls; one below rolls with disadvantage and the ship has advantage (both until the end of its next turn). Search: the leader's delve skill (pilots are poor delvers), Hulk +2, Toma +2; beat the chamber's DC to find. A roll 6 or more below it springs the hazard, unless the leader's faction knows it (+3 guard: Vesti sand breaches and collapses, Mirdun live wires and the rare sentinel, Yol accidents on the chains; Toma +3). A sprung hazard hurts the leader (back aboard, out 2 turns; the sentinel also hits the ship for 2); a party with nobody left drops its haul in that chamber. While a party is down the ship is anchored: no NAV, +2 to hit it; with 2 crew aboard it may plan ENG or ATK (the Toma half-steers itself: always). Finds: relics, pieces (install for good: small hulls +3 levels, big hulls half a level; ceiling +9, Toma +11) or spare parts. Hold 3 relics, or sink the enemy, to win a stage; a lock can STEAL a relic (Trem 2). The Lembo's hits sting (−2 to the target's key system, 1 hex next turn) but deal −2 damage; the Hulk's plating stops 2. Two stage wins in a row take the tournament (after 5 stages: most wins). At match point the next stage is the Great Run: relics become legendary (+13), and stats at the ceiling are mastered.</li>
+      <li>The Olympic race: stages of 24 turns each. Seasoned crews: boost DC −2, drift DC −4. Crew passives and faction perks are off: each crew member brings one ability paid with faction points (+1 a turn, +1 a chamber cleared, +1 a hit for Mirdun, a stable drift for Vesti, a successful boost for Yol; bank 3, Great Run 5; reset each stage). Stop on a wreck; next turn plan ENG first (the Lembo may fly 2 hexes first) and send a party of 1 or 2 crew down. A wreck has 2 chambers (shallow), 3 (buried) or 4 (deep), the vault at the bottom; the party works one chamber a turn and stays down until it climbs out. Each turn one delver leads and rolls a d20 for the chamber: two below roll with advantage (the higher of two dice) but the ship above has disadvantage on its own rolls; one below rolls with disadvantage and the ship has advantage (both until the end of its next turn). Search: the leader's delve skill (pilots are poor delvers), Hulk +2, Toma +2; beat the chamber's DC to find. A roll 6 or more below it springs the hazard, unless the leader's faction knows it (+3 guard: Vesti sand breaches and collapses, Mirdun live wires and the rare sentinel, Yol accidents on the chains; Toma +3). A sprung hazard hurts the leader (back aboard, out 2 turns; the sentinel also hits the ship for 2); a party with nobody left drops its haul in that chamber. The heist: opening the vault wakes the wreck and the sand pours in. The party must climb back up every chamber it came down before the sand clock runs out (chambers + 1 turns; the first climb comes at once): one d20 a turn, climb DC 11, a success climbs 2 chambers, 6 over (or a natural 20) dashes all the way out, a natural 1 costs 2 turns. The relic is heavy (−3; drop it to climb light, and the sand takes it); Yol hands +3, the Hulk's crane +3. If the sand runs out, the relic (or the best find) is lost and the leader hurt. Loot by rarity: spare parts, pieces, RARE pieces (old-world make, worth two pieces or 3 parts: the vault's find when it holds no relic, or a piece found 5 over the DC) and relics. While a party is down the ship is anchored: no NAV, +2 to hit it; with 2 crew aboard it may plan ENG or ATK (the Toma half-steers itself: always). Finds: relics, pieces (install for good: small hulls +3 levels, big hulls half a level; ceiling +9, Toma +11) or spare parts. Hold 3 relics, or sink the enemy, to win a stage; a lock can STEAL a relic (Trem 2). The Lembo's hits sting (−2 to the target's key system, 1 hex next turn) but deal −2 damage; the Hulk's plating stops 2. Two stage wins in a row take the race (after 5 stages: most wins). At match point the next stage is the Great Run: relics become legendary (+13), and stats at the ceiling are mastered.</li>
       <li>Storm: the wind turns every two rounds. Into the wind DC +2; with the wind DC −1 and drag 1 hex; shots without a lock −2.</li>
       <li>Rolls: d20 + modifiers must meet the DC or AC. Boost and drift DC: 5 + hexes + turn.</li><li>Shut down (engine −1, set in ENG): every system off, no bonuses, no attacks, no orders. NAV becomes a glide: 1 or 2 hexes in any direction but straight back, no roll, then turn at most one step. Passives still work. + on the engine restarts the ship.</li><li>Boost fail: you overshoot by 50%. Drift fail: you spin one step and cannot lock on this turn.</li>
       <li>Rock blocks shots: no firing through it (scree and dunes don't block). The red arc shows only hexes you can see.</li>

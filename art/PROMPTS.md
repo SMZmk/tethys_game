@@ -1,6 +1,7 @@
 # Prompts for the next sketches
 
-Everything that has no plate yet: the rest of a game's events, every crew order, and the 18 crew portraits.
+Sheets A–H (moments, crew orders, portraits) are done and in the game. **Open: sheets I–M below** (the vault heist,
+the hazards that still borrow a crop, the Olympic race, loot icons, the Toma).
 Each finished sketch becomes a pixel plate the same way as the others (`art/tools/pixelate.py`).
 
 **Style line** (put in front of every prompt, as for the event storyboard):
@@ -97,3 +98,58 @@ Head and shoulders, three-quarter view, against plain paper; faces partly hidden
 | LIJA | Yol jammer: wrapped to the eyes, a mouth-amplifier glowing faint green |
 
 Portraits would be converted to small pixel portraits (for the crew cards) and larger ones (for the crew choice).
+
+---
+
+# Open sheets (December 2026)
+
+Same style line and sheet layout as above. The **key** is the file name the game looks for; until a sketch arrives the
+game shows the stand-in. Panels can come as one sheet per group or as single images named by key.
+
+## Sheet I · The heist: lifting the relic and escaping the vault (6, landscape)
+| Label / key | Prompt | Shown when | Stand-in today |
+|---|---|---|---|
+| THE LIFT · `delve-LIFT` | two hooded delvers heaving a gilded hide out of a half-open wheel-locked vault door; warm gold light spills over their goggles; dust lifts off the floor and the whole chamber is starting to tilt | the vault opens: "A RELIC! The wreck wakes" | the vault door |
+| THE SAND CLOCK · `delve-ESCAPE` | a steep, tilted shaft inside the wreck; sand pouring in torrents through cracks above; one delver hauling the relic up on a rope, the other bracing on a ladder; a lamp swinging | each turn of the climb | the sand breach |
+| OUT IN TIME · `delve-OUT` | the crew bursting out of a hatch on the wreck's hull in a geyser of sand, relic in arms, rolling onto the dune; their own ship anchored beside, hands reaching down | out in time | the salvage on the sand |
+| BURIED · `delve-BURIED` | the vault door half drowned in sand; a gold glint sinking out of reach; one delver dragging the other back by the collar | the sand clock runs out: the relic is lost | the sand breach |
+| LET IT GO · `delve-DROP` | a delver letting the rope slip, the gilded hide sliding back down into the dark, sand streaming after it | the relic dropped to climb light | (none) |
+| THE HAUL ON DECK · `delve-HAUL` | the haul laid out on the deck under the low sun: a gilded hide, old-world gears green with patina, bolts and plates; the whole crew crowded round grinning, someone holding a piece up to the light | sorting the loot | the salvage on the sand |
+
+## Sheet J · Hazards that still borrow a crop (3, landscape)
+| Label / key | Prompt | Stand-in today |
+|---|---|---|
+| COLLAPSE · `delve-COLLAPSE` | a roof of cracked glass and steel girders caving in under the dune; delvers diving aside; signs and moving stairs half buried | the top of the mall panel |
+| ACCIDENT · `delve-ACCIDENT` | a rusted chain snapping on a catwalk over a long drop; one delver falling, the other grabbing a wrist; hooks swinging | the top of the factory panel |
+| BOOBY TRAP · `delve-TRAP` | the hatch of a wreck blowing up in a burst of sand and scrap; a thin wire tied to the hatch wheel; delvers thrown back onto the hull | the breach panel |
+
+## Sheet K · The Olympic race (6, landscape)
+| Label / key | Prompt | Shown when |
+|---|---|---|
+| THE START · `race-start` | two sand ships side by side at a start line of old-world pylons; crowds on the mesa rims under awnings and banners; a starter on a pillar blowing a long horn | a new stage begins |
+| THE GREAT RUN · `race-great` | the deciding stage at dusk: ships racing through a narrow canyon lit by torches along the rim, the crowd's fires above | match point: the Great Run |
+| THE PITS · `race-pits` | between stages: bazaar pit crews patching a hull and swapping parts; a merchant weighing a gilded relic on bronze scales | between stages (the Bazaar buys the relics) |
+| TOWED OUT · `race-towed` | a wrecked sand ship towed out of the race by a line of beasts or a big hauler, its crew walking alongside, smoke still rising | a ship sunk in a stage |
+| THE THEFT · `race-steal` | a harpoon line ripping a crate with a gilded hide off the enemy deck; the enemy crew grabbing after it | a relic stolen by a locked-on hit |
+| THE CHAMPION · `race-champion` | the winning crew on deck at sunset, wreaths of dry desert thorn on their heads, holding up a bronze tripod (the old prize of the games), the crowd on the mesa cheering | the Olympic race is won |
+
+## Sheet L · Loot icons (9, small square panels, plain paper behind)
+The loot cards use small pixel icons coloured by rarity (bone = salvage, bronze = piece, verdigris = rare, gilt = relic).
+Today they are simple placeholder icons (a nut, a gear, a hide). Draw each as one object, centred, strong silhouette:
+| Label / key | Prompt |
+|---|---|
+| RELIC · `icon-relic` | a gilded hide (fleece) folded over a pole, gold thread catching the light |
+| LEGENDARY · `icon-legend` | the same hide, glowing from within, small rays around it |
+| RARE PIECE · `icon-rare` | an old-world gear, finely made, crusted with green patina |
+| BOOST · `icon-BST` | a flared engine nozzle with a fuel line |
+| DRIFT · `icon-DFT` | a ski runner with a fin |
+| WEAPONS · `icon-WPN` | a gun breech with a shell |
+| HULL · `icon-HULL` | a riveted armour plate |
+| ENERGY · `icon-ENG` | a jar-shaped old-world power cell |
+| SPARE PARTS · `icon-parts` | a handful of bolts, a nut and a bent spring |
+
+## Sheet M · The Toma (open design)
+The Toma is the only ship without a sketch. Two panels: **top-down** (for the map sprite) and **side view** (for the
+crew cards): a small old-world machine shaped like a manta ray, hovering a hand's breadth over the sand, faint glow
+from seams along its back, a tiny cockpit blister, two scavengers riding it. Optional third panel: the Toma slipping
+past a sentinel in a wreck (its "slips past" ability).
