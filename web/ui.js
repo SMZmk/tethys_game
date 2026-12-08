@@ -834,8 +834,9 @@ function crewRatings(c){ const dl=DLV[c.key]||0, ab=ABOVE[c.key]||[0,""], knows=
     <span class="k rate">ABOVE ${stars(ab[0])} · ${esc(ab[1])}</span>`; }
 function storyHTML(){
   // the whole chronicle (newest first); older lines scroll. Only the newest line is announced to screen readers.
-  const [now,...old]=G.story, [pk,palt]=HAS_PLATES?momentPlate():[null,""];
-  return `<div class="story ${pk?"withplate":""}" id="story">${pk?plateImg(pk,palt,"plate moment"):""}<h4>THE CHRONICLE</h4>${belowTale()?`<p class="below">${esc(belowTale())}</p>`:""}<p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
+  const dp=UI.dplate&&DELVE_HAS(UI.dplate[0])?UI.dplate:null;   // a delve on screen: its picture is the chronicle's moment
+  const [now,...old]=G.story, [pk,palt]=dp?[null,""]:HAS_PLATES?momentPlate():[null,""];
+  return `<div class="story ${pk||dp?"withplate":""}" id="story">${dp?`<img class="plate moment delveimg" src="${DELVE_ART[dp[0]]}" alt="${esc(dp[1])}">`:pk?plateImg(pk,palt,"plate moment"):""}<h4>THE CHRONICLE</h4>${belowTale()?`<p class="below">${esc(belowTale())}</p>`:""}<p aria-live="polite">${esc(now||"")}</p>${old.length?`<div class="story-old" tabindex="0" aria-label="Earlier in the chronicle">${old.map(t=>`<p class="old">${esc(t)}</p>`).join("")}</div>`:""}</div>`;
 }
 function paintStory(){ const el=document.getElementById("story"); if(el) el.outerHTML=storyHTML(); }
 function shipCard(s){
@@ -1127,10 +1128,11 @@ function delveOverlay(d,live,ctrl){
   const haul=d.end==="fail"||d.end==="trap"?[]:d.haul, down=d.end?"":(d.crew||[]).map(i=>nm(sh.crew[i].key)).join(" and ");
   const XV=CON&&typeof XSEC_ART!=="undefined"&&XSEC_ART[d.plan.length], X=XV&&XV[[...d.plan.map(r=>r.kind).join("")].reduce((h,c)=>h*31+c.charCodeAt(0)>>>0,7)%XV.length];   // one of the pictures, fixed per wreck   // the wreck in cross-section: a pulsing square marks the party's chamber
   const xs=X?`<img src="${X.src}" alt="The wreck in cross-section: the ship above, ${d.plan.length} chambers below">${X.rects.map((q,i)=>`<i class="xch ${clsOf[i]}" style="left:${q[0]}%;top:${q[1]}%;width:${q[2]}%;height:${q[3]}%"></i>`).join("")}`:"";
+  if(CON) UI.dplate=[k,alt];          // the console has no room for the picture: it goes to the chronicle, like the events above
   const h2=`<h2 class="${pc==="lift"?"gild":d.end==="buried"||d.end==="fail"?"lost":""}">${esc(title)}</h2>`;
   const sig=d.end?null:E?"scan-danger":scanSig(room)[0];
   return `<div class="overlay delve"><div class="box delve${CON?" con":""}" style="--c:${col}" data-l="${live?"DELVE":"DELVE REPORT"} · P${d.pid} · ${esc(DEPTH_NAMES[d.depth].toUpperCase())} WRECK">
-    ${CON?`<div class="dcon-head">${h2}</div><div class="dplate ${pc}">${delvePlate(k,alt)}</div>`:`<div class="dplate ${pc}">${delvePlate(k,alt)}</div>${h2}`}
+    ${CON?`<div class="dcon-head">${h2}</div>`:`<div class="dplate ${pc}">${delvePlate(k,alt)}</div>${h2}`}
     ${!d.end&&!CON?`<p class="dim">${E?`The hull groans and turns; the dune pours down the shafts.${down?` ${esc(down)} climb${(d.crew||[]).length>1?"":"s"} with the haul.`:""}`:`${esc(ROOMS[room.kind].text)} ${esc(HAZARDS[room.hz].text)}${down?` Down there: ${esc(down)}.`:""}`}</p>`:""}
     ${E&&!d.end?`<div class="sclock ${E.clock<=1?"low":""}" aria-label="Sand clock"><span>SAND</span>${Array.from({length:E.clock0},(_,i)=>`<i class="pip ${i<E.clock?"on":""}"></i>`).join("")}<span>${E.clock} turn${E.clock===1?"":"s"} left · ${E.left} chamber${E.left>1?"s":""} to climb${d.haul.includes("RELIC")?" · the relic is heavy":""}</span></div>`:""}
     ${xs?`<div class="dmap"><div class="xsec">${xs}</div><div class="dside"><div class="comms" aria-live="polite">${comms(d,sh,E)}</div>`:""}${xs?"":`<div class="dtrack" aria-label="The wreck, chamber by chamber"><div class="ch top">${CON?inst("map-ship","tile","the ship"):""}<b>${esc(shipName(sh))}</b><span>${d.end?"on the sand":"anchored above"}</span></div><span class="down">▸</span>${track}</div>`}
@@ -1141,7 +1143,7 @@ function delveOverlay(d,live,ctrl){
     ${live?"":`<button class="${ctrl?"":"go"}" data-ui="delveclose" id="btn-delve-close">${ctrl?"Close and sort the haul below":"Back to the map"}</button>`}${CON?inst("dcon-bot","dcon-foot"):""}</div></div>`;
 }
 function renderGame(){
-  let overlay="";
+  let overlay=""; UI.dplate=null;
   const s=S(G);
   if(UI.report&&!G.lastDelve&&G.st!=="loot") UI.report=null;
   const liveParty=G.st==="delve"&&s.party&&!hiddenFor(s.pid);

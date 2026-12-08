@@ -336,3 +336,16 @@ glow, lighter glass. Same size and position of the ship in all six. No lettering
 | **Q2 · Hulk** `aim-HAULER-*` | "the Hulk: a broad old-world tank hull on two long skids, a turret amidships, a crane arm folded along one side, a ragged square sail on a short mast" | "the broad armoured hull and both skids" | "the two big exhaust stacks and track drives at the stern" | "the short mast and ragged square sail" | "the turret and its long barrel" | "the open crew well behind the turret, with the crane's cab" |
 | **Q3 · Trem** `aim-DREAD-*` | "the Trem: a round hub hull with four long oar-like outrigger blades reaching out like legs, two small wing sails, a bronze ram at the bow" | "the round hub hull and the four outrigger blades" | "the twin engine pods at the stern" | "the two small wing sails" | "the twin broadside guns, one on each beam" | "the crew ring around the hub's hatch" |
 | **Q4 · Toma** `aim-RELIC-*` | "the Toma: a small old-world machine shaped like a manta ray, smooth wide wings, seams along its back, a tiny cockpit blister" | "the smooth wing body and its rim, where it floats on the air" | "the glowing vents at the tail" | "the thin fin along the spine (its only sail)" | "the small round emitter under the nose" | "the tiny cockpit blister with two seats" |
+
+## Sheet U · The console's wall (tiles and props, instrument style line, colour like your mock-up)
+
+The case around the delve screens becomes a rusty riveted wall with pipes and gauges, as in the painted mock-up.
+The game stacks the screens on top, so the wall must **repeat**: it is built from tiles and a few props.
+
+| Label / key | Shape | Prompt |
+|---|---|---|
+| **Wall tile** `wall-tile` | square 1:1, **seamless on all four sides** | "Seamless tileable texture, front view, flat: old riveted steel wall plates, dark grey-brown with rust streaks and stains, plate seams and rivets at the corners, scratches, no big features, even lighting. Its left edge must continue its right edge and its top edge its bottom edge." |
+| **Cable run** `wall-pipes` | tall 1:4, **seamless top to bottom** | "Two thick pipes and a bundle of three cables running straight down, held to the wall by riveted brackets, front view, plain paper on both sides; the top edge must continue the bottom edge." (Drawn down both sides of the console.) |
+| **Gauge** `wall-gauge` | square 1:1 | "A round brass pressure gauge with a cracked glass and a needle, on a short pipe stub, front view, plain paper behind." |
+| **Valve** `wall-valve` | square 1:1 | "A small red-brown valve wheel on a pipe junction, front view, plain paper behind." |
+| **Switch box** `wall-box` | tall 1:2 | "A small riveted switch box with one toggle and one round lamp, cables coming out of the bottom, front view, plain paper behind." |
