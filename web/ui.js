@@ -920,7 +920,7 @@ function sensorHTML(k){ const n={"scan-core":4,"scan-loot":3,"scan-calm":1}[k]||
 (function consoleStyle(){ if(typeof INST_ART==="undefined"||!INST_ART["dcon-top"]) return;
   const fr=(sel,k,sl,fill)=>`${sel}{border-style:solid!important;border-width:${sl.map(v=>Math.round(v*1.3)+"px").join(" ")}!important;border-image:url(${INST_ART[k]}) ${sl.join(" ")}${fill?" fill":""} / ${sl.map(v=>Math.round(v*1.3)+"px").join(" ")} stretch!important;image-rendering:pixelated}`;
   const st=document.createElement("style");
-  st.textContent=fr(".box.delve.con .dcon-head","dcon-top",[60,32,18,30],true)+fr(".box.delve.con .dsteps","dcon-mid",[16,35,19,28],true)+fr(".box.delve.con .dplate","dcon-bezel",[14,15,16,14],false);
+  st.textContent=fr(".box.delve.con .dcon-head","dcon-top",[60,32,18,30],true)+fr(".box.delve.con .dsteps","dcon-mid",[16,35,19,28],true)+fr(".box.delve.con .dplate","dcon-bezel",[14,15,16,14],false)+fr(".box.delve.con .xsec","dcon-bezel",[14,15,16,14],false);
   document.head.appendChild(st); })();
 const scanBox=(r,text)=>{ const [k,w]=scanSig(r); return `<div class="scanrow">${inst(k,"scan","delve scanner")}<div><b class="sig">SIGNAL · ${w.toUpperCase()}</b><br>${text}</div></div>`; };
 function fixNavSide(){
@@ -1098,20 +1098,23 @@ function delveOverlay(d,live,ctrl){
   else { k="delve-"+room.kind; alt=ROOMS[room.kind].name; title=`P${d.pid} · ${DEPTH_NAMES[d.depth].toUpperCase()} WRECK · CHAMBER ${d.at+1} OF ${d.plan.length}`; }
   const CON=typeof INST_ART!=="undefined"&&!!INST_ART["dcon-top"];   // the delve console (sheet S): framed screens, 8-bit map, sensor
   const done=i=>d.steps.find(x=>x.i===i&&x.ok), tried=i=>d.steps.filter(x=>x.i===i);
+  const clsOf=[];
   const track=d.plan.map((r,i)=>{ const st=done(i), here=!d.end&&i===d.at, known=i<d.start||st||here||isVault(r.kind);
-    const t=tried(i), lastT=t[t.length-1], cls=i<d.start?"gone":E&&here?"climb":st?"ok":here?"here":lastT?"bad":"dark";
+    const t=tried(i), lastT=t[t.length-1], cls=i<d.start?"gone":E&&here?"climb":st?"ok":here?"here":lastT?"bad":"dark"; clsOf.push(cls);
     const what=i<d.start?"stripped":st?ITEM_NAMES[st.find]+(st.stash?" + a dropped haul":""):here?`signal: ${SIG_SHORT[scanSig(r)[0]]}`:lastT?HAZARDS[r.hz].name+"!":"?";
     return `<div class="ch ${cls}">${CON?inst(mapTile(cls,r),"tile",ROOMS[r.kind].name):""}<b>${i+1}${known?" · "+esc(ROOMS[r.kind].name):""}</b><span>${esc(what)}</span></div>`; }).join('<span class="down">▸</span>');
   const steps=d.steps.map(x=>x.climb?`<div><span class="${x.ok?"ok":"bad"}">${esc(nm(x.lead))} leads the climb${x.drop?" (the relic dropped)":""} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.dash?"✓ a mad dash, all the way up!":x.up?`✓ ${x.up} up`:x.die===1?"✗ the sand surges":"✗ stuck"}${x.left?` · ${x.left} to go, ${x.clock} turn${x.clock===1?"":"s"} of sand`:" · OUT!"}</span></div>`:`<div><span class="${x.ok?"ok":x.out==="hurt"?"bad":"dim"}">${esc(nm(x.lead))} leads in ${esc(theRoom(x.kind))} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.ok?`✓ ${esc(ITEM_NAMES[x.find])}${x.stash?" + a dropped haul":""}${x.clean&&!isRare(x.find)?" +1 part":""}`:x.out==="hurt"?`✗ ${esc(HAZARDS[x.hz].name.toLowerCase())}! hurt`:"nothing yet"}</span></div>`).join("");
   const haul=d.end==="fail"||d.end==="trap"?[]:d.haul, down=d.end?"":(d.crew||[]).map(i=>nm(sh.crew[i].key)).join(" and ");
+  const X=CON&&typeof XSEC_ART!=="undefined"&&XSEC_ART[d.plan.length];   // the wreck in cross-section: a pulsing square marks the party's chamber
+  const xs=X?`<img src="${X.src}" alt="The wreck in cross-section: the ship above, ${d.plan.length} chambers below">${X.rects.map((q,i)=>`<i class="xch ${clsOf[i]}" style="left:${q[0]}%;top:${q[1]}%;width:${q[2]}%;height:${q[3]}%"></i>`).join("")}`:"";
   const h2=`<h2 class="${pc==="lift"?"gild":d.end==="buried"||d.end==="fail"?"lost":""}">${esc(title)}</h2>`;
   const sig=d.end?null:E?"scan-danger":scanSig(room)[0];
   return `<div class="overlay delve"><div class="box delve${CON?" con":""}" style="--c:${col}" data-l="${live?"DELVE":"DELVE REPORT"} · P${d.pid} · ${esc(DEPTH_NAMES[d.depth].toUpperCase())} WRECK">
     ${CON?`<div class="dcon-head">${h2}</div><div class="dplate ${pc}">${delvePlate(k,alt)}</div>`:`<div class="dplate ${pc}">${delvePlate(k,alt)}</div>${h2}`}
     ${!d.end?`<p class="dim">${E?`The hull groans and turns; the dune pours down the shafts.${down?` ${esc(down)} climb${(d.crew||[]).length>1?"":"s"} with the haul.`:""}`:`${esc(ROOMS[room.kind].text)} ${esc(HAZARDS[room.hz].text)}${down?` Down there: ${esc(down)}.`:""}`}</p>`:""}
     ${E&&!d.end?`<div class="sclock ${E.clock<=1?"low":""}" aria-label="Sand clock"><span>SAND</span>${Array.from({length:E.clock0},(_,i)=>`<i class="pip ${i<E.clock?"on":""}"></i>`).join("")}<span>${E.clock} turn${E.clock===1?"":"s"} left · ${E.left} chamber${E.left>1?"s":""} to climb${d.haul.includes("RELIC")?" · the relic is heavy":""}</span></div>`:""}
-    <div class="dtrack" aria-label="The wreck, chamber by chamber"><div class="ch top">${CON?inst("map-ship","tile","the ship"):""}<b>${esc(shipName(sh))}</b><span>${d.end?"on the sand":"anchored above"}</span></div><span class="down">▸</span>${track}</div>
-    ${CON?sensorHTML(sig):""}
+    ${xs?`<div class="dmap"><div class="xsec">${xs}</div><div class="dside">`:""}<div class="dtrack" aria-label="The wreck, chamber by chamber"><div class="ch top">${CON?inst("map-ship","tile","the ship"):""}<b>${esc(shipName(sh))}</b><span>${d.end?"on the sand":"anchored above"}</span></div><span class="down">▸</span>${track}</div>
+    ${CON?sensorHTML(sig):""}${xs?"</div></div>":""}
     ${steps?`<div class="dsteps">${steps}</div>`:""}
     <p class="dhaul">${haul.length?`<span class="dim">THE HAUL</span>${lootCards(haul)}`:!d.end?"Nothing found yet.":d.end==="fail"&&d.dropped?`${d.dropped} find${d.dropped>1?"s":""} left in the dark for the next crew through.`:"Empty-handed."}</p>
     ${ctrl?`<div class="dctrl">${ctrl}</div>`:""}

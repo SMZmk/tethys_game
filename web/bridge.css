@@ -225,3 +225,18 @@ img.inst.sens{height:64px;width:auto} img.inst.wave{height:64px;width:auto}
 img.inst.dcon-foot{width:calc(100% + 8px);margin:2px -4px 0;height:auto;max-height:90px;object-fit:fill}
 .box.delve.con .dctrl{border-top:2px solid #6a5a40}
 .box.delve.con .lcard{background:#1a1610}
+/* the wreck in cross-section beside the map and the sensor (they wrap below it on a phone) */
+.box.delve.con .dmap{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.box.delve.con .xsec{position:relative;flex:0 1 300px;max-width:100%;line-height:0;background:#000}
+.xsec img{width:100%;height:auto;display:block;image-rendering:pixelated}
+.xsec .xch{position:absolute;box-sizing:border-box;pointer-events:none}
+.xsec .xch.here,.xsec .xch.climb{border:3px solid #ff9a2a;background:#ff9a2a33;box-shadow:0 0 10px #ff9a2a,inset 0 0 10px #ff9a2a88;animation:xpulse 1s ease-in-out infinite alternate}
+.xsec .xch.climb{border-color:#ffd24a}
+.xsec .xch.ok::after,.xsec .xch.bad::after{position:absolute;right:3px;top:2px;font-family:var(--f-pix);font-size:10px;line-height:1}
+.xsec .xch.ok::after{content:"✓";color:#b8ff8a;text-shadow:0 0 4px #000}
+.xsec .xch.bad::after{content:"✗";color:#ff8a5a;text-shadow:0 0 4px #000}
+.xsec .xch.ok{border:2px solid #b8ff8a88}
+.xsec .xch.gone{background:#000a}
+@keyframes xpulse{from{opacity:.55;transform:scale(.97)}to{opacity:1;transform:scale(1.03)}}
+@media (prefers-reduced-motion:reduce){.xsec .xch.here,.xsec .xch.climb{animation:none}}
+.box.delve.con .dside{flex:1 1 220px;display:flex;flex-direction:column;gap:8px;min-width:0}
