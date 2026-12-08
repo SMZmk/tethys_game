@@ -245,3 +245,46 @@ draws the waves on its screen; the sketch gives the instrument and the reference
 | **Energy signature** `scan-core` | "The scanner's screen: one huge bright pulse in the centre with radiating lines, the rest of the wave pulled toward it." (a relic or core) |
 | **Danger** `scan-danger` | "The scanner's screen: a jagged, broken, noisy wave with static blocks and a thick dark band across it." (a hazard ahead) |
 | **Needle low / high** `scan-needle-0`, `scan-needle-1` | "The round needle gauge alone, front view: needle resting far left / needle swung hard right into a hatched zone." |
+
+## Sheet S · The delve console (frame, 8-bit chamber map, sensor; three style lines)
+
+The delve window becomes a handheld console: a brass frame around several small screens. The main screen shows the
+painted plate (as now); a second screen draws the wreck as an **8-bit map**, chamber by chamber; a third holds a
+**sensor** whose bars ping, beep and fizzle with what lies in the next chamber. The game writes all text and numbers
+(the DCs, the names), and plays the beeps itself.
+
+The window is **as wide as the phone (about 360 px) and grows downward**, so the frame comes in three slices that the
+game stacks: a top cap, a middle that repeats as often as needed, and a bottom cap. All three are the same width and
+must line up at the joins.
+
+**Frame style line:** the instrument style line above, plus "the openings for the screens are left empty, plain
+paper".
+**Pixel style line** (map tiles and sensor only): "8-bit pixel art, crisp square pixels, no anti-aliasing, only four
+colours: black, dark green, mid green, bright phosphor green, flat, front view, no lettering."
+
+| Label / key | Shape | Prompt |
+|---|---|---|
+| **Top cap** `dcon-top` | wide 4:1 | "The top of a battered handheld scanning console, front view: a thick riveted brass rim with rounded corners, a stubby antenna and a small dish taped on at the right, three tiny round glass lamps at the left, a blank brass name plate in the middle; along the bottom edge the top of a big empty rectangular screen opening begins (plain paper inside)." |
+| **Middle** `dcon-mid` | wide 4:1, **tiles top to bottom** | "The two side rails of the same console, front view: riveted brass strips at left and right with cable bundles and cloth tape running down them, the whole middle left empty (plain paper). The top and bottom edges cut straight across so the strip can be stacked on itself without a seam." |
+| **Bottom cap** `dcon-bot` | wide 4:1 | "The bottom of the same console, front view: the rails close into a thick rounded brass base with a round speaker grille at left, two knurled knobs, a toggle switch and a strap loop; the top edge continues the side rails, the middle above them left empty (plain paper)." |
+| **Screen bezel** `dcon-bezel` | square 1:1 | "A small square screen bezel of the same console, front view: dark bakelite rim with four screws, rounded corners, the screen itself left empty (plain paper)." (Used around the map and the sensor.) |
+| **Map: the ship** `map-ship` | square 1:1, pixel style | "A tiny sand ship seen from the side, sitting on a line of dunes, a rope ladder hanging down into a dark hole." |
+| **Map: shaft** `map-shaft` | tall 1:2, pixel style | "A short vertical shaft of broken metal walls, a ladder down its middle." (Joins one chamber to the next.) |
+| **Map: unknown chamber** `map-dark` | square 1:1, pixel style | "A chamber outline drawn in dotted dark green, empty and black inside, a faint question of shapes." |
+| **Map: chamber here** `map-here` | square 1:1, pixel style | "A chamber lit by a lamp: walls of rusted plates, two tiny delvers standing in the middle, a soft halo around them." |
+| **Map: chamber found** `map-found` | square 1:1, pixel style | "The same chamber, empty of people, with an open crate and a bright tick-shaped glint." |
+| **Map: chamber hurt** `map-hurt` | square 1:1, pixel style | "The same chamber with a jagged crack across it and falling rubble." |
+| **Map: stripped** `map-gone` | square 1:1, pixel style | "The same chamber, dim and bare, its walls stripped, a few loose bolts on the floor." |
+| **Map: vault** `map-vault` | square 1:1, pixel style | "A heavy round wheel-locked vault door set in thick walls at the bottom of the shaft." |
+| **Map: vault open** `map-vault-open` | square 1:1, pixel style | "The same vault door swung open, a bright core glowing inside." |
+| **Map: sand** `map-sand` | square 1:1, pixel style | "A chamber filling with sand from the top, diagonal streams pouring in." (the climb) |
+| **Sensor bars 0–4** `sens-0` … `sens-4` | wide 2:1, pixel style | "A signal meter of five upright bars rising from left to right, like a phone signal; (0) all bars dark, (1) one lit, (2) two lit, (3) three lit, (4) four lit." Same framing in all five panels. |
+| **Sensor ping** `sens-ping-a`, `sens-ping-b` | square 1:1, pixel style | "A small round radar scope with a sweep line: (a) the sweep at twelve o'clock, empty; (b) the sweep past it, one bright blip with a ring around it." (The game blinks a and b.) |
+| **Sensor static** `sens-fizz-a`, `sens-fizz-b` | wide 2:1, pixel style | "The same signal meter drowned in static: random bright noise pixels and broken horizontal lines across it; (a) and (b) are two different noise patterns." (The game flickers between them for danger.) |
+| **Wave strips** `wave-calm`, `wave-peaks`, `wave-pulse`, `wave-noise` (each `-a`, `-b`) | wide 4:1, pixel style | "A single line of an oscilloscope trace across a black screen: (calm) a slow even sine; (peaks) an even line broken by a cluster of tall sharp spikes; (pulse) one huge spike in the middle with smaller echoes either side; (noise) a ragged, broken, jittering line. Draw each twice, (a) and (b), shifted by a quarter wave, so the game can make it crawl." |
+
+How the game will use them: the top cap, then the plate in the big opening, then as many middle slices as the
+text needs, then the bottom cap. Inside the middle: the map screen (the chambers stacked down the shaft, the party
+where it stands) and, beside it, the sensor screen, which reads the next chamber: bars and a calm wave for light
+salvage, peaks and more bars for dense metal, the pulse with the ping blinking for a core, static and fizzle for
+an awake hazard. Each change of signal plays a short beep (high for loot, low and crackling for danger).
