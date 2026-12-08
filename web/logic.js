@@ -1153,7 +1153,7 @@ function delveChecks(G,s,i,r,mods){
           [[CREW_BY[key].f===HAZARDS[r.hz].fac?TOUR.FIT:0,CREW_BY[key].name+" knows "+HAZARDS[r.hz].name.toLowerCase()],[TOUR.SLIP[s.cls]||0,"slips past"]]];
 }
 const sumM=m=>m.reduce((a,x)=>a+x[0],0);
-const delveMode=n=>n>=2?"adv":"dis";   // the roll below: two delvers advantage, one disadvantage
+const delveMode=(n,s)=>n>=2||(s&&tomaTech(s))?"adv":"dis";   // the roll below: two delvers advantage, one disadvantage; Toma crews always advantage (old-world suits)
 // the outcome of one kept die
 function delveOutcome(die,sm,guard,r){ const t=die+sm;
   if(die===20) return "find"; if(die===1) return "hurt";
@@ -1161,7 +1161,7 @@ function delveOutcome(die,sm,guard,r){ const t=die+sm;
 // {find, hurt} in % for crew `lead` leading a party of `size` in chamber r
 function partyOdds(G,s,lead,r,size){
   const d=s.party; if(lead==null) lead=d.crew[0]; r=r||d.plan[d.at]; size=size||(d?d.crew.length:1);
-  const [sm,gm]=delveChecks(G,s,lead,r,crewMods(s,"DIG",null,false)), smv=sumM(sm), g=sumM(gm), mode=delveMode(size);
+  const [sm,gm]=delveChecks(G,s,lead,r,crewMods(s,"DIG",null,false)), smv=sumM(sm), g=sumM(gm), mode=delveMode(size,s);
   let f=0, h=0;
   for(let a=1;a<=20;a++) for(let b=1;b<=20;b++){ const k=mode==="adv"?Math.max(a,b):Math.min(a,b), o=delveOutcome(k,smv,g,r); if(o==="find") f++; else if(o==="hurt") h++; }
   return {find:Math.round(f/4),hurt:Math.round(h/4)};
@@ -1170,7 +1170,7 @@ function partyOdds(G,s,lead,r,size){
 // TOMA TECH: the Toma's old-world ship runs itself, so its short-handed spell aboard is a turn shorter, and its lift
 // carries the party one chamber up when the vault wakes
 const tomaTech=s=>s.cls==="RELIC";
-function setTop(s,n){ const m=n>=2?"dis":"adv"; s.top={m,left:m==="dis"&&tomaTech(s)?1:2}; }
+function setTop(s,n){ const m=n>=2?"dis":"adv"; s.top=m==="dis"&&tomaTech(s)?null:{m,left:2}; }   // the Toma runs itself: never short-handed
 // After the party's action: back into the turn. On the turn it went in, the rest of the turn is spent (no NAV; ATK only
 // with 2 crew aboard). On later turns: with 2 crew aboard (or the party back on board), plan ENG or ATK; else the turn ends.
 function partyNext(G){
@@ -1200,7 +1200,7 @@ function revealRoom(G,s){ const d=s.party, r=d.plan[d.at], w=wreckAt(G,d.q,d.r);
   log(G,`Chamber ${d.at+1} of ${d.plan.length}: ${theRoom(r.kind)}. ${ITEM_NAMES[r.find]} to find (DC ${r.sdc}); ${HAZARDS[r.hz].name.toLowerCase()} below ${r.hdc}.${w.stash.length&&d.at===w.c?" Someone dropped a haul in here.":""}`,"",s.pid); }
 // one roll for the chamber, led by crew `lead`, with advantage (two below) or disadvantage (one)
 function workRoom(G,lead){
-  const s=S(G), d=s.party, r=d.plan[d.at], w=wreckAt(G,d.q,d.r), mods=crewMods(s,"DIG",null,true), mode=delveMode(d.crew.length);
+  const s=S(G), d=s.party, r=d.plan[d.at], w=wreckAt(G,d.q,d.r), mods=crewMods(s,"DIG",null,true), mode=delveMode(d.crew.length,s);
   const [sm,gm]=delveChecks(G,s,lead,r,mods), smv=sumM(sm), g=sumM(gm);
   const a=rnd(G,20), b=rnd(G,20), die=mode==="adv"?Math.max(a,b):Math.min(a,b), total=die+smv, out=delveOutcome(die,smv,g,r);
   const ln=CREW_BY[s.crew[lead].key].name, mw=mode==="adv"?"advantage":"disadvantage";
@@ -1208,7 +1208,7 @@ function workRoom(G,lead){
   G.roll={label:`DELVE: ${ln} (${mw}: ${a}·${b})`,sides:20,die,mods:sm.filter(x=>x[0]),total,vs:`DC ${r.sdc}`,ok:out==="find",pid:s.pid,nat:die===1||die===20?die:0};
   ev(G,{t:"roll",roll:{...G.roll},priv:s.pid});
   setTop(s,d.crew.length);
-  log(G,`Aboard, ${shipName(s)} rolls with ${s.top.m==="adv"?"advantage (more hands on deck)":"disadvantage (short-handed)"} until the end of ${s.top.left===1?"this turn (the Toma runs itself)":"its next turn"}.`,"",s.pid);
+  log(G,!s.top?`Aboard, the Toma runs itself: normal rolls.`:`Aboard, ${shipName(s)} rolls with ${s.top.m==="adv"?"advantage (more hands on deck)":"disadvantage (short-handed)"} until the end of its next turn.`,"",s.pid);
   const step={i:d.at,kind:r.kind,hz:r.hz,lead:s.crew[lead].key,mode,dice:[a,b],die,total,dc:r.sdc,hdc:r.hdc,guard:g,out,ok:out==="find"};
   d.steps.push(step);
   if(out==="hurt"){ const c=s.crew[lead]; c.hurt=TOUR.HURT; c.rest=Math.max(c.rest,TOUR.HURT);
@@ -1261,7 +1261,7 @@ function climbMods(G,s,i,d,light){
 }
 // chance to climb {1 chamber or more, 2 chambers} with crew `lead`, and the chance to make it out in time
 function climbOdds(G,s,lead,light){
-  const d=s.party, m=sumM(climbMods(G,s,lead,d,light)), mode=delveMode(d.crew.length), dc=TOUR.ESC.DC;
+  const d=s.party, m=sumM(climbMods(G,s,lead,d,light)), mode=delveMode(d.crew.length,s), dc=TOUR.ESC.DC;
   let p1=0,p2=0,p0n=0;
   for(let a=1;a<=20;a++) for(let b=1;b<=20;b++){ const k=mode==="adv"?Math.max(a,b):Math.min(a,b), t=k+m;
     if(k===1) p0n++; else if(k===20||t>=dc+TOUR.ESC.FAST) p2++; else if(t>=dc) p1++; }   // p2: all the way out, p1: two up
@@ -1271,7 +1271,7 @@ function climbOdds(G,s,lead,light){
   return {up:Math.round((p1+p2)*100),fast:Math.round(p2*100),out:Math.round(P(d.esc.left,d.esc.clock)*100)};
 }
 function climb(G,lead,drop){
-  const s=S(G), d=s.party, e=d.esc, mode=delveMode(d.crew.length), ln=CREW_BY[s.crew[lead].key].name;
+  const s=S(G), d=s.party, e=d.esc, mode=delveMode(d.crew.length,s), ln=CREW_BY[s.crew[lead].key].name;
   if(drop&&heavy(d)){ d.haul.splice(d.haul.indexOf("RELIC"),1); e.dropped=true;
     log(G,`${ln} lets the relic go. It slides back into the dark and the sand closes over it.`,"bad",s.pid); }
   const mods=climbMods(G,s,lead,d), m=sumM(mods), dc=TOUR.ESC.DC;
