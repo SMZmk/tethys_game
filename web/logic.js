@@ -878,7 +878,7 @@ function doLock(G){
 }
 function doFire(G){
   const s=S(G), t=tgt(G), ai=arcInfo(s,t);
-  const ac=R.BASE_AC+R.AC_DIST[ai.range-1]+(cls(t).ac||0)+(t.tour&&t.cls==="RELIC"?1:0);   // the race: the Toma hovers, +1 AC            // small hulls are harder to hit
+  const ac=R.BASE_AC+R.AC_DIST[ai.range-1]+(cls(t).ac||0)+(t.tour&&t.cls==="RELIC"?2:0);   // the race: the Toma hovers, +2 AC            // small hulls are harder to hit
   s.f.shots++;
   // Twin guns (Trem): one shot, two attack rolls; each hit does half damage.
   const rolls=cls(s).twin?2:1; let hits=0;
@@ -901,7 +901,7 @@ function doDamage(G){
   s.f.hit=true;
   tell(G,"hit",{p:cname(s),t:cname(t)},s.fac);
   for(let i=0;i<hits&&t.hp>0;i++){
-    const tour=isTour(G), mods=[[R.DMG_BONUS,"base"],[s.sys.wpn,"WPN"],[tour?0:s.upg.wpn,"forged"],[cls(s).dmg,"hull class"],[-crip(s,"WEAPONS"),"crippled"],
+    const tour=isTour(G), mods=[[R.DMG_BONUS,"base"],[s.sys.wpn,"WPN"],[tour?Math.ceil(s.upg.wpn*TOUR.WPN_DMG):s.upg.wpn,"forged"],[cls(s).dmg,"hull class"],[-crip(s,"WEAPONS"),"crippled"],
       [pas(s,"HARPOON")?1:0,"FILOK"],[s.fac==="MACHINE"&&!s.tour?1:0,"Mirdun"],[t.brace?-3:0,"brace"],[tour&&s.cls==="SKIFF"?-2:0,"light guns"],
       [tour&&t.cls==="HAULER"?-TOUR.HULK_ARMOR:0,"Hulk plating"],[tour&&t.mastery.HULL&&!t.hardHit?-2:0,"mastered hull"]].filter(x=>x[0]!==0), v=rnd(G,6);
     let raw=Math.max(1,v+mods.reduce((a,x)=>a+x[0],0)); if(s.f.dbl){ raw*=2; mods.push([raw/2,"mastered weapons ×2"]); }
@@ -1028,11 +1028,12 @@ const DELVE_ORDERS=["IRONCAPT","FORGE","TECH","MEDIC"];   // abilities usable in
 const POINT_FOR={MACHINE:"a hit",HEART:"a stable drift",WIND:"a successful boost"};
 function gainPts(G,s,n,why){ if(!s.tour||n<=0) return; const cap=G.tour&&G.tour.great?5:3, b=s.pts||0; s.pts=Math.min(cap,b+n); if(s.pts>b&&why) log(G,`${shipName(s)} +${s.pts-b} faction point${s.pts-b>1?"s":""} (${why}): ${s.pts}/${cap}.`,"crew"); }
 // A festival of the bazaars and the faction conglomerates: one ship, one crew, stage after stage.
-// A stage is won by sinking the enemy or by holding 3 relics. Two stage wins in a row win the tournament
-// (after 5 stages: the most stage wins). At match point the next stage is the Great Run.
+// A stage is won by sinking the enemy or by holding 3 relics. Stages 1 and 2 are heats; from stage 3 on, two stage
+// wins in a row win the race (after 5 stages: the most stage wins). Loot is the game: small hulls get +1 from every
+// piece and higher ceilings, the Hulk a low ceiling, and weapons pieces add damage as well. At match point the next stage is the Great Run.
 // Wrecks are delved in the ENG phase, chamber by chamber: relics, pieces (permanent upgrades) or spare parts.
 // Damage, parts and upgrades carry over; between stages the Bazaar buys the relics for parts.
-const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],SRCH_DC:[9,11,13],HAZ_GAP:6,NAV_EASE:{BOOST:2,DRIFT:4},NAV_SIZE:{Small:0,Large:2,Huge:2},SMALL:{CORE:1,PIECE:0,CEIL:2},FIT:3,HURT:2,VAULT:[45,70,85],STRAY:[5,10,14],PIECE:[22,28,32],CEIL:9,CEIL_LEG:13,
+const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],SRCH_DC:[9,11,13],HAZ_GAP:6,NAV_EASE:{BOOST:2,DRIFT:4},NAV_SIZE:{Small:0,Large:2,Huge:2},SMALL:{CORE:1,PIECE:1,CEIL:2},WPN_DMG:1,SIZE_CEIL:{Small:2,Large:0,Huge:-5},FIT:3,HURT:2,VAULT:[45,70,85],STRAY:[5,10,14],PIECE:[62,66,70],CEIL:9,CEIL_LEG:13,
   HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},ESC:{DC:11,HEAVY:3,FAST:6,SPARE:1},CRANE:{HAULER:3},DIG_BONUS:{HAULER:2,RELIC:2},SLIP:{RELIC:3},CREW_TO_ACT:{RELIC:0},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
   DEPTHS:{WASTE:[45,40,15],CANYON:[35,45,20],LABYRINTH:[10,35,55]},        // shallow, buried, deep (%) by map
   FAVOURITE:{SKIFF:"WASTE",HAULER:"LABYRINTH",DREAD:"CANYON",RELIC:"WASTE"},
@@ -1284,7 +1285,7 @@ function finishParty(G){
 // small hulls get more out of loot: a core gives them +1 energy more (and room for it), pieces as TOUR.SMALL.PIECE
 const coreGain=(s,leg)=>(leg?2:1)+(smallHull(s)?TOUR.SMALL.CORE:0);
 const engCeil=(s,leg)=>CLASSES[s.cls].energy+(leg?5:3)+(smallHull(s)?TOUR.SMALL.CEIL:0);
-const statCeil=(s,leg)=>(leg?TOUR.CEIL_LEG:TOUR.CEIL)+(s.cls==="RELIC"?2:0);
+const statCeil=(s,leg)=>(leg?TOUR.CEIL_LEG:TOUR.CEIL)+(s.cls==="RELIC"?2:0)+(TOUR.SIZE_CEIL[CLASSES[s.cls].size]||0);
 const UPG_KEY={BST:"bst",DFT:"dft",WPN:"wpn"};
 function canInstall(s,K,leg){
   if(K==="HULL") return s.maxHp<CLASSES[s.cls].hull+(leg?12:8);
@@ -1343,11 +1344,11 @@ function stageEnd(G,pid,how){
   log(G,pid?`STAGE ${st} to Player ${pid} (${how==="relic"?"3 relics":"sunk the enemy"}).`:`STAGE ${st}: a draw. Every streak is broken.`,pid?"p"+pid:"");
   if(w) tell(G,"win",{p:cname(w)},w.fac);
   let champ=null;
-  if(T.streak.n>=2) champ=T.streak.pid;
+  if(T.streak.n>=2&&st>=3) champ=T.streak.pid;
   else if(st>=TOUR.MAX_STAGES) champ=T.wins[0]>T.wins[1]?1:T.wins[1]>T.wins[0]?2:0;
   if(champ!==null){ G.winner=champ; G.st="over"; G.phase="OVER"; G.tourOver=true;
     log(G,champ?`PLAYER ${champ} WINS THE OLYMPIC RACE!`:"The Olympic race ends level: no champion.",champ?"ok":""); return; }
-  T.great=T.streak.n===1;                                                 // match point: the next stage is the Great Run
+  T.great=T.streak.n===1&&st+1>=3;                                       // match point (from stage 3 on): the next stage is the Great Run
   G.st="stage_over"; G.phase="STAGE";
   G.active=pid?2-pid:(T.wins[0]<=T.wins[1]?0:1);                            // the loser picks the next map
   T.last={winner:pid,how};
@@ -1635,4 +1636,4 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={coreGain,engCeil,tier,hunter,climbOdds,climbMods,isRare,baseItem,rarity,heavy,theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={stageEnd,coreGain,engCeil,tier,hunter,climbOdds,climbMods,isRare,baseItem,rarity,heavy,theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};

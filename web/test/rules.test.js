@@ -1036,7 +1036,7 @@ test("tournament: 3 relics in the hold win the stage; the loser picks the map; r
   L.apply(G, "LOOT:KEEP");
   assert.strictEqual(G.st, "stage_over"); assert.deepStrictEqual(G.tour.wins, [1, 0]);
   assert.strictEqual(L.actor(G), 1, "the loser (P2) picks the next map");
-  assert.ok(G.tour.great, "P1 is on match point: next stage is the Great Run");
+  assert.ok(!G.tour.great, "stage 2 is a heat: no Great Run yet");
   assert.ok(!L.isLegal(G, "MAP:LABYRINTH"), "the weather comes with the map");
   sh(G, 1).hp = 3; L.apply(G, "MAP:LABYRINTH:STORM");
   assert.strictEqual(G.cfg.storm, true, "the loser called a storm"); assert.strictEqual(sh(G, 1).hp, sh(G, 1).maxHp, "the loser starts at full hull");
@@ -1144,13 +1144,13 @@ test("rare pieces: the vault's other find is rare, a clean search makes a piece 
   const G2 = tour(); onWreck(G2, 0, false, w => ["BST", "DFT", "WPN", "HULL", "ENG"].includes(planOf(G2, w)[0].find)); plan(G2, "ENG", "NAV", "ATK");
   forceSeq(G2, [[20, 20], [20, 20]]); L.apply(G2, "DELVE:1,2");
   assert.ok(sh(G2, 0).party.haul.some(L.isRare), "a clean search (5 over): old-world make");
-  const s = sh(G, 0); G.st = "loot"; G.loot = { item: "WPN+", rest: [] }; const w0 = s.upg.wpn;
+  const s = sh(G, 0); s.cls = "DREAD"; G.st = "loot"; G.loot = { item: "WPN+", rest: [] }; const w0 = s.upg.wpn;
   L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.upg.wpn, w0 + 2, "a rare piece: +2, any hull");
   G.st = "loot"; G.loot = { item: "BST+", rest: [] }; s.parts = 0; L.apply(G, "LOOT:SCRAP"); assert.strictEqual(s.parts, 3);
   assert.deepStrictEqual(["PART", "WPN", "WPN+", "RELIC"].map(L.rarity), ["common", "piece", "rare", "relic"]);
 });
 test("pieces: hull +1 (rare +2); a natural 20 on a piece is a VERY RARE masterwork, +3 or 4 parts; relics are rarer", () => {
-  const G = tour(); const s = sh(G, 0); const h = s.maxHp;
+  const G = tour(); const s = sh(G, 0); s.cls = "DREAD"; const h = s.maxHp;
   G.st = "loot"; G.loot = { item: "HULL", rest: [] }; L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.maxHp, h + 1, "hull piece +1");
   G.st = "loot"; G.loot = { item: "HULL+", rest: [] }; L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.maxHp, h + 3, "rare hull +2");
   const w0 = s.upg.wpn; G.st = "loot"; G.loot = { item: "WPN++", rest: [] }; L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.upg.wpn, w0 + 3, "very rare +3");
@@ -1176,6 +1176,18 @@ test("small hulls get more from a relic core: +2 energy (+3 legendary), room for
   s.cls = "SKIFF"; assert.strictEqual(L.coreGain(s, false), 2); assert.strictEqual(L.coreGain(s, true), 3);
   s.cls = "HAULER"; assert.strictEqual(L.coreGain(s, false), 1);
   assert.strictEqual(L.engCeil({ cls: "RELIC" }, false) - L.engCeil({ cls: "DREAD" }, false), 2 + L.CLASSES.RELIC.energy - L.CLASSES.DREAD.energy);
+});
+test("loot by size: small hulls +1 from every piece and higher ceilings, the Hulk a low ceiling; weapons pieces add damage", () => {
+  const G = tour(); const s = sh(G, 0); s.cls = "SKIFF"; const w0 = s.upg.wpn;
+  G.st = "loot"; G.loot = { item: "WPN", rest: [] }; L.apply(G, "LOOT:INSTALL"); assert.strictEqual(s.upg.wpn, w0 + 2, "small hull: a piece +2");
+  assert.ok(L.statCeil({ cls: "SKIFF" }, false) > L.statCeil({ cls: "DREAD" }, false) && L.statCeil({ cls: "HAULER" }, false) < L.statCeil({ cls: "DREAD" }, false));
+  assert.strictEqual(L.TOUR.WPN_DMG, 1);
+});
+test("the race: no champion before stage 3 (the first stages are heats)", () => {
+  const G = tour(); G.tour.streak = { pid: 1, n: 1 }; G.tour.wins = [1, 0]; G.tour.stage = 2;
+  L.stageEnd(G, 1, "sink"); assert.strictEqual(G.st, "stage_over", "two in a row at stage 2: still racing");
+  const G2 = tour(); G2.tour.streak = { pid: 1, n: 1 }; G2.tour.wins = [1, 1]; G2.tour.stage = 3;
+  L.stageEnd(G2, 1, "sink"); assert.strictEqual(G2.st, "over"); assert.strictEqual(G2.winner, 1);
 });
 test("relics are energy cores: keep, install for +1 energy (+2 legendary) or scrap; no energy pieces", () => {
   const G = tour(); const s = sh(G, 0); s.cls = "DREAD"; s.baseEnergy = L.CLASSES.DREAD.energy; G.st = "loot"; G.loot = { item: "RELIC", rest: [] };
