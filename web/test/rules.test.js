@@ -1166,6 +1166,11 @@ test("the Trem hunts in the Olympic race: always engages, never sets a wreck as 
   assert.ok(L.hunter(G, s)); G.active = 0; assert.strictEqual(L.aiPlan(G).engage, true);
   s.cls = "SKIFF"; assert.ok(!L.hunter(G, s));
 });
+test("the race: big hulls fly heavier (+2 DC), the Toma is fast (speed 4)", () => {
+  const G = tour(); const s = sh(G, 0); const dc = c => { s.cls = c; const o = L.navOption(s, 2, 0); return o && o.dc; };
+  assert.strictEqual(dc("DREAD") - dc("SKIFF"), 2); assert.strictEqual(dc("HAULER") - dc("SKIFF"), 2);
+  s.cls = "RELIC"; assert.strictEqual(L.maxSpeed(s), 4);
+});
 test("relics are energy cores: keep, install for +1 energy (+2 legendary) or scrap; no energy pieces", () => {
   const G = tour(); const s = sh(G, 0); G.st = "loot"; G.loot = { item: "RELIC", rest: [] };
   assert.deepStrictEqual(L.legal(G).filter(m => m.startsWith("LOOT:")).sort(), ["LOOT:ENG", "LOOT:KEEP", "LOOT:SCRAP"]);

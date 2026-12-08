@@ -270,7 +270,7 @@ function log(G,t,c="",p){ G.log.unshift(p?{t,c,p}:{t,c}); if(G.log.length>80) G.
 function ev(G,e){ G.ev.push(e); }
 
 const cls=s=>CLASSES[s.cls]||{bst:0,dft:0,atk:0,dmg:0,rep:0};
-const maxSpeed=s=>cls(s).speed||3;
+const maxSpeed=s=>(cls(s).speed||3)+(s.tour&&s.cls==="RELIC"?1:0);   // the race: the Toma is fast (speed 4)
 const crewSlots=s=>cls(s).crew||3;
 const songOfWind=s=>pas(s,"WINDCAPT")&&s.hp*2<s.maxHp;
 const maxShots=s=>cls(s).shots||1;
@@ -556,7 +556,7 @@ function navOption(s,speed,side){
     if(d===s.windFrom){ dc+=2; wind="into"; } else if(d===mod(s.windFrom+3,6)){ dc-=1; wind="with"; }
     if(s.cls==="HAULER"&&side!==0) dc+=1;                                    // heavy hull: turning in a storm is hard
   }
-  if(s.tour) dc-=TOUR.NAV_EASE.BOOST;      // the tournament: seasoned crews, no passives; boost −2, drift −4 (spinning out is the worst of it)
+  if(s.tour) dc-=TOUR.NAV_EASE.BOOST-(TOUR.NAV_SIZE[c.size]||0);   // the race: seasoned crews, boost −2, drift −4; big hulls +1
   return {speed,side,q:s.q+rq,r:s.r+rr,dc,wind};
 }
 // Glide (engine −1): 1 or 2 hexes in any direction but straight back, no roll; then turn at most 1 step.
@@ -878,7 +878,7 @@ function doLock(G){
 }
 function doFire(G){
   const s=S(G), t=tgt(G), ai=arcInfo(s,t);
-  const ac=R.BASE_AC+R.AC_DIST[ai.range-1]+(cls(t).ac||0);            // small hulls are harder to hit
+  const ac=R.BASE_AC+R.AC_DIST[ai.range-1]+(cls(t).ac||0)+(t.tour&&t.cls==="RELIC"?1:0);   // the race: the Toma hovers, +1 AC            // small hulls are harder to hit
   s.f.shots++;
   // Twin guns (Trem): one shot, two attack rolls; each hit does half damage.
   const rolls=cls(s).twin?2:1; let hits=0;
@@ -1032,7 +1032,7 @@ function gainPts(G,s,n,why){ if(!s.tour||n<=0) return; const cap=G.tour&&G.tour.
 // (after 5 stages: the most stage wins). At match point the next stage is the Great Run.
 // Wrecks are delved in the ENG phase, chamber by chamber: relics, pieces (permanent upgrades) or spare parts.
 // Damage, parts and upgrades carry over; between stages the Bazaar buys the relics for parts.
-const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],SRCH_DC:[9,11,13],HAZ_GAP:6,NAV_EASE:{BOOST:2,DRIFT:4},FIT:3,HURT:2,VAULT:[45,70,85],STRAY:[5,10,14],PIECE:[22,28,32],CEIL:9,CEIL_LEG:13,
+const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],SRCH_DC:[9,11,13],HAZ_GAP:6,NAV_EASE:{BOOST:2,DRIFT:4},NAV_SIZE:{Small:0,Large:2,Huge:2},FIT:3,HURT:2,VAULT:[45,70,85],STRAY:[5,10,14],PIECE:[22,28,32],CEIL:9,CEIL_LEG:13,
   HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},ESC:{DC:11,HEAVY:3,FAST:6,SPARE:1},CRANE:{HAULER:3},DIG_BONUS:{HAULER:2,RELIC:2},SLIP:{RELIC:3},CREW_TO_ACT:{RELIC:0},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
   DEPTHS:{WASTE:[45,40,15],CANYON:[35,45,20],LABYRINTH:[10,35,55]},        // shallow, buried, deep (%) by map
   FAVOURITE:{SKIFF:"WASTE",HAULER:"LABYRINTH",DREAD:"CANYON",RELIC:"WASTE"},
@@ -1429,11 +1429,12 @@ function aiSetup(G){
 }
 // The Trem's game plan in the Olympic race: hunt the enemy down and rob its hold, not dig for loot
 const hunter=(G,s)=>isTour(G)&&s.cls==="DREAD";
+const flees=s=>s.cls==="RELIC"&&s.hp*2<s.maxHp;   // the Toma fights while whole, then runs
 function aiPlan(G){
   const s=S(G), healthy=s.hp*2>=s.maxHp, intent=aiD6(G,"intent"), style=aiD6(G,"style");
   if(hunter(G,s)) return {engage:true, risky:true, intent, style, healthy};   // the Trem hunts
-  if(isTour(G)){ const o=G.ships.find(x=>x!==s); if(hunter(G,o)&&hexDist(o.q-s.q,o.r-s.r)<=8)   // hunted: turn and fight
-    return {engage:true, risky:false, intent, style, healthy}; }
+  if(isTour(G)){ const o=G.ships.find(x=>x!==s); if(hunter(G,o)&&hexDist(o.q-s.q,o.r-s.r)<=(flees(s)?6:8))   // hunted: turn and fight;
+    return {engage:!flees(s), risky:false, intent, style, healthy}; }                                  // the fast Toma runs
   return {engage:intent>=(healthy?2:4), risky:style>=4, intent, style, healthy};
 }
 // rocks in the 3 hexes straight ahead when facing `dir`
@@ -1491,10 +1492,11 @@ function aiOrder(G,s,o,P,L){
 // TOURNAMENT: the computer digs. It stays on a wreck while it has digs left, otherwise heads for the nearest
 // wreck that still holds something, and only turns to fight when the enemy is close (or carries relics to steal).
 // the best wreck in reach: distance plus how hard it is to dig (a DC-19 deep wreck is worth a long detour to avoid)
-function nearestWreck(G,s){
+function nearestWreck(G,s,away){
   let best=null, bv=1e9;
   for(let d=0;d<=12;d++) for(const [q,r] of (d?ring(d):[[0,0]])){ const w=wreckAt(G,s.q+q,s.r+r); if(!w||w.digs<=0) continue;
-    const v=d+(nextRoom(G,w).sdc-8)/2-2*w.stash.length+(G.traps[w.k]&&G.traps[w.k]!==s.pid?20:0); if(v<bv){ best=w; bv=v; } }
+    const v=d+(nextRoom(G,w).sdc-8)/2-2*w.stash.length+(G.traps[w.k]&&G.traps[w.k]!==s.pid?20:0)
+      +(away?Math.max(0,9-hexDist(away.q-s.q-q,away.r-s.r-r))*1.5:0); if(v<bv){ best=w; bv=v; } }
   return best;
 }
 function aiGoal(G,s,o,P){
@@ -1503,6 +1505,7 @@ function aiGoal(G,s,o,P){
   if(hunter(G,s)) return null;                                             // the Trem: always the hunt
   if(relicsHeld(o)&&near<=8) return null;                                 // a fat hold to rob: fight
   if(P.engage&&near<=4) return null;
+  if(hunter(G,o)&&flees(s)) return near<=6?null:nearestWreck(G,s,o);       // the Toma: loot away from the Trem, run when close
   if(hunter(G,o)&&near<=8) return null;                                    // the hunter is on us: turn and fight
   return nearestWreck(G,s);
 }
@@ -1602,9 +1605,10 @@ function aiMove(G){
     case "atk_debuff": { if(L.includes("AIM:STEAL")) return "AIM:STEAL"; const r=aiD6(G,"crit"+G.moves.length); return "AIM:"+(r<=2?"HIT":r<=4?"WEAPONS":r===5?"SPEED":"CREW"); }
     case "atk_dmg": return "DMG";
     case "eng":
+      if(flees(s)&&hunter(G,other(G,s))&&hexDist(other(G,s).q-s.q,other(G,s).r-s.r)<=8&&L.includes("+ENG")) return "+ENG";   // the Toma runs: power first
       if(L.includes("REP")&&s.hp*2<s.maxHp) return "REP";
       { const o=other(G,s), nr=hexDist(o.q-s.q,o.r-s.r);                 // no delving with the Trem's hunt bearing down
-        if(L.some(m=>m.startsWith("DELVE:"))&&!(hunter(G,s)&&nr<=10)&&!(hunter(G,o)&&nr<=8)) return aiParty(G,s,L); }
+        if(L.some(m=>m.startsWith("DELVE:"))&&!(hunter(G,s)&&nr<=10)&&!(hunter(G,o)&&nr<=(flees(s)?12:8))) return aiParty(G,s,L); }
       { const fx=(P.engage?["WEAPONS","SPEED","BOOST","DRIFT"]:["SPEED","BOOST","DRIFT","WEAPONS"]).find(k=>L.includes("FIX:"+k)); if(fx) return "FIX:"+fx; }   // fix crippled systems
       if(shutDown(s)) return allNavOptions({...s,sys:{...s.sys,eng:0}}).length?"+ENG":"END";   // restart once a course is open
       if(s.sys.eng===0&&!allNavOptions(s).length&&G.queue.slice(G.qi+1).includes("NAV")&&L.includes("-ENG")) return "-ENG";   // boxed in: shut down and glide
