@@ -101,10 +101,14 @@ Portraits would be converted to small pixel portraits (for the crew cards) and l
 
 ---
 
-# Open sheets (December 2026)
+# Sheets I–M (December 2026) · delivered and wired
 
-Same style line and sheet layout as above. The **key** is the file name the game looks for; until a sketch arrives the
-game shows the stand-in. Panels can come as one sheet per group or as single images named by key.
+All five sheets arrived and are in the game: the heist (I) and hazards (J) as delve plates (`art/sketches/delve/`),
+the Olympic race (K) as chronicle plates `race-*` (`art/sketches/race/`), the loot icons (L) as 40 px colour icons
+(`art/tools/icons.py` → `web/iconart.js`; the energy cell marks the "Install the core" button), and the Toma (M) as
+the top-down and side sprites. The prompts are kept below for reference and re-rolls.
+
+Same style line and sheet layout as above. The **key** is the file name the game looks for. Panels can come as one sheet per group or as single images named by key.
 
 ## Sheet I · The heist: lifting the relic and escaping the vault (6, landscape)
 | Label / key | Prompt | Shown when | Stand-in today |

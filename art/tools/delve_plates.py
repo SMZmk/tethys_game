@@ -15,8 +15,13 @@ PANELS = [("delve-wreckage", "delve-wreckage", (0, 0, 1, 1)), ("delve-breach", "
           ("delve-entry", "delve-entry", (0, 0, 1, 1)), ("delve-salvage", "delve-salvage", (0, 0.06, 1, 1)),
           ("delve-mall", "delve-MALL", (0, 0.5, 1, 0.97)), ("delve-factory", "delve-FACTORY", (0, 0.55, 1, 1)),
           ("delve-core", "delve-CORE", (0, 0, 1, 1)),
-          # hazards cut from the upper halves of the same panels: the mall's cracked roof, the factory's hooks and chains
-          ("delve-mall", "delve-COLLAPSE", (0, 0, 1, 0.48)), ("delve-factory", "delve-ACCIDENT", (0, 0, 1, 0.45)),
+          # the hazard sheet (art/sketches/delve-hazards.jpg)
+          ("delve-collapse", "delve-COLLAPSE", (0, 0, 1, 1)), ("delve-accident", "delve-ACCIDENT", (0, 0, 1, 1)),
+          ("delve-trap", "delve-TRAP", (0, 0, 1, 1)),
+          # the heist (art/sketches/delve-storyboard-3.jpg)
+          ("delve-lift", "delve-LIFT", (0, 0, 1, 1)), ("delve-escape", "delve-ESCAPE", (0, 0, 1, 1)),
+          ("delve-out", "delve-OUT", (0, 0.165, 1, 1)), ("delve-buried", "delve-BURIED", (0, 0, 1, 1)),
+          ("delve-drop", "delve-DROP", (0, 0, 1, 1)), ("delve-haul", "delve-HAUL", (0, 0, 1, 1)),
           # the second storyboard (art/sketches/delve-storyboard-2.jpg)
           ("delve-pyramid", "delve-PYRAMID", (0, 0, 1, 1)), ("delve-vents", "delve-VENTS", (0, 0, 1, 1)),
           ("delve-gates", "delve-GATES", (0, 0, 1, 1)), ("delve-bridge", "delve-BRIDGE", (0, 0, 1, 1)),
