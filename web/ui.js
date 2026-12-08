@@ -647,7 +647,8 @@ function header(){
     if(isTour(G)){ const T=G.tour; track+=`<span class="turnchip" title="Stage ${T.stage}. Stage wins P1–P2; two in a row take the race from stage 3 on.${T.streak.n&&T.stage>=2?` P${T.streak.pid} is on match point.`:""}">S${T.stage}${T.great&&G.st!=="stage_over"&&G.st!=="over"?" · GREAT RUN":""} · <b style="color:${P_COLORS[0]}">${T.wins[0]}</b>–<b style="color:${P_COLORS[1]}">${T.wins[1]}</b> · T${Math.min(TOUR.STAGE_TURNS,G.turn-G.stageStart)}/${TOUR.STAGE_TURNS}</span>`; }
   }
   const seatChip=G&&MODE.mode==="online"&&MODE.seat!==null?`<span class="turnchip" style="color:${P_COLORS[MODE.seat]}">YOU ARE P${MODE.seat+1}</span>`:"";
-  return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}</div>`;
+  const mus=typeof MUSIC!=="undefined"?`<button data-ui="music" id="btn-music" class="musbtn" aria-pressed="${MUS.on}" title="Background music">${MUS.on?"MUSIC ON":"MUSIC OFF"}</button>`:"";
+  return `<div class="top"><div class="logo">TETHYS<small>DESERT DRIFTER · THE ROAD TO EUROPA</small></div>${track}${seatChip}${mus}</div>`;
 }
 const RULES=[["var(--sand)","1 · Ships & crew","Pick a hull, a faction and your whole crew in one go (3 crew; Hulk 4, Toma 2). Crew of your own faction add hull. Once the guns are in range, a fight is over in 2–3 rounds."],
   ["var(--any)","2 · Plan the turn","Choose the order of NAV, ATK and ENG. Player 1 picks the map and mode (Duel or Gilt Fleece); Player 2 picks the weather."],
@@ -663,6 +664,12 @@ const INTRO=[["drifters-gorge","Tethys. The old sea is dust now, but the wind st
   ["ruined-city","The old world is sand and scrap. Its towers lean over the canyons, and the old songs say one city burned for ten years over a single prize."],
   ["bazaar","The bazaar burns behind you. Water, parts, rumours: everything was for sale here, and now everything is ash."],
   ["departure-canyon","Somewhere past the dunes lies Europa. Two ships have heard the same rumour of a relic that points the way. Only one will carry it home."]];
+// background music: very quiet, looped; it starts with the first tap (browsers allow sound only after one), the choice is remembered
+const MUS={a:null,on:true};
+try{ MUS.on=localStorage.getItem("tethys.music")!=="0"; }catch(e){}
+function musicStart(){ if(typeof MUSIC==="undefined"||!MUS.on) return; if(!MUS.a){ MUS.a=new Audio(MUSIC); MUS.a.loop=true; MUS.a.volume=0.12; } MUS.a.play().catch(()=>{}); }
+function musicToggle(){ MUS.on=!MUS.on; try{ localStorage.setItem("tethys.music",MUS.on?"1":"0"); }catch(e){} if(MUS.on) musicStart(); else if(MUS.a) MUS.a.pause(); }
+for(const t of ["pointerdown","keydown"]) document.addEventListener(t,e=>{ if(e.target&&e.target.closest&&e.target.closest("#btn-music")) return; if(MUS.on&&(!MUS.a||MUS.a.paused)) musicStart(); },{capture:true});
 function introOff(){ try{ return localStorage.getItem("tethys.noIntro")==="1"; }catch(e){ return false; } }
 function setIntroOff(v){ try{ localStorage.setItem("tethys.noIntro",v?"1":"0"); }catch(e){} }
 // the chronicle's plate follows the latest moment in the log: story events, rolls and their outcomes, mishaps,
@@ -1240,6 +1247,7 @@ app.addEventListener("click",async e=>{
       UI.pickCrew=pk; break; }
     case "clearcrew": UI.pickCrew=[]; break;
     case "begin": UI.handoff=false; break;
+    case "music": musicToggle(); break;
     case "speed": UI.speed=+v; fixNavSide(); break;
     case "side": UI.side=+v; break;
     case "heading": UI.heading=+v; break;
