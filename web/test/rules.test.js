@@ -1171,8 +1171,14 @@ test("the race: big hulls fly heavier (+2 DC), the Toma is fast (speed 4)", () =
   assert.strictEqual(dc("DREAD") - dc("SKIFF"), 2); assert.strictEqual(dc("HAULER") - dc("SKIFF"), 2);
   s.cls = "RELIC"; assert.strictEqual(L.maxSpeed(s), 4);
 });
+test("small hulls get more from a relic core: +2 energy (+3 legendary), room for 2 more", () => {
+  const G = tour(); const s = sh(G, 0);
+  s.cls = "SKIFF"; assert.strictEqual(L.coreGain(s, false), 2); assert.strictEqual(L.coreGain(s, true), 3);
+  s.cls = "HAULER"; assert.strictEqual(L.coreGain(s, false), 1);
+  assert.strictEqual(L.engCeil({ cls: "RELIC" }, false) - L.engCeil({ cls: "DREAD" }, false), 2 + L.CLASSES.RELIC.energy - L.CLASSES.DREAD.energy);
+});
 test("relics are energy cores: keep, install for +1 energy (+2 legendary) or scrap; no energy pieces", () => {
-  const G = tour(); const s = sh(G, 0); G.st = "loot"; G.loot = { item: "RELIC", rest: [] };
+  const G = tour(); const s = sh(G, 0); s.cls = "DREAD"; s.baseEnergy = L.CLASSES.DREAD.energy; G.st = "loot"; G.loot = { item: "RELIC", rest: [] };
   assert.deepStrictEqual(L.legal(G).filter(m => m.startsWith("LOOT:")).sort(), ["LOOT:ENG", "LOOT:KEEP", "LOOT:SCRAP"]);
   const e = s.baseEnergy; L.apply(G, "LOOT:ENG"); assert.strictEqual(s.baseEnergy, e + 1);
   G.st = "loot"; G.loot = { item: "RELIC", rest: [] }; G.tour.great = true; L.apply(G, "LOOT:ENG"); assert.strictEqual(s.baseEnergy, e + 3, "legendary core +2");

@@ -1032,7 +1032,7 @@ function gainPts(G,s,n,why){ if(!s.tour||n<=0) return; const cap=G.tour&&G.tour.
 // (after 5 stages: the most stage wins). At match point the next stage is the Great Run.
 // Wrecks are delved in the ENG phase, chamber by chamber: relics, pieces (permanent upgrades) or spare parts.
 // Damage, parts and upgrades carry over; between stages the Bazaar buys the relics for parts.
-const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],SRCH_DC:[9,11,13],HAZ_GAP:6,NAV_EASE:{BOOST:2,DRIFT:4},NAV_SIZE:{Small:0,Large:2,Huge:2},FIT:3,HURT:2,VAULT:[45,70,85],STRAY:[5,10,14],PIECE:[22,28,32],CEIL:9,CEIL_LEG:13,
+const TOUR={STAGE_TURNS:48,MAX_STAGES:5,RELICS_TO_WIN:3,ROOMS:[2,3,4],SRCH_DC:[9,11,13],HAZ_GAP:6,NAV_EASE:{BOOST:2,DRIFT:4},NAV_SIZE:{Small:0,Large:2,Huge:2},SMALL:{CORE:1,PIECE:0,CEIL:2},FIT:3,HURT:2,VAULT:[45,70,85],STRAY:[5,10,14],PIECE:[22,28,32],CEIL:9,CEIL_LEG:13,
   HOLD:{SKIFF:4,HAULER:8,DREAD:5,RELIC:3},ESC:{DC:11,HEAVY:3,FAST:6,SPARE:1},CRANE:{HAULER:3},DIG_BONUS:{HAULER:2,RELIC:2},SLIP:{RELIC:3},CREW_TO_ACT:{RELIC:0},DIG_SPEED:{SKIFF:2},STEAL:{DREAD:2},
   DEPTHS:{WASTE:[45,40,15],CANYON:[35,45,20],LABYRINTH:[10,35,55]},        // shallow, buried, deep (%) by map
   FAVOURITE:{SKIFF:"WASTE",HAULER:"LABYRINTH",DREAD:"CANYON",RELIC:"WASTE"},
@@ -1281,7 +1281,9 @@ function finishParty(G){
 // RELICS ARE ENERGY CORES: installed, a relic gives +1 energy (+2 legendary, in the Great Run), up to the hull's
 // energy +3 (+5 legendary). PIECES ONLY BUFF: +1 to boost, drift, weapons or hull (a rare piece +2, a very rare one +3).
 // Ceiling +9 (Toma +11); legendary +13 (Toma +15).
-const engCeil=(s,leg)=>CLASSES[s.cls].energy+(leg?5:3);
+// small hulls get more out of loot: a core gives them +1 energy more (and room for it), pieces as TOUR.SMALL.PIECE
+const coreGain=(s,leg)=>(leg?2:1)+(smallHull(s)?TOUR.SMALL.CORE:0);
+const engCeil=(s,leg)=>CLASSES[s.cls].energy+(leg?5:3)+(smallHull(s)?TOUR.SMALL.CEIL:0);
 const statCeil=(s,leg)=>(leg?TOUR.CEIL_LEG:TOUR.CEIL)+(s.cls==="RELIC"?2:0);
 const UPG_KEY={BST:"bst",DFT:"dft",WPN:"wpn"};
 function canInstall(s,K,leg){
@@ -1314,7 +1316,7 @@ function lootChoice(G,arg){
   const s=S(G), it=G.loot.item, leg=G.tour.great; G.loot=null; G.st="eng";
   if(arg==="SCRAP"){ const n=addParts(s,it==="RELIC"?2:tier(it)+1); log(G,`${it==="RELIC"?"The relic":"The piece"} is broken down: +${n} spare parts.`,"ok"); return; }
   if(arg==="KEEP"){ s.hold.push("RELIC"); log(G,`${shipName(s)} stows the relic: ${relicsHeld(s)}/${TOUR.RELICS_TO_WIN}.`,"ok"); relicWin(G,s); return; }
-  const K=arg==="INSTALL"?baseItem(it):arg, n=install(G,s,K,it==="RELIC"?(leg?2:1):tier(it),it==="RELIC"&&leg);
+  const K=arg==="INSTALL"?baseItem(it):arg, n=install(G,s,K,it==="RELIC"?coreGain(s,leg):tier(it)+(smallHull(s)?TOUR.SMALL.PIECE:0),it==="RELIC"&&leg);
   ev(G,{t:"gain",pid:s.pid,text:n?`+${n} ${K==="HULL"?"HULL":K==="ENG"?"ENERGY":PIECE_NAMES[K].toUpperCase()}`:PIECE_NAMES[K].toUpperCase()+" ▲",rar:it==="RELIC"?(leg?"legend":"relic"):rarity(it)});
   log(G,`${shipName(s)} installs ${it==="RELIC"?(leg?"a LEGENDARY energy core":"the relic, an old-world energy core,"):tier(it)===3?"the VERY RARE masterwork (three pieces' worth)":isRare(it)?"the RARE piece (two pieces' worth)":"the piece"} in ${PIECE_NAMES[K]}: ${n?"+"+n+(K==="HULL"?" hull":K==="ENG"?" energy":" to "+PIECE_NAMES[K]+" rolls"):"progress toward the next level"}.`,"ok");
 }
@@ -1633,4 +1635,4 @@ function plies(seed,moves){
 function plyText(p){ return p.moves.join(" ").replace(/Q:(\w+) Q:(\w+)(?: Q:(\w+))?/,(m,a,b,c)=>"Q:"+[a,b,c].filter(Boolean).join(",")); }
 function stateHash(G){ return hashStr(JSON.stringify({s:G.ships,a:G.active,st:G.st,rng:G.rng,w:G.winner})); }
 
-if(typeof module!=="undefined") module.exports={tier,hunter,climbOdds,climbMods,isRare,baseItem,rarity,heavy,theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
+if(typeof module!=="undefined") module.exports={coreGain,engCeil,tier,hunter,climbOdds,climbMods,isRare,baseItem,rarity,heavy,theRoom,crewToAct,sumM,isVault,ROOMS,HAZARDS,wreckPlan,nextRoom,partyOdds,delveChecks,aboard,delvers,DLV,ITEM_NAMES,DELVE_ORDERS,TOUR,TAB,PIECES,isTour,relicChance,wreckAt,canDig,relicsHeld,holdCap,lootLegal,install,canInstall,statCeil,tSeed,MAPS,EXITS,windNow,pathClear,hexLine,forgeChoices,setTerrain,songOfWind,shipAllowed,FORBIDDEN,aiMove,aiPlan,aiSetup,isLegal,crewSlots,maxShots,defaultCrewMove,maxSpeed,FACTIONS,CREW_BY,kindred,rnd,S,navOption,arcInfo,arcHexes,energyCap,slotsAllowed,computeTerrain,reach,lineOfSight,inArc,sides,glideOptions,shutDown,isScree,isDune,R,DIR_NAMES,TERRAIN_NAMES,setPull,allNavOptions,newGame,apply,legal,actor,replay,plies,plyText,stateHash,terrain,setTerrainSeed,hexDist,CLASSES,CREW,isObstacle};
