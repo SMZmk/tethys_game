@@ -909,6 +909,19 @@ const SIG_SHORT={"scan-core":"great pulse","scan-danger":"jagged noise","scan-lo
 function partyLbl(s,i,r,size,pre){ const [sm,gm]=delveChecks(G,s,i,r,crewMods(s,"DIG",null,false)), g=sumM(gm), adv=delveMode(size,s)==="adv";
   return `${pre} · ${adv?"adv":"dis"} d20${fmtM(sumM(sm))} vs DC ${r.sdc} · hazard DC ${r.hdc}${g?` (+${g})`:""}`; }
 const climbLbl=(s,i,d,light,pre)=>`${pre} · ${delveMode(d.crew.length,s)==="adv"?"adv":"dis"} d20${fmtM(sumM(climbMods(G,s,i,d,light)))} vs DC ${TOUR.ESC.DC}`;
+// the delve console's 8-bit map tile for a chamber, by its state on the track
+const mapTile=(cls,r)=>isVault(r.kind)?({ok:"map-vault-open",climb:"map-sand",bad:"map-hurt",gone:"map-gone"}[cls]||"map-vault"):({gone:"map-gone",ok:"map-found",here:"map-here",climb:"map-sand",bad:"map-hurt"}[cls]||"map-dark");
+// two frames that blink (the ping, the static, the crawling wave)
+const flick=(a,b,c,alt)=>`<span class="flick ${c}">${inst(a,c,alt)}${inst(b,c+" fb")}</span>`;
+// the sensor reads the chamber ahead: bars, a wave, a radar ping; static when something is awake; flat when the delve is over
+function sensorHTML(k){ const n={"scan-core":4,"scan-loot":3,"scan-calm":1}[k]||0, w={"scan-core":"pulse","scan-loot":"peaks","scan-danger":"noise","scan-calm":"calm"}[k];
+  return `<div class="sensor" aria-label="Sensor: ${k?SIG_SHORT[k]:"no signal"}">${k==="scan-danger"?flick("sens-fizz-a","sens-fizz-b","sens","static"):inst("sens-"+n,"sens",n+" bars")}${w?flick(`wave-${w}-a`,`wave-${w}-b`,"wave",w):inst("wave-calm-a","wave","flat")}${k==="scan-core"?flick("sens-ping-a","sens-ping-b","sens","a blip"):inst("sens-ping-a","sens","empty scope")}</div>`; }
+// the console frames stretch around their content: border-image from the cut sprites (slice = the window edges in the sprite, x1.3)
+(function consoleStyle(){ if(typeof INST_ART==="undefined"||!INST_ART["dcon-top"]) return;
+  const fr=(sel,k,sl,fill)=>`${sel}{border-style:solid!important;border-width:${sl.map(v=>Math.round(v*1.3)+"px").join(" ")}!important;border-image:url(${INST_ART[k]}) ${sl.join(" ")}${fill?" fill":""} / ${sl.map(v=>Math.round(v*1.3)+"px").join(" ")} stretch!important;image-rendering:pixelated}`;
+  const st=document.createElement("style");
+  st.textContent=fr(".box.delve.con .dcon-head","dcon-top",[60,32,18,30],true)+fr(".box.delve.con .dsteps","dcon-mid",[16,35,19,28],true)+fr(".box.delve.con .dplate","dcon-bezel",[14,15,16,14],false);
+  document.head.appendChild(st); })();
 const scanBox=(r,text)=>{ const [k,w]=scanSig(r); return `<div class="scanrow">${inst(k,"scan","delve scanner")}<div><b class="sig">SIGNAL · ${w.toUpperCase()}</b><br>${text}</div></div>`; };
 function fixNavSide(){
   const s=S(G); if(navOption(s,UI.speed,UI.side)) return;
@@ -1083,22 +1096,26 @@ function delveOverlay(d,live,ctrl){
   else if(!live&&last&&last.out==="hurt"){ k="delve-"+last.hz; alt=HAZARDS[last.hz].name; title=`${HAZARDS[last.hz].fail.toUpperCase()} ${nm(last.lead)} IS HURT`; }
   else if(!live&&last){ k="delve-"+last.kind; alt=ROOMS[last.kind].name; title=last.ok?`FOUND: ${ITEM_NAMES[last.find].toUpperCase()} · THE PARTY WAITS IN CHAMBER ${d.at+1}`:`NOTHING YET IN ${theRoom(last.kind).toUpperCase()} · THE PARTY WAITS`; }
   else { k="delve-"+room.kind; alt=ROOMS[room.kind].name; title=`P${d.pid} · ${DEPTH_NAMES[d.depth].toUpperCase()} WRECK · CHAMBER ${d.at+1} OF ${d.plan.length}`; }
+  const CON=typeof INST_ART!=="undefined"&&!!INST_ART["dcon-top"];   // the delve console (sheet S): framed screens, 8-bit map, sensor
   const done=i=>d.steps.find(x=>x.i===i&&x.ok), tried=i=>d.steps.filter(x=>x.i===i);
   const track=d.plan.map((r,i)=>{ const st=done(i), here=!d.end&&i===d.at, known=i<d.start||st||here||isVault(r.kind);
     const t=tried(i), lastT=t[t.length-1], cls=i<d.start?"gone":E&&here?"climb":st?"ok":here?"here":lastT?"bad":"dark";
     const what=i<d.start?"stripped":st?ITEM_NAMES[st.find]+(st.stash?" + a dropped haul":""):here?`signal: ${SIG_SHORT[scanSig(r)[0]]}`:lastT?HAZARDS[r.hz].name+"!":"?";
-    return `<div class="ch ${cls}"><b>${i+1}${known?" · "+esc(ROOMS[r.kind].name):""}</b><span>${esc(what)}</span></div>`; }).join('<span class="down">▸</span>');
+    return `<div class="ch ${cls}">${CON?inst(mapTile(cls,r),"tile",ROOMS[r.kind].name):""}<b>${i+1}${known?" · "+esc(ROOMS[r.kind].name):""}</b><span>${esc(what)}</span></div>`; }).join('<span class="down">▸</span>');
   const steps=d.steps.map(x=>x.climb?`<div><span class="${x.ok?"ok":"bad"}">${esc(nm(x.lead))} leads the climb${x.drop?" (the relic dropped)":""} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.dash?"✓ a mad dash, all the way up!":x.up?`✓ ${x.up} up`:x.die===1?"✗ the sand surges":"✗ stuck"}${x.left?` · ${x.left} to go, ${x.clock} turn${x.clock===1?"":"s"} of sand`:" · OUT!"}</span></div>`:`<div><span class="${x.ok?"ok":x.out==="hurt"?"bad":"dim"}">${esc(nm(x.lead))} leads in ${esc(theRoom(x.kind))} · ${x.mode==="adv"?"advantage":"disadvantage"} ${x.dice[0]}·${x.dice[1]} → ${x.die} = ${x.total}/${x.dc}: ${x.ok?`✓ ${esc(ITEM_NAMES[x.find])}${x.stash?" + a dropped haul":""}${x.clean&&!isRare(x.find)?" +1 part":""}`:x.out==="hurt"?`✗ ${esc(HAZARDS[x.hz].name.toLowerCase())}! hurt`:"nothing yet"}</span></div>`).join("");
   const haul=d.end==="fail"||d.end==="trap"?[]:d.haul, down=d.end?"":(d.crew||[]).map(i=>nm(sh.crew[i].key)).join(" and ");
-  return `<div class="overlay delve"><div class="box delve" style="--c:${col}" data-l="${live?"DELVE":"DELVE REPORT"} · P${d.pid} · ${esc(DEPTH_NAMES[d.depth].toUpperCase())} WRECK">
-    <div class="dplate ${pc}">${delvePlate(k,alt)}</div><h2 class="${pc==="lift"?"gild":d.end==="buried"||d.end==="fail"?"lost":""}">${esc(title)}</h2>
+  const h2=`<h2 class="${pc==="lift"?"gild":d.end==="buried"||d.end==="fail"?"lost":""}">${esc(title)}</h2>`;
+  const sig=d.end?null:E?"scan-danger":scanSig(room)[0];
+  return `<div class="overlay delve"><div class="box delve${CON?" con":""}" style="--c:${col}" data-l="${live?"DELVE":"DELVE REPORT"} · P${d.pid} · ${esc(DEPTH_NAMES[d.depth].toUpperCase())} WRECK">
+    ${CON?`<div class="dcon-head">${h2}</div><div class="dplate ${pc}">${delvePlate(k,alt)}</div>`:`<div class="dplate ${pc}">${delvePlate(k,alt)}</div>${h2}`}
     ${!d.end?`<p class="dim">${E?`The hull groans and turns; the dune pours down the shafts.${down?` ${esc(down)} climb${(d.crew||[]).length>1?"":"s"} with the haul.`:""}`:`${esc(ROOMS[room.kind].text)} ${esc(HAZARDS[room.hz].text)}${down?` Down there: ${esc(down)}.`:""}`}</p>`:""}
     ${E&&!d.end?`<div class="sclock ${E.clock<=1?"low":""}" aria-label="Sand clock"><span>SAND</span>${Array.from({length:E.clock0},(_,i)=>`<i class="pip ${i<E.clock?"on":""}"></i>`).join("")}<span>${E.clock} turn${E.clock===1?"":"s"} left · ${E.left} chamber${E.left>1?"s":""} to climb${d.haul.includes("RELIC")?" · the relic is heavy":""}</span></div>`:""}
-    <div class="dtrack" aria-label="The wreck, chamber by chamber"><div class="ch top"><b>${esc(shipName(sh))}</b><span>${d.end?"on the sand":"anchored above"}</span></div><span class="down">▸</span>${track}</div>
+    <div class="dtrack" aria-label="The wreck, chamber by chamber"><div class="ch top">${CON?inst("map-ship","tile","the ship"):""}<b>${esc(shipName(sh))}</b><span>${d.end?"on the sand":"anchored above"}</span></div><span class="down">▸</span>${track}</div>
+    ${CON?sensorHTML(sig):""}
     ${steps?`<div class="dsteps">${steps}</div>`:""}
     <p class="dhaul">${haul.length?`<span class="dim">THE HAUL</span>${lootCards(haul)}`:!d.end?"Nothing found yet.":d.end==="fail"&&d.dropped?`${d.dropped} find${d.dropped>1?"s":""} left in the dark for the next crew through.`:"Empty-handed."}</p>
     ${ctrl?`<div class="dctrl">${ctrl}</div>`:""}
-    ${live?"":`<button class="${ctrl?"":"go"}" data-ui="delveclose" id="btn-delve-close">${ctrl?"Close and sort the haul below":"Back to the map"}</button>`}</div></div>`;
+    ${live?"":`<button class="${ctrl?"":"go"}" data-ui="delveclose" id="btn-delve-close">${ctrl?"Close and sort the haul below":"Back to the map"}</button>`}${CON?inst("dcon-bot","dcon-foot"):""}</div></div>`;
 }
 function renderGame(){
   let overlay="";

@@ -1,4 +1,4 @@
-"""Instrument pieces (sheets O-R: engine switchboard, helm, targeting glass, delve scanner) as small colour pixel
+"""Instrument pieces (sheets O-S: engine switchboard, helm, targeting glass, delve scanner) as small colour pixel
 sprites: the paper is cut away (transparent), the piece scaled to its height in SIZE and reduced to 24 colours.
 Output: art/drafts/instruments/<key>.png and web/instart.js (INST_ART).
 Usage: python3 art/tools/instruments.py art/sketches/instruments/cut art/drafts/instruments web/instart.js
@@ -8,13 +8,19 @@ from PIL import Image, ImageFilter
 
 src, dst, js = sys.argv[1], sys.argv[2], sys.argv[3]; os.makedirs(dst, exist_ok=True)
 # target height (px) by key prefix; the width follows the piece
-SIZE = {"eng-sw": 64, "eng-lamp": 30, "eng-core": 56, "aim": 132, "scan": 150, "helm-wheel": 110, "helm-throttle": 72, "helm-boost": 52, "helm-drift": 52}
+SIZE = {"dcon-top": 100, "dcon-mid": 76, "dcon-bot": 76, "dcon-bezel": 80, "map": 56, "sens": 72, "wave": 64, "eng-sw": 64, "eng-lamp": 30, "eng-core": 56, "aim": 132, "scan": 150, "helm-wheel": 110, "helm-throttle": 72, "helm-boost": 52, "helm-drift": 52}
 def size(k): return next(v for p, v in sorted(SIZE.items(), key=lambda x: -len(x[0])) if k.startswith(p))
 out = []
 for f in sorted(os.listdir(src)):
-    if not f.endswith(".jpg"): continue
+    if not f.endswith((".jpg", ".png")): continue
     k = f[:-4]; H = size(k)
     im = Image.open(os.path.join(src, f)).convert("RGB"); w, h = im.size; px = im.load()
+    if k.startswith("map-"):                 # 8-bit tiles: already pixel art, full square, nothing to cut away
+        sp = im.resize((H, H), Image.BOX).convert("RGBA"); sp.putalpha(255); a = sp.getchannel("A")
+        q = sp.convert("RGB").quantize(colors=8, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGBA"); W = H
+        q.save(os.path.join(dst, k + ".png")); q.resize((W * 3, H * 3), Image.NEAREST).save(os.path.join(dst, k + "@3x.png"))
+        buf = io.BytesIO(); q.save(buf, "PNG", optimize=True)
+        out.append(f'  "{k}":"data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}"'); print(k, (W, H)); continue
     corners = [px[2, 2], px[w - 3, 2], px[2, h - 3], px[w - 3, h - 3]]
     pr, pg, pb = [sorted(c[i] for c in corners)[2] for i in range(3)]          # the paper: the lighter corners
     mask = Image.new("L", im.size, 0); mp = mask.load()

@@ -246,7 +246,7 @@ draws the waves on its screen; the sketch gives the instrument and the reference
 | **Danger** `scan-danger` | "The scanner's screen: a jagged, broken, noisy wave with static blocks and a thick dark band across it." (a hazard ahead) |
 | **Needle low / high** `scan-needle-0`, `scan-needle-1` | "The round needle gauge alone, front view: needle resting far left / needle swung hard right into a hatched zone." |
 
-## Sheet S · The delve console (frame, 8-bit chamber map, sensor; three style lines)
+## Sheet S · The delve console (frame, 8-bit chamber map, sensor; three style lines) · DELIVERED, in the game (the middle frame is used as a stretching screen for the log, not stacked)
 
 The delve window becomes a handheld console: a brass frame around several small screens. The main screen shows the
 painted plate (as now); a second screen draws the wreck as an **8-bit map**, chamber by chamber; a third holds a
